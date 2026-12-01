@@ -259,8 +259,11 @@ def qr_svg(url: str) -> str | None:
     buf = io.BytesIO()
     # Heller Grund und Ruhezone von 4 Modulen gehören zum Code: ohne sie stand er im Dunkelmodus
     # schwarz auf #1e293b (1,44:1) und war kaum lesbar.
+    # omitsize: viewBox statt fester width/height, sonst skaliert CSS nur den Rahmen und der Code
+    # klebt links oben (225 px Code in 240 px Rahmen, rechts und unten 15 px mehr Weiß).
     segno.make(url, error="m").save(buf, kind="svg", scale=5, border=4, dark="#000", light="#fff",
-                                    xmldecl=False, svgns=True, nl=False, title="QR-Code zu dieser Seite")
+                                    omitsize=True, xmldecl=False, svgns=True, nl=False,
+                                    title="QR-Code zu dieser Seite")
     return buf.getvalue().decode("utf-8")
 
 
@@ -282,8 +285,8 @@ def seite(firma: str, farbe: str, css_v: str, person: dict, datei: str, url: str
 <link rel="stylesheet" href="/email/install.css?v={css_v}">
 <style>:root {{ --primary: {e(farbe)}; --accent: {e(farbe)}; }}
 .btn-gross {{ display:inline-block; font-size:1.15rem; padding:.9rem 1.4rem; }}
-.qr-tafel {{ display:inline-block; background:#fff; padding:8px; border-radius:8px; line-height:0; }}
-.qr-tafel svg {{ width:240px; height:auto; }}
+.qr-tafel {{ display:block; width:fit-content; margin:16px auto 0; background:#fff; padding:8px; border-radius:8px; line-height:0; }}
+.qr-tafel svg {{ display:block; width:240px; height:240px; }}
 table.einst {{ border-collapse:collapse; margin:.5rem 0; }}
 table.einst td {{ padding:.25rem .8rem .25rem 0; vertical-align:top; }}
 /* Aufklapper in Textfarbe statt Markenfarbe: #d90570 auf #1e293b hatte 2,93:1. */
