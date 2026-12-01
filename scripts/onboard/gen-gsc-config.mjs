@@ -7,8 +7,8 @@
  * Das ist der automatisierbare Teil der GSC-Anbindung. Zwei Schritte bleiben
  * unvermeidlich MANUELL (das Script erinnert daran):
  *   1. GSC-Property (Domain-Typ) in der Search-Console-UI anlegen + per DNS-TXT verifizieren.
- *   2. Zugang des Ingests: Mit OAuth-Token (Normalfall) ist nichts einzutragen, die Property
- *      gehört dann dem Token-Konto. Nur ohne Token den Service-Account aus gsc-sa.json eintragen.
+ *   2. Service-Account aus gsc-sa.json als "Uneingeschränkt" eintragen, auch mit OAuth-Token
+ *      (Rückfall, wenn das Token stirbt). Quelle: ~/.claude-shared/vocab/gsc-zugang.yaml.
  *
  * Default DRY-RUN. `--apply` schreibt die Datei (nur wenn sie fehlt, außer --force).
  *
@@ -23,26 +23,23 @@ import { fileURLToPath } from 'node:url';
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 // cw-core/scripts/onboard → ../../../cw-seo-system (Schwester-Repo im CLAUDE-Container)
 const DEFAULT_SEO_REPO = join(SCRIPT_DIR, '../../../cw-seo-system');
-// Der Ingest (cw-seo-system/pipeline/gsc_ingest.py, gsc_service) meldet sich zuerst mit dem
-// OAuth-Token an und nur ohne Token mit dem Service-Account. Wer in GSC berechtigt sein muss,
-// folgt also aus den Dateien hier, nicht aus einer festen Adresse. Die frühere feste
-// Adresse gehörte zum alten cw-marketing-Projekt, für das es keinen
-// Schlüssel mehr gibt (LeVia 01.12.2026: Hinweis falsch, Token-Konto war längst Inhaber).
+// Der Ingest (cw-seo-system/pipeline/gsc_ingest.py, gsc_service) nimmt zuerst das persönliche
+// OAuth-Token und fällt ohne Token auf den Service-Account zurück. Der Service-Account gehört
+// deshalb auf jede Property, auch wenn das Token-Konto sie schon sieht. Die Adresse steht in
+// gsc-sa.json (client_email); Regel und Belege: ~/.claude-shared/vocab/gsc-zugang.yaml.
+// Früher stand hier eine feste Adresse aus dem alten cw-marketing-Projekt (kein Schlüssel mehr).
 const GSC_CRED_DIR = join(homedir(), '.config', 'blitzsicht');
 
 function gscZugangsHinweis(dir = GSC_CRED_DIR) {
-  const token = join(dir, 'gsc-oauth-token.json');
   const sa = join(dir, 'gsc-sa.json');
-  if (existsSync(token)) {
-    return `Nichts eintragen: Der Ingest meldet sich per OAuth an (${token}). Property mit demselben Google-Konto anlegen, dann ist es Inhaber.`;
-  }
+  let mail = '';
   if (existsSync(sa)) {
-    let mail = '';
     try { mail = JSON.parse(readFileSync(sa, 'utf8')).client_email || ''; } catch { mail = ''; }
-    if (mail) return `GSC → Einstellungen → Nutzer/Berechtigungen → "${mail}" als "Eingeschränkt" hinzufügen (Service-Account aus ${sa}).`;
-    return `⚠️  ${sa} enthält keine lesbare client_email. Adresse dort nachsehen.`;
   }
-  return `⚠️  Weder ${token} noch ${sa} vorhanden. Der Ingest kann sich so nicht anmelden.`;
+  if (mail) {
+    return `GSC → Einstellungen → Nutzer und Berechtigungen → "${mail}" als "Uneingeschränkt" hinzufügen, auch wenn das OAuth-Konto die Property schon sieht.`;
+  }
+  return `⚠️  Keine client_email in ${sa}. Adresse aus ~/.claude-shared/vocab/gsc-zugang.yaml nehmen und den Schlüssel wiederherstellen.`;
 }
 
 function parseArgs(argv) {
