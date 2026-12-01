@@ -205,20 +205,62 @@ if tk_path:
     if mp: color_primary = mp.group(1).strip()
     if ma: color_accent = ma.group(1).strip()
 
+def ohne_kommentare(src):
+    """TS-Quelltext ohne // … und /* … */; Strings in ' " ` bleiben unberührt (https:// u. a.).
+
+    Wer eine Person oder ein Feld auskommentiert, meint: weg. Ohne diesen Schritt las der
+    Personen-Leser auskommentierte Zeilen mit, und ein Mail-Profil blieb nach dem Rückbau online.
+    """
+    aus = []
+    i, n = 0, len(src)
+    zeichen = None  # offenes Anführungszeichen
+    while i < n:
+        c = src[i]
+        if zeichen:
+            aus.append(c)
+            if c == "\\" and i + 1 < n:
+                aus.append(src[i + 1])
+                i += 2
+                continue
+            if c == zeichen:
+                zeichen = None
+            i += 1
+            continue
+        if c in "'\"`":
+            zeichen = c
+        elif src.startswith("//", i):
+            ende = src.find("\n", i)
+            i = n if ende == -1 else ende  # Zeilenumbruch bleibt
+            continue
+        elif src.startswith("/*", i):
+            ende = src.find("*/", i + 2)
+            i = n if ende == -1 else ende + 2
+            aus.append(" ")
+            continue
+        aus.append(c)
+        i += 1
+    return "".join(aus)
+
+
+# Wert bis zum selben Anführungszeichen, das ihn geöffnet hat: "Anna D'Amato" bleibt ganz.
+PERSON_KV = re.compile(r"""(\w+):\s*(['"])((?:\\.|(?!\2)[^\\\n])*)\2""")
+
+
 # persons[] block (v6) — JSON-Array
 def extract_persons():
-    """Parse persons: [ { ... }, { ... } ] from site-data.ts."""
-    m = re.search(r"\bpersons:\s*\[", content)
+    """Parse persons: [ { ... }, { ... } ] from site-data.ts (Kommentare zählen nicht)."""
+    src = ohne_kommentare(content)
+    m = re.search(r"\bpersons:\s*\[", src)
     if not m:
         return []
     start = m.end()
     depth = 1
     i = start
-    while i < len(content) and depth > 0:
-        if content[i] == "[": depth += 1
-        elif content[i] == "]": depth -= 1
+    while i < len(src) and depth > 0:
+        if src[i] == "[": depth += 1
+        elif src[i] == "]": depth -= 1
         i += 1
-    arr_body = content[start:i-1]
+    arr_body = src[start:i-1]
 
     persons = []
     obj_depth = 0
@@ -233,8 +275,8 @@ def extract_persons():
             if obj_depth == 0 and obj_start is not None:
                 obj_body = arr_body[obj_start:j]
                 p = {}
-                for km in re.finditer(r"(\w+):\s*['\"]([^'\"]*)['\"]", obj_body):
-                    p[km.group(1)] = km.group(2)
+                for km in PERSON_KV.finditer(obj_body):
+                    p[km.group(1)] = re.sub(r"\\(['\"\\])", r"\1", km.group(3))
                 if p:
                     persons.append(p)
                 obj_start = None

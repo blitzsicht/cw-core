@@ -19,7 +19,9 @@ Aufrufe:
   generate.py einzel --name <name> --adresse <adresse> [--login <login>]
                      --anbieter <anbieter> --firma <firma> --kennung <domain>
                      --aus <ordner>
-      Ein einzelnes Profil ohne Kundenrepo, etwa zum Testen per AirDrop.
+      Ein einzelnes Profil ohne Kundenrepo, etwa zum Testen per AirDrop. --kennung darf
+      Domain oder Website-Adresse sein (https://www.… wird wie bei bauen auf die Domain
+      gekürzt), damit das Website-Profil das Testprofil später ersetzt.
 
   generate.py pruefe <datei.mobileconfig> ...
       Wächter: Exit 1, wenn eine Datei kein gültiges Mail-Profil ist oder ein
@@ -30,6 +32,12 @@ plattmacht):
   mailAddress   Absenderadresse im Profil (darf ein Alias sein)
   mailLogin     Benutzername am Server (ohne Angabe: mailAddress)
   mailProvider  Schlüssel aus providers.json, z. B. "strato"
+
+Nur Anbieter mit SSL auf Ein- und Ausgang (z. B. 993/465). Ein Eintrag mit "ssl": false
+bricht ab: Was das iPhone bei UseSSL=false tut (STARTTLS oder Klartext), ist ungemessen.
+
+Erst prüfen, dann schreiben: Alle Personen werden geprüft und ihre Profile gebaut, bevor
+eine Datei entsteht. Ein Datenfehler hinterlässt keinen halben Lauf.
 
 Exit-Codes: 0 gut, 1 Daten oder Wächter rot, 2 Aufruf falsch.
 """
@@ -67,6 +75,8 @@ SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*[a-z0-9]$")
 ADRESSE_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[a-z]{2,}$", re.I)
 TOKEN_RE = r"[0-9a-f]{16}"
 ERZEUGT_RE = re.compile(rf"^(?P<slug>[a-z0-9][a-z0-9-]*?)(?:-iphone)?-(?P<token>{TOKEN_RE})\.(?:mobileconfig|html)$")
+# So sieht ein erzeugtes Profil auf der Website aus; die Header-Regel muss es treffen.
+BEISPIEL_PFAD = "/email/x-0123456789abcdef.mobileconfig"
 
 
 class Rot(Exception):
@@ -96,6 +106,12 @@ def kennung_aus_url(url: str) -> str:
     return host.removeprefix("www.")
 
 
+def kennung_normalisieren(wert: str) -> str:
+    """Domain oder Website-Adresse → Domain wie in bauen (klein, ohne www.)."""
+    w = wert.strip()
+    return kennung_aus_url(w if "://" in w else "https://" + w).lower()
+
+
 def profil(firma: str, kennung: str, slug: str, name: str, adresse: str, login: str, anbieter: str) -> dict:
     if anbieter not in PROVIDERS:
         raise Rot(f"{slug}: Anbieter {anbieter!r} unbekannt, bekannt sind: {', '.join(sorted(PROVIDERS))}")
@@ -105,6 +121,9 @@ def profil(firma: str, kennung: str, slug: str, name: str, adresse: str, login: 
         if not ADRESSE_RE.match(wert):
             raise Rot(f"{slug}: {feld} {wert!r} ist keine E-Mail-Adresse")
     p = PROVIDERS[anbieter]
+    if not (p["imap"].get("ssl") is True and p["smtp"].get("ssl") is True):
+        raise Rot(f"{slug}: Anbieter {anbieter!r} ohne SSL auf Ein- oder Ausgang. Unterstützt sind nur SSL-Ports "
+                  f"(z. B. 993/465); was das iPhone bei UseSSL=false tut, ist ungemessen.")
     basis = "com.blitzsicht.mail." + re.sub(r"[^a-z0-9]+", "-", kennung.lower()) + "." + slug
     konto = {
         "PayloadType": "com.apple.mail.managed",
@@ -193,6 +212,17 @@ def kunde_lesen(repo: Path) -> tuple[dict, list[dict]]:
     return werte, json.loads(lauf("--list-persons"))
 
 
+def quelle_als_regex(source: str) -> re.Pattern | None:
+    """Vercel-`source` (path-to-regexp) grob als Regex: :name* → .*, :name+ → .+, :name → [^/]+."""
+    muster = re.sub(r":[A-Za-z_]\w*\*", ".*", source)
+    muster = re.sub(r":[A-Za-z_]\w*\+", ".+", muster)
+    muster = re.sub(r":[A-Za-z_]\w*", "[^/]+", muster)
+    try:
+        return re.compile(muster)
+    except re.error:
+        return None
+
+
 def header_regel_vorhanden(repo: Path) -> bool:
     vj = repo / "vercel.json"
     if not vj.exists():
@@ -202,7 +232,10 @@ def header_regel_vorhanden(repo: Path) -> bool:
     except json.JSONDecodeError:
         return False
     for regel in d.get("headers", []):
-        if "mobileconfig" not in regel.get("source", ""):
+        if regel.get("has") or regel.get("missing"):
+            continue  # greift nur unter Bedingungen (Host, Cookie …), nicht für jeden Abruf
+        rx = quelle_als_regex(regel.get("source", ""))
+        if not (rx and rx.fullmatch(BEISPIEL_PFAD)):
             continue
         for h in regel.get("headers", []):
             if h.get("key", "").lower() == "content-type" and h.get("value", "").strip() == MIME:
@@ -261,7 +294,7 @@ table.einst td {{ padding:.25rem .8rem .25rem 0; vertical-align:top; }}
 
 <div class="section">
   <h2>2 · Profil laden</h2>
-  <div class="actions"><a class="btn btn-gross" href="{e(datei)}">Mail-Profil laden</a></div>
+  <div class="actions"><a class="btn btn-gross" href="/email/{e(datei)}">Mail-Profil laden</a></div>
   <ol>
     <li>Auf „Zulassen“ tippen. Das iPhone meldet „Profil geladen“.</li>
     <li>Passiert nichts: diese Seite in <b>Safari</b> öffnen. Andere Browser und Vorschaufenster in Apps laden
@@ -308,6 +341,32 @@ table.einst td {{ padding:.25rem .8rem .25rem 0; vertical-align:top; }}
 """
 
 
+def vorpruefen(personen: list[dict], firma: str, kennung: str) -> list[tuple[dict, dict]]:
+    """Alle Personen mit mailAddress prüfen und ihre Profile bauen, bevor etwas geschrieben wird."""
+    gesehen: set[str] = set()
+    fertig = []
+    for nr, p in enumerate(personen, 1):
+        slug = p.get("slug") or ""
+        if not slug:
+            raise Rot(f"Person {nr} ({p.get('mailAddress')}): slug fehlt")
+        if not p.get("name"):
+            raise Rot(f"{slug}: name fehlt")
+        if not p.get("mailProvider"):
+            raise Rot(f"{slug}: mailAddress ohne mailProvider")
+        if slug.endswith("-iphone"):
+            # <slug>-<token>.mobileconfig sähe sonst aus wie die Seite einer anderen Person,
+            # und das Aufräumen löschte die Dateien.
+            raise Rot(f"{slug}: Slug darf nicht auf -iphone enden")
+        if slug in gesehen:
+            raise Rot(f"{slug}: Slug doppelt in persons[]")
+        gesehen.add(slug)
+        login = p.get("mailLogin") or p["mailAddress"]
+        person = {**p, "mailLogin": login}
+        d = profil(firma, kennung, slug, p["name"], p["mailAddress"], login, p["mailProvider"])
+        fertig.append((person, d))
+    return fertig
+
+
 def bauen(repo: Path, nur: str | None, ohne_qr: bool) -> int:
     repo = repo.resolve()
     if not (repo / "src" / "data" / "site-data.ts").exists():
@@ -324,13 +383,11 @@ def bauen(repo: Path, nur: str | None, ohne_qr: bool) -> int:
     kennung = kennung_aus_url(url_basis)
     farbe = werte.get("COLOR_PRIMARY") or "#000000"
 
-    mit_mail = [p for p in personen if p.get("mailAddress")]
-    for p in personen:
-        if p.get("mailAddress") and not p.get("mailProvider"):
-            raise Rot(f"{p.get('slug')}: mailAddress ohne mailProvider")
+    # Erst alle prüfen und bauen, dann schreiben (auch bei --nur alle, damit doppelte Slugs auffallen).
+    fertig = vorpruefen([p for p in personen if p.get("mailAddress")], firma, kennung)
     if nur:
-        mit_mail = [p for p in mit_mail if p.get("slug") == nur]
-        if not mit_mail:
+        fertig = [(p, d) for p, d in fertig if p["slug"] == nur]
+        if not fertig:
             raise Rot(f"keine Person {nur!r} mit mailAddress in persons[]")
 
     ziel = repo / "public" / "email"
@@ -345,11 +402,8 @@ def bauen(repo: Path, nur: str | None, ohne_qr: bool) -> int:
     eintraege = manifest.setdefault("personen", {})
 
     geschrieben = []
-    for p in mit_mail:
-        slug = p["slug"]
-        login = p.get("mailLogin") or p["mailAddress"]
-        person = {**p, "mailLogin": login}
-        d = profil(firma, kennung, slug, p["name"], p["mailAddress"], login, p["mailProvider"])
+    for person, d in fertig:
+        slug = person["slug"]
         token = eintraege.setdefault(slug, {}).get("token")
         if not (token and re.fullmatch(TOKEN_RE, token)):
             token = secrets.token_hex(8)
@@ -360,7 +414,7 @@ def bauen(repo: Path, nur: str | None, ohne_qr: bool) -> int:
         qr = None if ohne_qr else qr_svg(seiten_url)
         (ziel / datei).write_bytes(profil_bytes(d))
         (ziel / seiten_datei).write_text(
-            seite(firma, farbe, css_v, person, datei, seiten_url, qr, PROVIDERS[p["mailProvider"]]),
+            seite(firma, farbe, css_v, person, datei, seiten_url, qr, PROVIDERS[person["mailProvider"]]),
             encoding="utf-8")
         geschrieben.append((slug, seiten_url, qr is not None))
 
@@ -397,7 +451,7 @@ def bauen(repo: Path, nur: str | None, ohne_qr: bool) -> int:
 def einzel(a) -> int:
     login = a.login or a.adresse
     slug = a.slug or re.sub(r"[^a-z0-9]+", "-", a.name.lower()).strip("-")
-    d = profil(a.firma, a.kennung, slug, a.name, a.adresse, login, a.anbieter)
+    d = profil(a.firma, kennung_normalisieren(a.kennung), slug, a.name, a.adresse, login, a.anbieter)
     aus = Path(a.aus)
     aus.mkdir(parents=True, exist_ok=True)
     pfad = aus / f"{slug}.mobileconfig"

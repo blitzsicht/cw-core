@@ -39,9 +39,14 @@ Kunden nicht vor Ort. Neu unter `templates/mail-profile/`:
   iOS auch danach.
 - UUID und Kennung hängen an Kunde und Slug, nicht an der Adresse. Ein Wechsel zwischen Alias und langer
   Adresse ersetzt das Konto auf dem iPhone, statt ein zweites anzulegen.
-- Sperren: Abbruch ohne Header-Regel für `.mobileconfig` in `vercel.json` (ohne
-  `Content-Type: application/x-apple-aspen-config` lädt Safari das Profil nicht). `generate.py pruefe`
-  wirft jedes Profil mit Passwort-Schlüssel ab.
+- Sperren: Abbruch ohne Header-Regel in `vercel.json`, die den Pfad `/email/<datei>.mobileconfig`
+  trifft (ohne `Content-Type: application/x-apple-aspen-config` lädt Safari das Profil nicht; Regeln mit
+  `has`/`missing` zählen nicht). `generate.py pruefe` wirft jedes Profil mit Passwort-Schlüssel ab.
+  Erst prüfen, dann schreiben: `slug` oder `name` fehlt, Slug doppelt oder auf `-iphone` endend,
+  ungültige Adresse → Abbruch ohne eine geschriebene Datei. Nur Anbieter mit SSL auf Ein- und Ausgang;
+  was das iPhone bei `UseSSL=false` tut, ist ungemessen.
+- `einzel --kennung` nimmt auch die Website-Adresse und kürzt sie wie `bauen` auf die Domain, damit das
+  Website-Profil das Testprofil ersetzt. Der Knopf auf der Seite verlinkt absolut (`/email/…`).
 - `pruefen.py` (`pnpm mail:check`) meldet sich per IMAP und SMTP-AUTH mit den Daten aus dem erzeugten
   Profil an, ohne Versand. Das Passwort kommt aus `getpass` oder `op read`.
 - `persons.schema.json` und `persons.d.ts` kennen `mailAddress`, `mailLogin` und `mailProvider` (flach,
@@ -50,12 +55,21 @@ Kunden nicht vor Ort. Neu unter `templates/mail-profile/`:
 - Anbieter: `strato` (`imap.strato.de:993`, `smtp.strato.de:465`, beide SSL, Zertifikate am
   01.12.2026 per TLS-Probe geprüft).
 
-Tests: `tests/mail-profile/mail-profile.test.js`, 8 Fälle gegen einen Fixture-Kunden. Gegenproben: ohne
+Tests: `tests/mail-profile/mail-profile.test.js`, 19 Fälle gegen einen Fixture-Kunden. Gegenproben: ohne
 `OutgoingMailServerUsername` 2 rot, UUID aus der Adresse 1 rot, Header-Prüfung ausgehebelt 1 rot,
-eingeschleustes `IncomingPassword` im Wächter rot.
+eingeschleustes `IncomingPassword` im Wächter rot. Die 11 Fälle aus dem Review: gegen den ersten Stand
+10 rot; der elfte (`//` in Werten bleibt heil) wird gegen einen naiven Kommentar-Entferner rot, zusammen
+mit zwei Signatur-Tests.
 
 Keine `[kunde]`-Zeile: Agentur-Werkzeug, an keiner Website ändert sich etwas, bis es für einen Kunden
 läuft. Dort trägt der Commit im Kundenrepo die `kunde:`-Zeile.
+
+**Fix:** Der Personen-Leser (`read-customer-data.py --list-persons`) überspringt Kommentare und liest Werte bis zum passenden Anführungszeichen
+
+Auskommentierte Felder und Personen (`// mailAddress: …`, `/* { … } */`) zählten mit, ein Mail-Profil
+blieb nach dem Rückbau online. `name: "Anna D'Amato"` endete nach `D`. Der Leser gilt auch für die
+E-Mail-Signaturen (`regenerate-all.sh`): Auskommentierte Personen bekommen keine Signatur mehr. Über alle
+lokalen Kundenrepos mit Personen geändert: keine Person (alter gegen neuen Leser verglichen).
 
 **Migrations-Hinweis:** Keiner. Wer es nutzt: Header-Regel aus `src/templates/vercel.template.json` ins
 `vercel.json` des Kunden übernehmen.

@@ -44,7 +44,8 @@ Seiten der E-Mail-Signatur unter `public/email/`. Die Mitarbeiterin tippt nur ih
    }
    ```
 
-   Ohne diesen Typ lädt Safari das Profil nicht. Der Generator bricht ab, wenn die Regel fehlt.
+   Ohne diesen Typ lädt Safari das Profil nicht. Der Generator bricht ab, wenn keine Regel ohne
+   `has`/`missing` den Pfad `/email/<datei>.mobileconfig` trifft.
 
 3. **Erzeugen** vom cw-core-Checkout aus, Ziel ist das Kundenrepo (auch ein Worktree):
 
@@ -54,7 +55,9 @@ Seiten der E-Mail-Signatur unter `public/email/`. Die Mitarbeiterin tippt nur ih
    ```
 
    Ergebnis: `public/email/<slug>-<token>.mobileconfig`, `public/email/<slug>-iphone-<token>.html`
-   und `mail-profile/manifest.json` (Token je Person, außerhalb von `public/`). Der QR auf der Seite
+   und `mail-profile/manifest.json` (Token je Person, außerhalb von `public/`). Vorher prüft der
+   Generator alle Personen und bricht ohne eine geschriebene Datei ab, wenn etwas fehlt: `slug` oder
+   `name` fehlt, ein Slug kommt doppelt vor oder endet auf `-iphone`, eine Adresse ist ungültig. Der QR auf der Seite
    braucht `segno`; `pnpm mail:profile` holt es über `uv`. Ohne `segno` fehlt nur der QR.
 
 4. **Login prüfen**, bevor jemand installiert. Das iPhone prüft beim Installieren nichts; ein falsches
@@ -86,7 +89,8 @@ python3 templates/mail-profile/generate.py einzel --name "Anna Beispiel" \
 ```
 
 Mit derselben `--kennung` (Domain des Kunden) und demselben `--slug` hat es dieselbe Kennung wie das
-spätere Profil von der Website. Das ersetzt dann das Testprofil.
+spätere Profil von der Website. Das ersetzt dann das Testprofil. `--kennung` darf auch die
+Website-Adresse sein (`https://www.beispiel.example`); sie wird wie beim Bauen auf die Domain gekürzt.
 
 ## Wächter
 
@@ -99,19 +103,32 @@ steht.
 
 ## Rückbau
 
-- **Person geht:** Postfach-Passwort beim Anbieter ändern. `mailAddress` aus `persons[]` nehmen, neu
-  erzeugen. Der Generator löscht Profil und Seite. Danach deployen.
-- **Link ist nach außen gelangt:** Token der Person in `mail-profile/manifest.json` löschen, neu erzeugen,
-  deployen. Der alte Link liefert dann 404.
+- **Person geht:** Postfach-Passwort beim Anbieter ändern. `mailAddress` aus `persons[]` nehmen (die
+  Zeile löschen; auskommentiert zählt sie seit dem Leser-Fix auch nicht mehr), neu erzeugen. Der
+  Generator löscht Profil und Seite. Danach deployen.
+- **Seiten-Link ist nach außen gelangt:** Token der Person in `mail-profile/manifest.json` löschen, neu
+  erzeugen, deployen. Auf der Kundendomain liefert der alte Link dann 404. Ältere Vercel-Deployments
+  behalten die Datei unter ihrer festen `*.vercel.app`-Adresse. Erst prüfen:
+  `curl -sI <alte-deployment-url>/email/<slug>-<alter-token>.mobileconfig`. Ein 302 auf `vercel.com/sso-api`
+  heißt: Deployment-Protection hält sie zurück, nichts zu tun. Nur bei 200 die alten Deployments
+  löschen, und das nur nach Rücksprache, weil `vercel rm` auch die Ziele für einen Rollback löscht.
+  Das Postfach-Passwort muss nicht geändert werden, das Profil enthält keins.
+- **Passwort-Link ist nach außen gelangt:** Postfach-Passwort beim Anbieter ändern, neuen Einmal-Link
+  schicken.
 
 ## Bekannt
 
 - Das Profil ist unsigniert. iOS zeigt „Nicht überprüft“, installiert aber normal.
 - Nur Safari lädt Profile. Andere Browser und Vorschaufenster in Apps tun nichts; die Seite sagt das.
+- Nur der Personen-Leser überspringt Kommentare. Firmenname und Website-Adresse liest
+  `read-customer-data.py` weiter ohne Kommentarbehandlung: Ein auskommentiertes `// url: …` vor dem
+  echten würde Kennung, UUID und Links ändern.
 - Firmen-iPhones mit MDM (Apple Business Manager) brauchen eine eigene Payload mit getrennten
   Passwörtern: `OutgoingPasswordSameAsIncomingPassword` greift bei einer Installation ohne Nutzer nicht.
 
 ## Anbieter
 
 `providers.json`. Neue Einträge nur mit Messung: TLS-Probe auf Host und Port, Zertifikat gültig, Login
-mit echtem Postfach über `pruefen.py`.
+mit echtem Postfach über `pruefen.py`. Nur SSL-Ports auf Ein- und Ausgang (`"ssl": true`, z. B.
+993/465). Ein Eintrag mit `"ssl": false` bricht ab, weil ungemessen ist, ob das iPhone dann STARTTLS
+spricht oder im Klartext anmeldet.
