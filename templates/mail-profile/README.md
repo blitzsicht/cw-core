@@ -133,6 +133,9 @@ steht.
   Gerätetest 01.12.2026 (iOS 27.2.1): nur das Passwort wird abgefragt und sofort beim IMAP-Server geprüft;
   falsch → erneute Abfrage, nichts installiert. Chrome bietet nur „Speichern“. Ein geladenes Profil verfällt.
 - Nur Safari lädt Profile. Andere Browser und Vorschaufenster in Apps tun nichts; die Seite sagt das.
+- Die Seite trennt Computer und iPhone ohne Skript per `@media (hover: hover) and (pointer: fine)`:
+  am Computer QR oben und die Schritte eingeklappt („Anleitung hier ansehen“), am iPhone umgekehrt. Der QR
+  hat weißen Grund und 4 Module Ruhezone; ohne beides stand er im Dunkelmodus schwarz auf Dunkelblau.
 - Nur der Personen-Leser überspringt Kommentare. Firmenname und Website-Adresse liest
   `read-customer-data.py` weiter ohne Kommentarbehandlung: Ein auskommentiertes `// url: …` vor dem
   echten würde Kennung, UUID und Links ändern.

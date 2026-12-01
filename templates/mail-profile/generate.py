@@ -257,34 +257,60 @@ def qr_svg(url: str) -> str | None:
     except ImportError:
         return None
     buf = io.BytesIO()
-    segno.make(url, error="m").save(buf, kind="svg", scale=5, border=2, xmldecl=False, svgns=True,
-                                    nl=False, title="QR-Code zu dieser Seite")
+    # Heller Grund und Ruhezone von 4 Modulen gehören zum Code: ohne sie stand er im Dunkelmodus
+    # schwarz auf #1e293b (1,44:1) und war kaum lesbar.
+    segno.make(url, error="m").save(buf, kind="svg", scale=5, border=4, dark="#000", light="#fff",
+                                    xmldecl=False, svgns=True, nl=False, title="QR-Code zu dieser Seite")
     return buf.getvalue().decode("utf-8")
 
 
 def seite(firma: str, farbe: str, css_v: str, person: dict, datei: str, url: str, qr: str | None,
           anbieter: dict) -> str:
     e = lambda s: html.escape(str(s), quote=True)  # noqa: E731
-    qr_block = (f'<div class="section qr"><h2>Am Computer?</h2><p>Diese Seite mit der Kamera des iPhones '
-                f'scannen, dann auf dem iPhone weitermachen.</p>{qr}</div>') if qr else ""
+    if qr:
+        computer = (f'<p>Diese Anleitung ist fürs iPhone. Den Code mit der Kamera des iPhones scannen und dort '
+                    f'weitermachen.</p><div class="qr-tafel">{qr}</div>')
+    else:
+        computer = '<p>Diese Anleitung ist fürs iPhone. Den Link auf dem iPhone in Safari öffnen.</p>'
+    qr_block = f'<div class="section nur-computer"><h2>Am Computer?</h2>{computer}</div>'
     return f"""<!DOCTYPE html>
 <html lang="de"><head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>E-Mail aufs iPhone — {e(person['name'])}</title>
 <meta name="robots" content="noindex, nofollow">
+<link rel="stylesheet" href="/email/install.css?v={css_v}">
 <style>:root {{ --primary: {e(farbe)}; --accent: {e(farbe)}; }}
 .btn-gross {{ display:inline-block; font-size:1.15rem; padding:.9rem 1.4rem; }}
-.qr svg {{ width:220px; height:auto; }}
+.qr-tafel {{ display:inline-block; background:#fff; padding:8px; border-radius:8px; line-height:0; }}
+.qr-tafel svg {{ width:240px; height:auto; }}
 table.einst {{ border-collapse:collapse; margin:.5rem 0; }}
 table.einst td {{ padding:.25rem .8rem .25rem 0; vertical-align:top; }}
-@media (max-width: 700px) {{ .qr {{ display:none; }} }}</style>
-<link rel="stylesheet" href="/email/install.css?v={css_v}">
+/* Aufklapper in Textfarbe statt Markenfarbe: #d90570 auf #1e293b hatte 2,93:1. */
+summary, .aufklapp-knopf {{ color:#111827; font-size:15px; font-weight:600; cursor:pointer; }}
+summary::marker {{ color:inherit; }}
+.aufklapp {{ position:absolute; width:1px; height:1px; opacity:0; }}
+.aufklapp-knopf::before {{ content:"▶"; display:inline-block; width:1.15em; font-size:.85em; }}
+.aufklapp:checked + .aufklapp-knopf::before {{ content:"▼"; }}
+.aufklapp:focus-visible + .aufklapp-knopf {{ outline:2px solid currentColor; outline-offset:3px; }}
+@media (prefers-color-scheme: dark) {{ summary, .aufklapp-knopf {{ color:#f1f5f9; }} }}
+/* Geräteweiche ohne Skript: Maus = Computer. Dort QR oben, Schritte eingeklappt; am iPhone umgekehrt. */
+.nur-computer {{ display:none; }}
+@media (hover: hover) and (pointer: fine) {{
+  .nur-computer {{ display:block; }}
+  .aufklapp:not(:checked) ~ .schritte {{ display:none; }}
+}}</style>
 </head><body>
 <div class="wrap">
 
 <h1>E-Mail aufs iPhone — {e(person['name'])}</h1>
 <p class="sub">{e(firma)} · Postfach {e(person['mailAddress'])} · dauert 2 Minuten</p>
+
+{qr_block}
+
+<input type="checkbox" id="schritte-zeigen" class="aufklapp">
+<label for="schritte-zeigen" class="section aufklapp-knopf nur-computer">Anleitung hier ansehen</label>
+<div class="schritte">
 
 <div class="section">
   <h2>1 · Passwort bereitlegen</h2>
@@ -319,8 +345,7 @@ table.einst td {{ padding:.25rem .8rem .25rem 0; vertical-align:top; }}
   jedem Profil ohne digitale Unterschrift;
   dieses kommt von {e(urlparse(url).hostname or '')}.</p>
 </div>
-
-{qr_block}
+</div>
 
 <div class="section">
   <details>
