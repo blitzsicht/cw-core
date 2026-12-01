@@ -113,12 +113,52 @@ test('bauen: Profil und Seite für Personen mit mailAddress, sonst nichts', () =
   const s3 = seite.indexOf('3 · Installieren'), hand = seite.indexOf('Von Hand einrichten');
   assert.ok(am > 0 && am < auf && auf < schr && schr < s1 && s1 < s3 && s3 < hand,
     'Reihenfolge: Computer-Hinweis, Schalter, Schritte 1–3, danach die Aufklapper');
-  assert.match(seite, /Den Link auf dem iPhone in Safari öffnen/, 'ohne QR: Hinweis für den Computer');
+  // Ohne QR: Die Computer-Box nennt die Adresse, sonst weiß niemand, welcher Link gemeint ist.
+  assert.match(seite, new RegExp(`Diese Seite auf dem iPhone in Safari öffnen:</p><p><code>https://[^<]+/email/anna-fixture-iphone-${t}\\.html</code>`),
+    'ohne QR: Adresse für den Computer');
+  // iPad mit Trackpad gilt der Weiche als Computer: der Text zeigt ihm den Weg zu den Schritten.
+  assert.match(seite, /Auf einem iPad: „Anleitung hier ansehen“ aufklappen/);
+  // VoiceOver: Außerhalb der Computer-Weiche ist der Schalter weg, nicht nur unsichtbar.
+  const vorWeiche = seite.slice(seite.indexOf('<style>'), seite.indexOf('@media (hover: hover)'));
+  assert.match(vorWeiche, /\.aufklapp \{ display:none; \}/, 'Schalter am iPhone ausgeblendet');
+  assert.doesNotMatch(vorWeiche, /\.aufklapp \{[^}]*opacity:0/, 'nur optisch versteckt reicht nicht');
+  assert.match(weiche[1], /\.aufklapp \{ display:block; position:absolute; width:1px; height:1px; opacity:0; \}/);
+  // Ausdruck: die Schritte immer. Die Regel muss nach der Weiche stehen (gleiche Spezifität).
+  const druck = seite.indexOf('@media print {');
+  assert.ok(druck > seite.indexOf('@media (hover: hover)'), 'Druckregel nach der Weiche');
+  assert.match(seite.slice(druck), /^@media print \{\n {2}\.schritte \{ display:block !important; \}\n {2}\.aufklapp-knopf \{ display:none !important; \}/);
+  // install.css setzt a.btn (0,1,1). Erst a.btn.btn-gross (0,2,1) macht den Knopf groß.
+  assert.match(seite, /a\.btn\.btn-gross \{ display:inline-block; font-size:1\.15rem;/);
+  assert.doesNotMatch(seite, /\n\.btn-gross \{/);
   // Aufklapper in Textfarbe: Markenfarbe auf dunklem Grund lag unter 3:1.
   assert.match(seite, /summary, \.aufklapp-knopf \{ color:#111827;/);
   assert.match(seite, /prefers-color-scheme: dark\) \{ summary, \.aufklapp-knopf \{ color:#f1f5f9; \}/);
   assert.ok(seite.indexOf('install.css') < seite.indexOf('<style>'), 'eigene Stile nach install.css, sonst gewinnt dessen summary-Farbe');
   assert.match(seite, /Fixture Bäckerei &amp; Café/, 'Werte werden escaped');
+});
+
+test('QR mit segno: viewBox statt fester Größe, direkt in der weißen Tafel', (t) => {
+  // Alle anderen Tests bauen mit --ohne-qr. Dieser fährt den QR-Zweig wirklich.
+  // Lokal: PYTHON=<venv mit segno>/bin/python. In der CI ist segno installiert und
+  // MAIL_PROFILE_QR_PFLICHT=1 gesetzt: Fehlt segno dort, wird der Test rot statt übersprungen.
+  const hatSegno = spawnSync(PY, ['-c', 'import segno'], { encoding: 'utf8' }).status === 0;
+  if (!hatSegno) {
+    assert.notEqual(process.env.MAIL_PROFILE_QR_PFLICHT, '1', `segno fehlt für ${PY}, ist aber Pflicht`);
+    t.skip(`segno fehlt für ${PY}`);
+    return;
+  }
+  const repo = kunde();
+  const r = gen('bauen', '--repo', repo);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.doesNotMatch(r.stdout, /ohne QR/);
+  const seite = readFileSync(join(repo, 'public', 'email', `anna-fixture-iphone-${token(repo)}.html`), 'utf8');
+  const svg = seite.match(/<div class="qr-tafel">(<svg\b[^>]*>)/);
+  assert.ok(svg, 'das SVG steht direkt in der qr-tafel');
+  // Nur das svg-Tag: die Seite selbst hat width=device-width im viewport-meta.
+  assert.match(svg[1], /\bviewBox="0 0 \d+ \d+"/);
+  assert.doesNotMatch(svg[1], /\s(width|height)=/, 'feste Größe ließe CSS nur den Rahmen skalieren');
+  assert.match(seite, /<title>QR-Code zu dieser Seite<\/title>/);
+  assert.doesNotMatch(seite, /Diese Seite auf dem iPhone in Safari öffnen/, 'mit QR keine Adresszeile');
 });
 
 test('stabil: zweiter Lauf behält Token und schreibt dieselben Bytes', () => {

@@ -71,8 +71,43 @@ blieb nach dem Rückbau online. `name: "Anna D'Amato"` endete nach `D`. Der Lese
 E-Mail-Signaturen (`regenerate-all.sh`): Auskommentierte Personen bekommen keine Signatur mehr. Über alle
 lokalen Kundenrepos mit Personen geändert: keine Person (alter gegen neuen Leser verglichen).
 
-**Migrations-Hinweis:** Keiner. Wer es nutzt: Header-Regel aus `src/templates/vercel.template.json` ins
-`vercel.json` des Kunden übernehmen.
+**Feature:** Mail-Profil-Seite: Computer/iPhone-Weiche ohne Skript, lesbarer QR, kontrastreiche Aufklapper (#307)
+
+- Weiche über `@media (hover: hover) and (pointer: fine)`: am Computer QR oben und die Schritte
+  eingeklappt („Anleitung hier ansehen“), am iPhone die Schritte offen und kein QR.
+- QR mit weißem Grund, 4 Modulen Ruhezone und `viewBox` statt fester Größe. Vorher stand er im
+  Dunkelmodus schwarz auf `#1e293b` (1,44:1).
+- Aufklapper in Textfarbe statt Markenfarbe (vorher 2,93:1 mit einer pinken Beispielfarbe auf Dunkel).
+
+**Fix:** Mail-Profil-Seite: VoiceOver, iPad, Druck, Seite ohne QR, großer Knopf (Review zu #307)
+
+- Am iPhone ist der Schalter der Weiche `display:none`. Nur optisch versteckt fand VoiceOver dort eine
+  namenlose Checkbox, die nichts tat, weil ihr Label ausgeblendet ist.
+- Ein iPad mit Trackpad gilt der Weiche als Computer. Der Text schickt es jetzt zu „Anleitung hier
+  ansehen“, statt „nur fürs iPhone“ zu sagen.
+- `@media print`: Die Schritte stehen im Ausdruck immer da, der Schalter nie.
+- Ohne QR (`--ohne-qr` oder segno fehlt) nennt die Computer-Box die Seitenadresse.
+- `a.btn.btn-gross` statt `.btn-gross`: `a.btn` aus `install.css` (0,1,1) schlug die alte Regel
+  (0,1,0), der Knopf blieb klein.
+- Schritt 2 nennt Apples 8 Minuten, nach denen ein nicht installiertes Profil gelöscht wird.
+- `vercel.template.json` und README: eigene Regel `X-Robots-Tag: noindex, nofollow` für `/email/(.*)`.
+  `robots.txt` sperrt `/email/`, deshalb lesen Crawler das Meta-`noindex` der Seiten nie.
+- README: Erzeugen mit dem gepinnten Stand aus dem Kundenrepo (`node_modules/@cw/core/…`).
+
+Tests: 20 Fälle in `tests/mail-profile/mail-profile.test.js`. Neu ist ein QR-Test, der den segno-Zweig
+wirklich fährt. Die CI installiert segno 1.6.6, und `MAIL_PROFILE_QR_PFLICHT=1` macht ein fehlendes
+segno dort rot statt übersprungen. Gegenproben, je 1 rot: `omitsize=False`, alte Checkbox-Regel,
+Druckregel entfernt, alter Knopf-Selektor, Pflicht ohne segno.
+
+**Fix:** Onboarding: Der GSC-Hinweis nennt den Service-Account aus `gsc-sa.json` statt einer falschen
+festen Adresse (#306)
+
+Keine `[kunde]`-Zeile für diese drei Einträge: Werkzeug der Agentur. Sichtbar wird es erst im Kundenrepo,
+dessen Commit die Zeile trägt.
+
+**Migrations-Hinweis:** Keiner. Wer es nutzt: beide Header-Regeln aus `src/templates/vercel.template.json`
+(Profil-Typ und `X-Robots-Tag`) ins `vercel.json` des Kunden übernehmen, danach die Seiten mit dem
+gepinnten Generator neu erzeugen.
 
 ## v0.197.0 (2026-11-23)
 

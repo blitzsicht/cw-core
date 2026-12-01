@@ -270,11 +270,14 @@ def qr_svg(url: str) -> str | None:
 def seite(firma: str, farbe: str, css_v: str, person: dict, datei: str, url: str, qr: str | None,
           anbieter: dict) -> str:
     e = lambda s: html.escape(str(s), quote=True)  # noqa: E731
+    # Die Weiche kennt nur das Zeigegerät: ein iPad mit Trackpad landet hier. Darum nennt der Text den Weg
+    # fürs iPad mit, statt „nur fürs iPhone“ zu behaupten.
+    ipad = '<p>Auf einem iPad: „Anleitung hier ansehen“ aufklappen und direkt dort einrichten.</p>'
     if qr:
-        computer = (f'<p>Diese Anleitung ist fürs iPhone. Den Code mit der Kamera des iPhones scannen und dort '
-                    f'weitermachen.</p><div class="qr-tafel">{qr}</div>')
+        computer = (f'<p>Den Code mit der Kamera des iPhones scannen und dort weitermachen.</p>'
+                    f'<div class="qr-tafel">{qr}</div>{ipad}')
     else:
-        computer = '<p>Diese Anleitung ist fürs iPhone. Den Link auf dem iPhone in Safari öffnen.</p>'
+        computer = (f'<p>Diese Seite auf dem iPhone in Safari öffnen:</p><p><code>{e(url)}</code></p>{ipad}')
     qr_block = f'<div class="section nur-computer"><h2>Am Computer?</h2>{computer}</div>'
     return f"""<!DOCTYPE html>
 <html lang="de"><head>
@@ -284,7 +287,8 @@ def seite(firma: str, farbe: str, css_v: str, person: dict, datei: str, url: str
 <meta name="robots" content="noindex, nofollow">
 <link rel="stylesheet" href="/email/install.css?v={css_v}">
 <style>:root {{ --primary: {e(farbe)}; --accent: {e(farbe)}; }}
-.btn-gross {{ display:inline-block; font-size:1.15rem; padding:.9rem 1.4rem; }}
+/* a.btn.btn-gross: install.css setzt a.btn (0,1,1), ein blankes .btn-gross (0,1,0) verlor dagegen. */
+a.btn.btn-gross {{ display:inline-block; font-size:1.15rem; padding:.9rem 1.4rem; }}
 .qr-tafel {{ display:block; width:fit-content; margin:16px auto 0; background:#fff; padding:8px; border-radius:8px; line-height:0; }}
 .qr-tafel svg {{ display:block; width:240px; height:240px; }}
 table.einst {{ border-collapse:collapse; margin:.5rem 0; }}
@@ -292,7 +296,9 @@ table.einst td {{ padding:.25rem .8rem .25rem 0; vertical-align:top; }}
 /* Aufklapper in Textfarbe statt Markenfarbe: #d90570 auf #1e293b hatte 2,93:1. */
 summary, .aufklapp-knopf {{ color:#111827; font-size:15px; font-weight:600; cursor:pointer; }}
 summary::marker {{ color:inherit; }}
-.aufklapp {{ position:absolute; width:1px; height:1px; opacity:0; }}
+/* Der Schalter existiert nur am Computer. Am iPhone ist sein Label ausgeblendet; nur optisch versteckt
+   bliebe er für VoiceOver als namenlose Checkbox ohne Wirkung im Weg. */
+.aufklapp {{ display:none; }}
 .aufklapp-knopf::before {{ content:"▶"; display:inline-block; width:1.15em; font-size:.85em; }}
 .aufklapp:checked + .aufklapp-knopf::before {{ content:"▼"; }}
 .aufklapp:focus-visible + .aufklapp-knopf {{ outline:2px solid currentColor; outline-offset:3px; }}
@@ -301,7 +307,13 @@ summary::marker {{ color:inherit; }}
 .nur-computer {{ display:none; }}
 @media (hover: hover) and (pointer: fine) {{
   .nur-computer {{ display:block; }}
+  .aufklapp {{ display:block; position:absolute; width:1px; height:1px; opacity:0; }}
   .aufklapp:not(:checked) ~ .schritte {{ display:none; }}
+}}
+/* Ausdruck am Computer: die Schritte immer, den Schalter nie. Steht nach der Weiche, gleiche Spezifität. */
+@media print {{
+  .schritte {{ display:block !important; }}
+  .aufklapp-knopf {{ display:none !important; }}
 }}</style>
 </head><body>
 <div class="wrap">
@@ -331,7 +343,7 @@ summary::marker {{ color:inherit; }}
     <li>Bietet das iPhone nur „Speichern“ an oder passiert nichts: diese Seite in <b>Safari</b> öffnen.
     Chrome, andere Browser und Vorschaufenster in Apps laden keine Profile.</li>
   </ol>
-  <p>Danach <b>gleich</b> weitermachen: Ein geladenes Profil verwirft das iPhone nach einigen Minuten.</p>
+  <p>Danach <b>gleich</b> weitermachen: Ein geladenes Profil löscht das iPhone nach 8 Minuten.</p>
 </div>
 
 <div class="section">
