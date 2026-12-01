@@ -49,7 +49,27 @@
         "type": "string",
         "enum": ["shine-sweep", "fade-reveal", "subtle-pulse", "color-shift", "underline-grow", "accent-sweep"],
         "description": "Optional: Aktiviert animiertes Logo (APNG). Wenn gesetzt, wird zusätzlich zu logo-light.png eine logo-light-animated.png generiert und in der HTML-Sig referenziert. Erstes Frame zeigt ruhendes Logo als Outlook-Fallback."
+      },
+      "mailAddress": {
+        "type": "string",
+        "format": "email",
+        "description": "iPhone-Mailprofil (templates/mail-profile): Absenderadresse im Profil, darf ein Alias sein. Ohne Angabe entsteht kein Profil."
+      },
+      "mailLogin": {
+        "type": "string",
+        "format": "email",
+        "description": "iPhone-Mailprofil: Benutzername am Mailserver (bei STRATO die volle Adresse des Postfachs). Ohne Angabe gilt mailAddress."
+      },
+      "mailProvider": {
+        "type": "string",
+        "enum": ["strato"],
+        "description": "iPhone-Mailprofil: Schlüssel aus templates/mail-profile/providers.json. Pflicht, sobald mailAddress gesetzt ist."
       }
+    },
+    "dependencies": {
+      "mailAddress": ["mailProvider"],
+      "mailLogin": ["mailAddress"],
+      "mailProvider": ["mailAddress"]
     }
   }
 }

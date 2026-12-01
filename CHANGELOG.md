@@ -22,6 +22,44 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 
 ---
 
+## [Unreleased]
+
+**Feature:** iPhone-Mailprofile: je Person ein Apple-Konfigurationsprofil ohne Passwort, ausgeliefert über die Website des Kunden
+
+Kontext: Mitarbeiter eines Kunden bekamen ihre Mails nicht aufs iPhone. Server, Ports und Login mussten
+erst gesucht werden, und iOS rät bei STRATO die Server, bis es aufgibt. Der Operator ist bei den meisten
+Kunden nicht vor Ort. Neu unter `templates/mail-profile/`:
+
+- `generate.py bauen --repo <kundenrepo>` liest `persons[]` aus `site-data.ts` (über
+  `read-customer-data.py`). Für jede Person mit `mailAddress` und `mailProvider` entstehen
+  `public/email/<slug>-<token>.mobileconfig` und `public/email/<slug>-iphone-<token>.html` (Anleitung,
+  Button, QR für den Computer). Das Token liegt in `mail-profile/manifest.json` außerhalb von `public/`.
+- Kein Passwort in einer Datei: iOS fragt es bei der Installation einmal ab
+  (`OutgoingPasswordSameAsIncomingPassword`). Benutzer für Ein- und Ausgang sind gesetzt, sonst fragt
+  iOS auch danach.
+- UUID und Kennung hängen an Kunde und Slug, nicht an der Adresse. Ein Wechsel zwischen Alias und langer
+  Adresse ersetzt das Konto auf dem iPhone, statt ein zweites anzulegen.
+- Sperren: Abbruch ohne Header-Regel für `.mobileconfig` in `vercel.json` (ohne
+  `Content-Type: application/x-apple-aspen-config` lädt Safari das Profil nicht). `generate.py pruefe`
+  wirft jedes Profil mit Passwort-Schlüssel ab.
+- `pruefen.py` (`pnpm mail:check`) meldet sich per IMAP und SMTP-AUTH mit den Daten aus dem erzeugten
+  Profil an, ohne Versand. Das Passwort kommt aus `getpass` oder `op read`.
+- `persons.schema.json` und `persons.d.ts` kennen `mailAddress`, `mailLogin` und `mailProvider` (flach,
+  weil der Leser verschachtelte Objekte plattmacht). `vercel.template.json` hat die Header-Regel für
+  neue Kunden; Bestandskunden brauchen sie von Hand, der Generator erinnert daran.
+- Anbieter: `strato` (`imap.strato.de:993`, `smtp.strato.de:465`, beide SSL, Zertifikate am
+  01.12.2026 per TLS-Probe geprüft).
+
+Tests: `tests/mail-profile/mail-profile.test.js`, 8 Fälle gegen einen Fixture-Kunden. Gegenproben: ohne
+`OutgoingMailServerUsername` 2 rot, UUID aus der Adresse 1 rot, Header-Prüfung ausgehebelt 1 rot,
+eingeschleustes `IncomingPassword` im Wächter rot.
+
+Keine `[kunde]`-Zeile: Agentur-Werkzeug, an keiner Website ändert sich etwas, bis es für einen Kunden
+läuft. Dort trägt der Commit im Kundenrepo die `kunde:`-Zeile.
+
+**Migrations-Hinweis:** Keiner. Wer es nutzt: Header-Regel aus `src/templates/vercel.template.json` ins
+`vercel.json` des Kunden übernehmen.
+
 ## v0.197.0 (2026-11-23)
 
 **Fix:** Sicht-Guard: die Vorschaubild-Prüfung läuft wieder ohne installierte cw-core-Wurzel

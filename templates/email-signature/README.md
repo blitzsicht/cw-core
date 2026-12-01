@@ -36,6 +36,9 @@ ONLY_SLUG=markus-steller pnpm sig:regenerate
 | `persons.schema.json` | JSON-Schema für `persons[]`-Array in customer-X/src/data/site-data.ts. |
 | `persons.d.ts` | TypeScript-Type `EmailSigPerson` für IDE-Autocomplete in site-data.ts. |
 
+Dieselbe `persons[]`-Liste speist auch die iPhone-Mailprofile (Felder `mailAddress`,
+`mailLogin`, `mailProvider`): [`../mail-profile/README.md`](../mail-profile/README.md).
+
 ### Stylesheet-Architektur (v6.5)
 
 ```

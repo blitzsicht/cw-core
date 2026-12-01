@@ -41,4 +41,14 @@ export type EmailSigPerson = {
   /** Absolute URL zu einem quadratischen Portraetfoto (PNG/JPG). Erscheint rund neben den Angaben. */
   photo?: string;
   animationEffect?: 'shine-sweep' | 'fade-reveal' | 'subtle-pulse' | 'color-shift' | 'underline-grow' | 'accent-sweep';
+  /**
+   * iPhone-Mailprofil (templates/mail-profile/generate.py): Absenderadresse im
+   * Profil, darf ein Alias sein. Ohne Angabe entsteht für die Person kein Profil.
+   * Flach statt verschachtelt, weil read-customer-data.py Objekte plattmacht.
+   */
+  mailAddress?: string;
+  /** Benutzername am Mailserver (bei STRATO die volle Postfachadresse). Ohne Angabe: mailAddress. */
+  mailLogin?: string;
+  /** Schlüssel aus templates/mail-profile/providers.json. Pflicht neben mailAddress. */
+  mailProvider?: 'strato';
 };
