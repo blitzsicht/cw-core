@@ -7,7 +7,8 @@
  * Das ist der automatisierbare Teil der GSC-Anbindung. Zwei Schritte bleiben
  * unvermeidlich MANUELL (das Script erinnert daran):
  *   1. GSC-Property (Domain-Typ) in der Search-Console-UI anlegen + per DNS-TXT verifizieren.
- *   2. Service-Account als "Eingeschränkter" Nutzer in GSC → Nutzer/Berechtigungen eintragen.
+ *   2. Zugang des Ingests: Mit OAuth-Token (Normalfall) ist nichts einzutragen, die Property
+ *      gehört dann dem Token-Konto. Nur ohne Token den Service-Account aus gsc-sa.json eintragen.
  *
  * Default DRY-RUN. `--apply` schreibt die Datei (nur wenn sie fehlt, außer --force).
  *
@@ -16,12 +17,33 @@
  */
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
+import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 // cw-core/scripts/onboard → ../../../cw-seo-system (Schwester-Repo im CLAUDE-Container)
 const DEFAULT_SEO_REPO = join(SCRIPT_DIR, '../../../cw-seo-system');
-const GSC_SERVICE_ACCOUNT = 'gsc-reader@cw-marketing-seo.iam.gserviceaccount.com';
+// Der Ingest (cw-seo-system/pipeline/gsc_ingest.py, gsc_service) meldet sich zuerst mit dem
+// OAuth-Token an und nur ohne Token mit dem Service-Account. Wer in GSC berechtigt sein muss,
+// folgt also aus den Dateien hier, nicht aus einer festen Adresse. Die frühere feste
+// Adresse gehörte zum alten cw-marketing-Projekt, für das es keinen
+// Schlüssel mehr gibt (LeVia 01.12.2026: Hinweis falsch, Token-Konto war längst Inhaber).
+const GSC_CRED_DIR = join(homedir(), '.config', 'blitzsicht');
+
+function gscZugangsHinweis(dir = GSC_CRED_DIR) {
+  const token = join(dir, 'gsc-oauth-token.json');
+  const sa = join(dir, 'gsc-sa.json');
+  if (existsSync(token)) {
+    return `Nichts eintragen: Der Ingest meldet sich per OAuth an (${token}). Property mit demselben Google-Konto anlegen, dann ist es Inhaber.`;
+  }
+  if (existsSync(sa)) {
+    let mail = '';
+    try { mail = JSON.parse(readFileSync(sa, 'utf8')).client_email || ''; } catch { mail = ''; }
+    if (mail) return `GSC → Einstellungen → Nutzer/Berechtigungen → "${mail}" als "Eingeschränkt" hinzufügen (Service-Account aus ${sa}).`;
+    return `⚠️  ${sa} enthält keine lesbare client_email. Adresse dort nachsehen.`;
+  }
+  return `⚠️  Weder ${token} noch ${sa} vorhanden. Der Ingest kann sich so nicht anmelden.`;
+}
 
 function parseArgs(argv) {
   const args = { apply: false, force: false };
@@ -143,7 +165,7 @@ function main() {
 function printManualSteps(slug, domain) {
   console.log('\n📋 Manuelle Schritte (nicht automatisierbar):');
   console.log(`   1. GSC → Property "Domain" für ${domain} anlegen + DNS-TXT beim Registrar verifizieren.`);
-  console.log(`   2. GSC → Einstellungen → Nutzer/Berechtigungen → "${GSC_SERVICE_ACCOUNT}" als "Eingeschränkt" hinzufügen.`);
+  console.log(`   2. ${gscZugangsHinweis()}`);
   console.log(`   3. Backfill:  CUSTOMER_CONFIG=configs/${slug}.py python gsc_ingest.py --backfill 16m`);
 }
 
