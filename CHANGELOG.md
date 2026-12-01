@@ -22,7 +22,7 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 
 ---
 
-## [Unreleased]
+## v0.198.0 (2026-12-01)
 
 **Feature:** iPhone-Mailprofile: je Person ein Apple-Konfigurationsprofil ohne Passwort, ausgeliefert über die Website des Kunden
 
