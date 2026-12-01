@@ -289,7 +289,9 @@ table.einst td {{ padding:.25rem .8rem .25rem 0; vertical-align:top; }}
 <div class="section">
   <h2>1 · Passwort bereitlegen</h2>
   <p>Den Passwort-Link, der einzeln per Nachricht kam, <b>auf diesem iPhone</b> öffnen und das Passwort
-  kopieren. Der Link geht nur einmal auf.</p>
+  kopieren. Der Link geht nur einmal auf. Das Passwort ist neu, das alte gilt nicht mehr.</p>
+  <p>Steht das Postfach schon auf dem iPhone, das alte Konto zuerst löschen: <b>Einstellungen → Apps →
+  Mail → Mail-Accounts</b>, das Konto antippen und ganz unten löschen.</p>
 </div>
 
 <div class="section">
@@ -297,20 +299,24 @@ table.einst td {{ padding:.25rem .8rem .25rem 0; vertical-align:top; }}
   <div class="actions"><a class="btn btn-gross" href="/email/{e(datei)}">Mail-Profil laden</a></div>
   <ol>
     <li>Auf „Zulassen“ tippen. Das iPhone meldet „Profil geladen“.</li>
-    <li>Passiert nichts: diese Seite in <b>Safari</b> öffnen. Andere Browser und Vorschaufenster in Apps laden
-    keine Profile.</li>
+    <li>Bietet das iPhone nur „Speichern“ an oder passiert nichts: diese Seite in <b>Safari</b> öffnen.
+    Chrome, andere Browser und Vorschaufenster in Apps laden keine Profile.</li>
   </ol>
+  <p>Danach <b>gleich</b> weitermachen: Ein geladenes Profil verwirft das iPhone nach einigen Minuten.</p>
 </div>
 
 <div class="section">
   <h2>3 · Installieren</h2>
   <ol>
     <li><b>Einstellungen</b> öffnen. Ganz oben steht „Profil geladen“, antippen.</li>
-    <li>Rechts oben „Installieren“, den Code des iPhones eingeben, noch einmal „Installieren“.</li>
-    <li>Fragt das iPhone nach dem Passwort: einfügen, „Weiter“.</li>
+    <li>Rechts oben „Installieren“, den Code des iPhones eingeben, dann noch zweimal „Installieren“.</li>
+    <li>Das iPhone fragt nach dem Passwort: einfügen, „Weiter“. Das iPhone braucht dafür Internet.</li>
+    <li>Meldet es „falscher Benutzername und/oder falsches Passwort“: „OK“ und das Passwort noch einmal
+    einfügen. Eingerichtet wird erst mit dem richtigen Passwort.</li>
     <li>„Fertig“. Die Mails stehen in der Mail-App unter „{e(firma)}“.</li>
   </ol>
-  <p>Das iPhone zeigt beim Profil „Nicht überprüft“. Das steht bei jedem Profil ohne digitale Unterschrift;
+  <p>Das iPhone zeigt beim Profil „Nicht signiert“ und warnt vor einem unsignierten Profil. Das steht bei
+  jedem Profil ohne digitale Unterschrift;
   dieses kommt von {e(urlparse(url).hostname or '')}.</p>
 </div>
 

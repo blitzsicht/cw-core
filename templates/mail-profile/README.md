@@ -60,8 +60,17 @@ Seiten der E-Mail-Signatur unter `public/email/`. Die Mitarbeiterin tippt nur ih
    `name` fehlt, ein Slug kommt doppelt vor oder endet auf `-iphone`, eine Adresse ist ungültig. Der QR auf der Seite
    braucht `segno`; `pnpm mail:profile` holt es über `uv`. Ohne `segno` fehlt nur der QR.
 
-4. **Login prüfen**, bevor jemand installiert. Das iPhone prüft beim Installieren nichts; ein falsches
-   Passwort fällt erst in der Mail-App auf.
+4. **Passwort neu setzen, immer.** Vor jeder Einrichtung bekommt das Postfach beim Anbieter ein neues
+   Passwort, auch wenn jemand das alte noch kennen könnte. Den Kunden fragen wir vorher nicht, ob das
+   Postfach noch woanders eingerichtet ist. Ein PC oder ein altes Konto auf dem iPhone fragt dann nach
+   dem neuen Passwort. Das steht als Hinweis in der Nachricht, nicht als Frage.
+   Selbst zurücksetzen können die Nutzer meist nicht: Bei STRATO setzt ein vergessenes Postfach-Passwort
+   nur der Kunden-Login neu, also wer das Paket verwaltet. Das neue Passwort erzeugt der Passwortmanager,
+   in den Anbieter tippt es ein Mensch.
+
+5. **Login prüfen** mit dem neuen Passwort, bevor jemand installiert. Das iPhone prüft das Passwort
+   beim Installieren zwar selbst beim Server (Gerätetest 01.12.2026), ein Fehler fiele dann aber erst
+   der Person auf. Die Probe belegt außerdem, dass der Reset gegriffen hat.
 
    ```bash
    pnpm mail:check <kundenrepo>/public/email/<slug>-<token>.mobileconfig
@@ -71,12 +80,14 @@ Seiten der E-Mail-Signatur unter `public/email/`. Die Mitarbeiterin tippt nur ih
    Gelesen wird das erzeugte Profil (Server, Port, Benutzer), nicht `providers.json`. Kein Versand.
    Mit Bedacht: Jeder Lauf mit falschem Passwort ist ein Fehlversuch am echten Server.
 
-5. **Bauen und deployen** im Kundenrepo (`pnpm build`, der CSP-Check prüft auch `public/email/`).
+6. **Bauen und deployen** im Kundenrepo (`pnpm build`, der CSP-Check prüft auch `public/email/`).
    Danach `curl -sI https://<domain>/email/<slug>-<token>.mobileconfig` muss
    `content-type: application/x-apple-aspen-config` zeigen.
 
-6. **Nachrichten:** Passwort-Link einzeln an die Person, Seiten-Link
-   `https://<domain>/email/<slug>-iphone-<token>.html` mit dem Hinweis „in Safari öffnen“.
+7. **Nachrichten:** Passwort als Einmal-Link einzeln an die Person, Seiten-Link
+   `https://<domain>/email/<slug>-iphone-<token>.html` mit dem Hinweis „in Safari öffnen, gleich
+   installieren“. Reset und Nachrichten am selben Tag: Ab dem Reset fragt jedes Gerät mit dem alten
+   Passwort nach dem neuen.
 
 ## Einzelprofil ohne Kundenrepo
 
@@ -118,7 +129,9 @@ steht.
 
 ## Bekannt
 
-- Das Profil ist unsigniert. iOS zeigt „Nicht überprüft“, installiert aber normal.
+- Das Profil ist unsigniert. iOS zeigt „Nicht signiert“ und einen Warnbildschirm, installiert aber normal.
+  Gerätetest 01.12.2026 (iOS 27.2.1): nur das Passwort wird abgefragt und sofort beim IMAP-Server geprüft;
+  falsch → erneute Abfrage, nichts installiert. Chrome bietet nur „Speichern“. Ein geladenes Profil verfällt.
 - Nur Safari lädt Profile. Andere Browser und Vorschaufenster in Apps tun nichts; die Seite sagt das.
 - Nur der Personen-Leser überspringt Kommentare. Firmenname und Website-Adresse liest
   `read-customer-data.py` weiter ohne Kommentarbehandlung: Ein auskommentiertes `// url: …` vor dem
