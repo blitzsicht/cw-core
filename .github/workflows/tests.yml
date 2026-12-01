@@ -59,10 +59,22 @@ jobs:
       # 27.08.2026 ueber Stunden der Fall, ohne dass es jemandem auffiel.
       - run: pnpm install --frozen-lockfile
 
+      # Der QR-Test in tests/mail-profile/ fährt den segno-Zweig des Generators.
+      # Ohne segno würde er übersprungen, also still grün. setup-python statt
+      # pip auf dem System-Python: Ubuntu 24.04 sperrt dort pip (PEP 668).
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: segno für den QR-Test der Mail-Profile
+        run: python3 -m pip install --quiet segno==1.6.6
+
       # Die Zaehlzeile ("# tests 665") muss im Log stehen. Ein gruener Haken
       # allein sagt nicht, ob ueberhaupt etwas lief.
-      - name: pnpm test (669 Faelle erwartet, Stand 27.08.2026)
+      - name: pnpm test (1927 Fälle erwartet, Stand 01.12.2026)
         run: pnpm test
+        env:
+          # Fehlt segno trotzdem, wird der QR-Test rot statt übersprungen.
+          MAIL_PROFILE_QR_PFLICHT: '1'
 
       # Nach den Tests, nicht davor: ein Typfehler ist billiger zu lesen, wenn
       # man vorher weiss, ob das Verhalten stimmt.
