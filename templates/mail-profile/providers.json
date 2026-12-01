@@ -1,0 +1,10 @@
+{
+  "_hinweis": "Server je Mail-Anbieter. Neue Anbieter nur mit Messung eintragen (TLS-Probe auf Host und Port, Zertifikat gültig). login = was als Benutzername gilt. Nur SSL auf Ein- und Ausgang (ssl: true); generate.py bricht bei ssl: false ab.",
+  "strato": {
+    "name": "STRATO",
+    "imap": { "host": "imap.strato.de", "port": 993, "ssl": true },
+    "smtp": { "host": "smtp.strato.de", "port": 465, "ssl": true },
+    "login": "volle E-Mail-Adresse des Postfachs",
+    "gemessen": "2026-12-01: imap.strato.de:993 und smtp.strato.de:465, CN passt, Verify 0"
+  }
+}

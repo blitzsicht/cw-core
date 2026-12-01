@@ -103,6 +103,8 @@
     "lint:css": "stylelint 'src/**/*.{astro,css}'",
     "sig:regenerate": "bash templates/email-signature/regenerate-all.sh",
     "sig:person": "bash templates/email-signature/onboard-person.sh",
+    "mail:profile": "uv run --quiet --with segno python3 templates/mail-profile/generate.py bauen",
+    "mail:check": "python3 templates/mail-profile/pruefen.py",
     "examples:dev": "cd examples && pnpm dev",
     "examples:build": "cd examples && pnpm build"
   },
