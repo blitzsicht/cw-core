@@ -103,6 +103,21 @@ test('bauen: Profil und Seite für Personen mit mailAddress, sonst nichts', () =
   assert.match(seite, new RegExp(`href="/email/anna-fixture-${t}\\.mobileconfig"`));
   assert.match(seite, /<meta name="robots" content="noindex, nofollow">/);
   assert.doesNotMatch(seite, /<script/i, 'kein Skript: der CSP-Check im Kundenbuild prüft public/email/');
+  // Geräteweiche ohne Skript: am Computer (Maus) sind die Schritte eingeklappt, der Hinweis steht oben.
+  const weiche = seite.match(/@media \(hover: hover\) and \(pointer: fine\) \{([\s\S]*?)\n\}/);
+  assert.ok(weiche, 'Media-Query für Computer fehlt');
+  assert.match(weiche[1], /\.aufklapp:not\(:checked\) ~ \.schritte \{ display:none; \}/);
+  assert.match(weiche[1], /\.nur-computer \{ display:block; \}/);
+  const auf = seite.indexOf('id="schritte-zeigen"'), schr = seite.indexOf('<div class="schritte">');
+  const am = seite.indexOf('Am Computer?'), s1 = seite.indexOf('1 · Passwort bereitlegen');
+  const s3 = seite.indexOf('3 · Installieren'), hand = seite.indexOf('Von Hand einrichten');
+  assert.ok(am > 0 && am < auf && auf < schr && schr < s1 && s1 < s3 && s3 < hand,
+    'Reihenfolge: Computer-Hinweis, Schalter, Schritte 1–3, danach die Aufklapper');
+  assert.match(seite, /Den Link auf dem iPhone in Safari öffnen/, 'ohne QR: Hinweis für den Computer');
+  // Aufklapper in Textfarbe: Markenfarbe auf dunklem Grund lag unter 3:1.
+  assert.match(seite, /summary, \.aufklapp-knopf \{ color:#111827;/);
+  assert.match(seite, /prefers-color-scheme: dark\) \{ summary, \.aufklapp-knopf \{ color:#f1f5f9; \}/);
+  assert.ok(seite.indexOf('install.css') < seite.indexOf('<style>'), 'eigene Stile nach install.css, sonst gewinnt dessen summary-Farbe');
   assert.match(seite, /Fixture Bäckerei &amp; Café/, 'Werte werden escaped');
 });
 
