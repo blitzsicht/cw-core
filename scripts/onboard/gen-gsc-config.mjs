@@ -7,7 +7,8 @@
  * Das ist der automatisierbare Teil der GSC-Anbindung. Zwei Schritte bleiben
  * unvermeidlich MANUELL (das Script erinnert daran):
  *   1. GSC-Property (Domain-Typ) in der Search-Console-UI anlegen + per DNS-TXT verifizieren.
- *   2. Service-Account als "Eingeschränkter" Nutzer in GSC → Nutzer/Berechtigungen eintragen.
+ *   2. Service-Account aus gsc-sa.json als "Uneingeschränkt" eintragen, auch mit OAuth-Token
+ *      (Rückfall, wenn das Token stirbt). Quelle: ~/.claude-shared/vocab/gsc-zugang.yaml.
  *
  * Default DRY-RUN. `--apply` schreibt die Datei (nur wenn sie fehlt, außer --force).
  *
@@ -16,12 +17,30 @@
  */
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
+import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 // cw-core/scripts/onboard → ../../../cw-seo-system (Schwester-Repo im CLAUDE-Container)
 const DEFAULT_SEO_REPO = join(SCRIPT_DIR, '../../../cw-seo-system');
-const GSC_SERVICE_ACCOUNT = 'gsc-reader@cw-marketing-seo.iam.gserviceaccount.com';
+// Der Ingest (cw-seo-system/pipeline/gsc_ingest.py, gsc_service) nimmt zuerst das persönliche
+// OAuth-Token und fällt ohne Token auf den Service-Account zurück. Der Service-Account gehört
+// deshalb auf jede Property, auch wenn das Token-Konto sie schon sieht. Die Adresse steht in
+// gsc-sa.json (client_email); Regel und Belege: ~/.claude-shared/vocab/gsc-zugang.yaml.
+// Früher stand hier eine feste Adresse aus dem alten cw-marketing-Projekt (kein Schlüssel mehr).
+const GSC_CRED_DIR = join(homedir(), '.config', 'blitzsicht');
+
+function gscZugangsHinweis(dir = GSC_CRED_DIR) {
+  const sa = join(dir, 'gsc-sa.json');
+  let mail = '';
+  if (existsSync(sa)) {
+    try { mail = JSON.parse(readFileSync(sa, 'utf8')).client_email || ''; } catch { mail = ''; }
+  }
+  if (mail) {
+    return `GSC → Einstellungen → Nutzer und Berechtigungen → "${mail}" als "Uneingeschränkt" hinzufügen, auch wenn das OAuth-Konto die Property schon sieht.`;
+  }
+  return `⚠️  Keine client_email in ${sa}. Adresse aus ~/.claude-shared/vocab/gsc-zugang.yaml nehmen und den Schlüssel wiederherstellen.`;
+}
 
 function parseArgs(argv) {
   const args = { apply: false, force: false };
@@ -143,7 +162,7 @@ function main() {
 function printManualSteps(slug, domain) {
   console.log('\n📋 Manuelle Schritte (nicht automatisierbar):');
   console.log(`   1. GSC → Property "Domain" für ${domain} anlegen + DNS-TXT beim Registrar verifizieren.`);
-  console.log(`   2. GSC → Einstellungen → Nutzer/Berechtigungen → "${GSC_SERVICE_ACCOUNT}" als "Eingeschränkt" hinzufügen.`);
+  console.log(`   2. ${gscZugangsHinweis()}`);
   console.log(`   3. Backfill:  CUSTOMER_CONFIG=configs/${slug}.py python gsc_ingest.py --backfill 16m`);
 }
 
