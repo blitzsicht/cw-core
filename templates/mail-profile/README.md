@@ -47,16 +47,8 @@ Seiten der E-Mail-Signatur unter `public/email/`. Die Mitarbeiterin tippt nur ih
    Ohne diesen Typ lädt Safari das Profil nicht. Der Generator bricht ab, wenn keine Regel ohne
    `has`/`missing` den Pfad `/email/<datei>.mobileconfig` trifft.
 
-   Dazu eine **eigene** Regel nur mit `X-Robots-Tag` für alles unter `/email/`. `robots.txt` sperrt
-   `/email/`, deshalb lesen Crawler das `noindex` im Meta-Tag der Seiten nie, und eine durchgesickerte
-   Adresse mit Personennamen könnte ohne Inhalt im Index landen:
-
-   ```json
-   { "source": "/email/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }] }
-   ```
-
-   Nicht die Profil-Regel auf `/email/(.*)` erweitern: Dann bekämen auch die HTML-Seiten den
-   Profil-Typ, und Safari böte sie als Profil an.
+   Die Regel nicht auf `/email/(.*)` erweitern: Dann bekämen auch die HTML-Seiten den Profil-Typ, und
+   Safari böte sie als Profil an.
 
 3. **Erzeugen** vom cw-core-Checkout aus, Ziel ist das Kundenrepo (auch ein Worktree):
 
@@ -158,6 +150,10 @@ steht.
   Ein iPad mit Trackpad oder Maus gilt der Weiche als Computer; der Text schickt es zu „Anleitung hier
   ansehen“. Außerhalb der Weiche ist der Schalter `display:none`, sonst fände VoiceOver am iPhone eine
   namenlose Checkbox ohne Wirkung. Beim Drucken stehen die Schritte immer da.
+- `robots.txt` sperrt `/email/` (`src/templates/robots.txt.template`). Crawler rufen die Seiten deshalb nie
+  ab und sehen weder das Meta-`noindex` noch einen `X-Robots-Tag`-Header. Eine öffentlich verlinkte Adresse
+  kann Google ohne Inhalt listen, mit dem Slug der Person im Pfad. Schutz ist das Token: Die Adressen gehen
+  nur einzeln an die Person. Ein Header allein ändert daran nichts, erst eine Freigabe in `robots.txt`.
 - Nur der Personen-Leser überspringt Kommentare. Firmenname und Website-Adresse liest
   `read-customer-data.py` weiter ohne Kommentarbehandlung: Ein auskommentiertes `// url: …` vor dem
   echten würde Kennung, UUID und Links ändern.

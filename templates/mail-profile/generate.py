@@ -272,7 +272,8 @@ def seite(firma: str, farbe: str, css_v: str, person: dict, datei: str, url: str
     e = lambda s: html.escape(str(s), quote=True)  # noqa: E731
     # Die Weiche kennt nur das Zeigegerät: ein iPad mit Trackpad landet hier. Darum nennt der Text den Weg
     # fürs iPad mit, statt „nur fürs iPhone“ zu behaupten.
-    ipad = '<p>Auf einem iPad: „Anleitung hier ansehen“ aufklappen und direkt dort einrichten.</p>'
+    ipad = ('<p>Auf einem iPad: „Anleitung hier ansehen“ aufklappen und direkt dort einrichten. '
+            'Wo die Schritte „iPhone“ sagen, ist das iPad gemeint.</p>')
     if qr:
         computer = (f'<p>Den Code mit der Kamera des iPhones scannen und dort weitermachen.</p>'
                     f'<div class="qr-tafel">{qr}</div>{ipad}')
@@ -343,7 +344,7 @@ summary::marker {{ color:inherit; }}
     <li>Bietet das iPhone nur „Speichern“ an oder passiert nichts: diese Seite in <b>Safari</b> öffnen.
     Chrome, andere Browser und Vorschaufenster in Apps laden keine Profile.</li>
   </ol>
-  <p>Danach <b>gleich</b> weitermachen: Ein geladenes Profil löscht das iPhone nach 8 Minuten.</p>
+  <p>Danach <b>gleich</b> weitermachen: Das iPhone verwirft ein geladenes Profil nach 8 Minuten wieder.</p>
 </div>
 
 <div class="section">

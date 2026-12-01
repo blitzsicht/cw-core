@@ -89,10 +89,10 @@ lokalen Kundenrepos mit Personen geändert: keine Person (alter gegen neuen Lese
 - Ohne QR (`--ohne-qr` oder segno fehlt) nennt die Computer-Box die Seitenadresse.
 - `a.btn.btn-gross` statt `.btn-gross`: `a.btn` aus `install.css` (0,1,1) schlug die alte Regel
   (0,1,0), der Knopf blieb klein.
-- Schritt 2 nennt Apples 8 Minuten, nach denen ein nicht installiertes Profil gelöscht wird.
-- `vercel.template.json` und README: eigene Regel `X-Robots-Tag: noindex, nofollow` für `/email/(.*)`.
-  `robots.txt` sperrt `/email/`, deshalb lesen Crawler das Meta-`noindex` der Seiten nie.
-- README: Erzeugen mit dem gepinnten Stand aus dem Kundenrepo (`node_modules/@cw/core/…`).
+- Schritt 2 nennt Apples 8 Minuten, nach denen das iPhone ein nicht installiertes Profil verwirft.
+- README: Erzeugen mit dem gepinnten Stand aus dem Kundenrepo (`node_modules/@cw/core/…`). Neu unter
+  „Bekannt“: `robots.txt` sperrt `/email/`, Crawler sehen daher weder Meta-`noindex` noch Header.
+  Eine öffentlich verlinkte Adresse kann ohne Inhalt im Index landen; Schutz ist das Token.
 
 Tests: 20 Fälle in `tests/mail-profile/mail-profile.test.js`. Neu ist ein QR-Test, der den segno-Zweig
 wirklich fährt. Die CI installiert segno 1.6.6, und `MAIL_PROFILE_QR_PFLICHT=1` macht ein fehlendes
@@ -105,9 +105,8 @@ festen Adresse (#306)
 Keine `[kunde]`-Zeile für diese drei Einträge: Werkzeug der Agentur. Sichtbar wird es erst im Kundenrepo,
 dessen Commit die Zeile trägt.
 
-**Migrations-Hinweis:** Keiner. Wer es nutzt: beide Header-Regeln aus `src/templates/vercel.template.json`
-(Profil-Typ und `X-Robots-Tag`) ins `vercel.json` des Kunden übernehmen, danach die Seiten mit dem
-gepinnten Generator neu erzeugen.
+**Migrations-Hinweis:** Keiner. Wer es nutzt: Header-Regel aus `src/templates/vercel.template.json` ins
+`vercel.json` des Kunden übernehmen, danach die Seiten mit dem gepinnten Generator neu erzeugen.
 
 ## v0.197.0 (2026-11-23)
 
