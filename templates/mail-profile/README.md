@@ -10,7 +10,9 @@ Seiten der E-Mail-Signatur unter `public/email/`. Die Mitarbeiterin tippt nur ih
   Profil legt das Konto direkt an.
 - Ein Profil mit Passwort auf einer Website wäre ein Zugang für jeden, der den Link kennt. Ohne Passwort
   verrät es nur Adresse und Server. Das Passwort geht getrennt raus, als Einmal-Link
-  (`op item share <eintrag> --view-once --expires-in 2d`).
+  (`op item share <eintrag> --view-once`). `--expires-in` dazu lehnt 1Password ab („The expiration cannot
+  be set when the share is only one view“, 02.12.2026). Ein Dienstkonto darf gar nicht teilen (403), der
+  Link entsteht also im Konto eines Menschen.
 - Das Profil zu entfernen löscht das Konto restlos vom iPhone.
 
 ## Ablauf
