@@ -45,6 +45,19 @@ import { captureError } from './error-sink.js';
  *                                Komma-Liste erlaubt; Whitespace wird getrimmt.
  *   - RESEND_API_KEY           — Resend API Key
  *
+ * Optional (eigener Empfänger je Lead-Art — ohne die Var gilt CONTACT_EMAIL):
+ *   - CONTACT_EMAIL_RUECKRUF   — für `kind: 'rueckruf'` (nur mit `allowRueckruf: true`)
+ *   - CONTACT_EMAIL_EMPFEHLUNG — für `kind: 'empfehlung'` (nur mit `allowEmpfehlung: true`)
+ *   - CONTACT_EMAIL_WAITLIST   — für Endpoints mit `kind: 'waitlist'`
+ *                                Gleiches Format und gleiche Regeln wie CONTACT_EMAIL (Adresse
+ *                                des Kunden, Komma-Liste). Leer oder nur Leerraum → Rückfall auf
+ *                                CONTACT_EMAIL. Maßgeblich ist die Lead-Art, die der Handler
+ *                                festlegt, nicht das `formType` des Clients. Nach der Annahme
+ *                                durch Resend steht in den Vercel-Logs
+ *                                „[contact-handler] an Resend übergeben, Empfänger aus <VAR>“
+ *                                (nur der Name, keine Adresse). Anlass: customer-spedition-steller,
+ *                                Kurzbewerbung an bewerbung@, Transportanfrage an anfrage@.
+ *
  * Optional (Blitzsicht-Mitschnitt — Handler funktioniert auch ohne):
  *   - LEAD_BCC_EMAIL           — bcc-Kopie jedes Leads (z.B. servus@blitzsicht.com), sinnvoll
  *                                als Shared Env auf Team-Ebene. Adressen, die schon im `to`
@@ -185,6 +198,35 @@ function parseAddressList(raw) {
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
+}
+
+/**
+ * Env-Variable mit eigenem Empfänger je Lead-Art. `contact-form` hat keine eigene, dort
+ * gilt immer CONTACT_EMAIL.
+ */
+const RECIPIENT_ENV_BY_KIND = /** @type {const} */ ({
+  rueckruf: 'CONTACT_EMAIL_RUECKRUF',
+  empfehlung: 'CONTACT_EMAIL_EMPFEHLUNG',
+  waitlist: 'CONTACT_EMAIL_WAITLIST',
+});
+
+/**
+ * Empfängerliste für eine Lead-Art: die Art-Variable, wenn sie mindestens eine Adresse
+ * enthält, sonst CONTACT_EMAIL. `varName` ist der Name der verwendeten Variablen (für die
+ * Logzeile und GlitchTip — nie die Adresse selbst loggen).
+ *
+ * @param {string} kind Lead-Art aus `leadData.kind`
+ * @returns {{ varName: string, recipients: string[] }}
+ */
+function resolveRecipients(kind) {
+  const artVar = Object.prototype.hasOwnProperty.call(RECIPIENT_ENV_BY_KIND, kind)
+    ? RECIPIENT_ENV_BY_KIND[/** @type {keyof typeof RECIPIENT_ENV_BY_KIND} */ (kind)]
+    : null;
+  if (artVar) {
+    const liste = parseAddressList(process.env[artVar]);
+    if (liste.length > 0) return { varName: artVar, recipients: liste };
+  }
+  return { varName: 'CONTACT_EMAIL', recipients: parseAddressList(process.env.CONTACT_EMAIL) };
 }
 
 const URL_PATTERN = /https?:\/\/[^\s<>"]+/gi;
@@ -705,7 +747,8 @@ export function createContactHandler(config) {
 
     // Resend-Versand. Fehlt eine Env-Var, wird der Lead trotzdem via Telegram gemeldet
     // (deliveryError) → Ops wird aktiv alarmiert UND der Lead geht nicht verloren.
-    const recipients = parseAddressList(process.env.CONTACT_EMAIL);
+    // Empfänger je Lead-Art (CONTACT_EMAIL_<ART>), sonst CONTACT_EMAIL — siehe Kopfkommentar.
+    const { varName: recipientVar, recipients } = resolveRecipients(leadData.kind);
     if (recipients.length === 0) {
       console.error('[contact-handler] CONTACT_EMAIL missing');
       await emit(leadData, { ...leadCtx, deliveryError: 'CONTACT_EMAIL nicht in Vercel-Env gesetzt' });
@@ -716,7 +759,8 @@ export function createContactHandler(config) {
     // Optionale Blitzsicht-Kopie: `LEAD_BCC_EMAIL` (Shared Env auf Team-Ebene). Ohne die
     // Var verhaelt sich der Handler exakt wie vorher. Adressen, die ohnehin schon im
     // `to` stehen, werden rausgefiltert — sonst bekaeme z.B. customer-blitzsicht
-    // (CONTACT_EMAIL == LEAD_BCC_EMAIL) jeden Lead doppelt.
+    // (CONTACT_EMAIL == LEAD_BCC_EMAIL) jeden Lead doppelt. Gefiltert wird gegen die
+    // tatsaechlich verwendete Liste (bei CONTACT_EMAIL_<ART> also gegen diese).
     const toLower = new Set(recipients.map((a) => a.toLowerCase()));
     const bccList = parseAddressList(process.env.LEAD_BCC_EMAIL)
       .filter((a) => !toLower.has(a.toLowerCase()));
@@ -778,11 +822,14 @@ export function createContactHandler(config) {
         await captureError(new Error(`Resend ${r.status}: ${String(errText).slice(0, 300)}`), {
           project: leadData.project,
           where: 'contact-handler:resend-rejected',
-          extra: { status: r.status, recipients: recipients.length },
+          extra: { status: r.status, recipients: recipients.length, recipientVar },
         });
         res.status(400).json({ ok: false, error: 'Email konnte nicht gesendet werden.' });
         return;
       }
+      // Beleg, welche Liste gegriffen hat (nur der Variablenname, keine Adresse). „Übergeben“,
+      // nicht „zugestellt“: Resend hat angenommen, ein Bounce beim Empfänger kommt erst später.
+      console.log(`[contact-handler] an Resend übergeben, Empfänger aus ${recipientVar}`);
       // emitLead BEFORE res.json — sonst killt Vercel die Function bevor der Telegram-fetch
       // fertig ist. AbortSignal in lead-sink begrenzt das auf max 5s, normal ~200ms.
       // Beide Side-Channels parallel + gekapselt: Promise.allSettled rejected nie, also

@@ -17,6 +17,7 @@ export interface ContactHandlerConfig {
    * Lead-Art des Endpoints. Default 'contact-form' (bisheriges Verhalten).
    * 'waitlist' für Wartelisten-Formulare (ContactForm formType="waitlist"):
    * extrahiert zusätzlich `studio` und labelt den Telegram-Push als Warteliste.
+   * Eigener Empfänger für 'waitlist': Env `CONTACT_EMAIL_WAITLIST` (sonst CONTACT_EMAIL).
    */
   kind?: 'contact-form' | 'waitlist';
   /**
@@ -25,6 +26,7 @@ export interface ContactHandlerConfig {
    * `kind: 'rueckruf'`. Ohne Opt-in bleibt die E-Mail Pflicht und `kind` unverändert; ein
    * Rückruf ohne E-Mail wird mit 400 beantwortet und als Zustellfehler an Telegram +
    * GlitchTip gemeldet (kein stiller Lead-Verlust).
+   * Eigener Empfänger: Env `CONTACT_EMAIL_RUECKRUF` (sonst CONTACT_EMAIL).
    */
   allowRueckruf?: boolean;
   /**
@@ -34,6 +36,7 @@ export interface ContactHandlerConfig {
    * Lead als `kind: 'empfehlung'` (Telegram-Kopf „🤝 Empfehlung“). Ohne Opt-in wie ein
    * Kontakt; eine Empfehlung ohne E-Mail, aber mit Telefon → 400 + Alarm an Telegram und
    * GlitchTip.
+   * Eigener Empfänger: Env `CONTACT_EMAIL_EMPFEHLUNG` (sonst CONTACT_EMAIL).
    */
   allowEmpfehlung?: boolean;
   /** Whitelist zusätzlicher Body-Felder (Strings, getrimmt, je max. 2000 Zeichen); erscheinen als "Feld: Wert"-Block in der Mail ans Postfach, in dieser Reihenfolge, und fließen in die Spamprüfung ein */
@@ -79,7 +82,7 @@ export interface ContactConfirmation {
   subject: string;
   /** fields = name, email, company, phone, message, website + extraFields */
   text: (fields: Record<string, string>) => string;
-  /** Default: erster Empfänger aus CONTACT_EMAIL */
+  /** Default: erster Empfänger der verwendeten Liste (CONTACT_EMAIL bzw. CONTACT_EMAIL_<ART>) */
   replyTo?: string;
 }
 

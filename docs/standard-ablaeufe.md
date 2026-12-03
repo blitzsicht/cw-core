@@ -54,5 +54,5 @@ Im Intake (`projekt.abnahme`) prüfbar formulieren, z. B.:
 
 | Kriterium | Prüfung |
 |---|---|
-| Formular-Backend vorhanden, Origins stimmen (mit `CONTACT_EMAIL` im Env zusätzlich: Empfänger ist nicht Blitzsicht) | `node node_modules/@cw/core/scripts/validate-form-backend.mjs` |
+| Formular-Backend vorhanden, Origins stimmen (mit `CONTACT_EMAIL` im Env zusätzlich: Empfänger ist nicht Blitzsicht; dasselbe für jede gesetzte `CONTACT_EMAIL_RUECKRUF`, `_EMPFEHLUNG`, `_WAITLIST`) | `node node_modules/@cw/core/scripts/validate-form-backend.mjs` |
 | Echte Testanfrage kommt an, Fehlerfall zeigt Mail-Ausweg, Eingaben bleiben | manuell (Gate, Abschnitt D) |

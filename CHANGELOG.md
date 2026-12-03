@@ -22,6 +22,38 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 
 ---
 
+## v0.199.0 (2026-12-03)
+
+**Feature:** contact-handler: eigener Empfänger je Lead-Art (`CONTACT_EMAIL_RUECKRUF`, `CONTACT_EMAIL_EMPFEHLUNG`, `CONTACT_EMAIL_WAITLIST`)
+
+Kontext: Ein Endpoint kannte nur eine Empfängerliste `CONTACT_EMAIL` für alle Formulare. Bei
+customer-spedition-steller laufen Transportanfrage und Kurzbewerbung (ContactForm `formType="rueckruf"`)
+über denselben Endpoint und sollen an verschiedene Verteiler gehen (anfrage@, bewerbung@).
+
+- Ist `CONTACT_EMAIL_<ART>` gesetzt und enthält mindestens eine Adresse, geht der Lead dieser Art an diese
+  Liste, sonst wie bisher an `CONTACT_EMAIL`. Gleiches Format (Komma-Liste, Leerraum wird getrimmt).
+- Maßgeblich ist die Lead-Art, die der Handler festlegt: `rueckruf` nur mit `allowRueckruf: true`,
+  `empfehlung` nur mit `allowEmpfehlung: true`, `waitlist` über `kind`. Ein handgebauter POST mit
+  `formType=rueckruf` an einen Endpoint ohne Opt-in wählt die Liste nicht.
+- Der BCC-Filter für `LEAD_BCC_EMAIL` läuft gegen die tatsächlich verwendete Liste; die Bestätigungsmail
+  nimmt als Default-`reply_to` deren erste Adresse.
+- Nach der Annahme durch Resend steht in den Vercel-Logs
+  `[contact-handler] an Resend übergeben, Empfänger aus <VAR>` (nur der Name, keine Adresse). GlitchTip
+  meldet bei abgelehntem Versand zusätzlich `recipientVar`.
+- `scripts/validate-form-backend.mjs`: Der Empfänger-Guard prüft jede gesetzte `CONTACT_EMAIL_<ART>` wie
+  `CONTACT_EMAIL` (Whitespace, Blitzsicht-Adresse auf einer Kundenseite → Exit 1, leer → Warnung).
+  Greift wie bisher nur, wo die Env im Build sichtbar ist (prebuild im Vercel-Build).
+- Tests: `tests/api/contact-handler-empfaenger.test.js` (12), `scripts/validate-form-backend.test.mjs` (6).
+  Gegenprobe gegen v0.198.0: 10 von 12 bzw. 4 von 6 rot, grün bleiben nur die Schutzproben gegen
+  falsches Umlenken und das unveränderte Verhalten von `CONTACT_EMAIL`.
+
+**Docs:** Mail-Profile: Einmal-Link ohne `--expires-in`, das Dienstkonto darf nicht teilen (#309).
+
+**Migrations-Hinweis:** Keiner. Ohne gesetzte `CONTACT_EMAIL_<ART>` verhält sich der Handler wie in
+v0.198.0, bis auf die neue Logzeile nach erfolgreichem Versand.
+
+---
+
 ## v0.198.0 (2026-12-01)
 
 **Feature:** iPhone-Mailprofile: je Person ein Apple-Konfigurationsprofil ohne Passwort, ausgeliefert über die Website des Kunden

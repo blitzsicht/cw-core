@@ -10,6 +10,9 @@
 //   RESEND_API_KEY   — account-weiter Resend-Key (blitzsicht.com ist verified Sender)
 //   CONTACT_EMAIL    — Empfänger der Lead-Mail (= siteData.contact.email)
 // Optional:
+//   CONTACT_EMAIL_RUECKRUF / CONTACT_EMAIL_EMPFEHLUNG / CONTACT_EMAIL_WAITLIST — eigener
+//     Empfänger je Lead-Art (gleiches Format wie CONTACT_EMAIL). Leer oder nicht gesetzt →
+//     CONTACT_EMAIL. Setzen mit `printf '%s' 'adresse@kunde.de' | vercel env add <VAR> production`.
 //   TURNSTILE_SECRET_KEY (+ PUBLIC_TURNSTILE_SITE_KEY im Build + challenges.cloudflare.com in CSP)
 //
 // Rückruf-Formular (ContactForm formType="rueckruf", E-Mail freiwillig): zusätzlich
