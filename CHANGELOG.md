@@ -22,6 +22,38 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 
 ---
 
+## v0.199.1 (2026-12-03)
+
+- [kunde:sichtbar] Das Menü auf dem Handy zeigt geöffnet ein Kreuz zum Schließen, und Vorleseprogramme sagen den Knopf jetzt als „Menü schließen“ an.
+
+**Fix:** Header: Der Menüknopf heißt bei offenem Menü „Menü schließen“ und zeigt ein ×
+
+Kontext: Bis v0.199.0 wechselte am Menüknopf nur `aria-expanded`. Das Label blieb „Menü öffnen“, auch
+wenn das Menü offen war, und der Knopf zeigte weiter drei Striche. Gefunden im UX-Audit der Bäckerei
+Zink (Filialfinder-Plan, Kriterium U8).
+
+- Das Label folgt `aria-expanded` über einen MutationObserver, egal wer es setzt: der Klick oder der
+  Resize-Handler im Inline-Skript, der das Menü beim Drehen des Handys schließt. Das Inline-Skript ist
+  unverändert, sein Wortlaut steht in `opt-in-bilder.test.js` Byte für Byte fest.
+- Das × entsteht per CSS an `[aria-expanded="true"]`: obere Linie +45°, untere −45°, mittlere
+  ausgeblendet. Mit `prefers-reduced-motion: reduce` ohne Übergang.
+- Abwägung: Das APG-Muster „Disclosure“ empfiehlt neben `aria-expanded` ein festes Label. VoiceOver
+  sagt jetzt „Menü schließen, erweitert“, das ist doppelt, aber nicht falsch. Gewählt, weil das
+  Label sagen soll, was der nächste Tipp tut, und das × für Sehende dasselbe zeigt.
+- Test `tests/blocks/header-menue-label.test.js` führt das Klick-Skript gegen ein Mini-DOM aus.
+  Gegenprobe gemessen: mit dem Header von v0.199.0 alle drei Tests rot; setzt der Klick das Label selbst
+  und fehlt der Observer, genau der Test zum Fenster-Umbau.
+
+**Fix:** contact-handler und Formular-Wächter: Nacharbeit zum Review von v0.199.0 (#311). Der Wächter
+warnt, wenn `CONTACT_EMAIL_<ART>` ohne passendes Opt-in gesetzt ist, und prüft auch andere
+Handler-Routen. Die Erkennung von Blitzsicht-Adressen fängt jetzt auch `Name <…@blitzsicht.com>` und
+Subdomains ab. Die Alarme nennen die geprüfte Art-Variable mit.
+
+**Migrations-Hinweis:** Keiner. Markup und Props unverändert; wer `#nav-toggle span` im Kundenrepo
+selbst dreht, sollte nach dem Bump einmal das offene Menü ansehen.
+
+---
+
 ## v0.199.0 (2026-12-03)
 
 **Feature:** contact-handler: eigener Empfänger je Lead-Art (`CONTACT_EMAIL_RUECKRUF`, `CONTACT_EMAIL_EMPFEHLUNG`, `CONTACT_EMAIL_WAITLIST`)

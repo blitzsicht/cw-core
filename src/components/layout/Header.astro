@@ -225,6 +225,15 @@ const {
     border-radius: 2px;
     transition: transform 0.2s, opacity 0.2s;
   }
+  /* Offenes Menü zeigt ein ×. Bis v0.199.0 blieben es drei Striche mit dem Label
+     „Menü öffnen“, auch bei offenem Menü (Filialfinder-Plan Zink, U8). 7px = Strichhöhe 2px
+     + Abstand 5px: Der obere und der untere Strich treffen sich in der Mitte. */
+  #nav-toggle[aria-expanded="true"] span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+  #nav-toggle[aria-expanded="true"] span:nth-child(2) { opacity: 0; }
+  #nav-toggle[aria-expanded="true"] span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+  @media (prefers-reduced-motion: reduce) {
+    #nav-toggle span { transition: none; }
+  }
 
   /* Kompakt-Darstellung (Hamburger + aufklappendes Menue).
      Aktiv, sobald `data-nav="compact"` am Header steht. Gesetzt wird das vom
@@ -379,8 +388,16 @@ const {
   import { track } from '../../utils/analytics/track';
   const toggle = document.getElementById('nav-toggle');
   const nav = document.getElementById('main-nav');
+  // Das Label sagt, was der nächste Klick tut. Bis v0.199.0 blieb es „Menü öffnen“, auch bei
+  // offenem Menü (Filialfinder-Plan Zink, U8). Es folgt aria-expanded, egal wer das setzt: der
+  // Klick unten oder der Resize-Handler im Inline-Skript oben, der das Menü beim Drehen schließt.
+  // Das Inline-Skript bleibt deshalb unangetastet; sein Wortlaut ist in opt-in-bilder.test.js
+  // Byte für Byte festgeschrieben.
+  const beschriften = () =>
+    toggle?.setAttribute('aria-label', toggle.getAttribute('aria-expanded') === 'true' ? 'Menü schließen' : 'Menü öffnen');
+  if (toggle) new MutationObserver(beschriften).observe(toggle, { attributes: true, attributeFilter: ['aria-expanded'] });
   toggle?.addEventListener('click', () => {
-    const open = nav?.classList.toggle('open');
+    const open = nav?.classList.toggle('open') ?? false;
     toggle.setAttribute('aria-expanded', String(open));
     if (open) track('Mobile Nav Open');
   });
