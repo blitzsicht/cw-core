@@ -26,7 +26,8 @@ export interface ContactHandlerConfig {
    * `kind: 'rueckruf'`. Ohne Opt-in bleibt die E-Mail Pflicht und `kind` unverändert; ein
    * Rückruf ohne E-Mail wird mit 400 beantwortet und als Zustellfehler an Telegram +
    * GlitchTip gemeldet (kein stiller Lead-Verlust).
-   * Eigener Empfänger: Env `CONTACT_EMAIL_RUECKRUF` (sonst CONTACT_EMAIL).
+   * Eigener Empfänger: Env `CONTACT_EMAIL_RUECKRUF` (sonst CONTACT_EMAIL). Gilt für das ganze
+   * Vercel-Projekt: jedes Rückruf-Formular jedes Endpoints geht an diese Liste.
    */
   allowRueckruf?: boolean;
   /**

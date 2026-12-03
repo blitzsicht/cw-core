@@ -41,7 +41,7 @@ import { captureError } from './error-sink.js';
  *   - CONTACT_EMAIL            — Empfaenger-Adresse (z.B. info@kunde.de). Muss die Adresse
  *                                DES KUNDEN sein, nicht die von Blitzsicht — sonst bekommt
  *                                der Kunde seine Leads nie (Vorfall zink-baeckerei 2026-07-17,
- *                                Guard: scripts/validate-contact-recipient.mjs).
+ *                                Guard: scripts/validate-form-backend.mjs im prebuild).
  *                                Komma-Liste erlaubt; Whitespace wird getrimmt.
  *   - RESEND_API_KEY           — Resend API Key
  *
@@ -55,8 +55,11 @@ import { captureError } from './error-sink.js';
  *                                festlegt, nicht das `formType` des Clients. Nach der Annahme
  *                                durch Resend steht in den Vercel-Logs
  *                                „[contact-handler] an Resend übergeben, Empfänger aus <VAR>“
- *                                (nur der Name, keine Adresse). Anlass: customer-spedition-steller,
- *                                Kurzbewerbung an bewerbung@, Transportanfrage an anfrage@.
+ *                                (nur der Name, keine Adresse).
+ *                                Die Variablen gelten für das ganze Vercel-Projekt, nicht je
+ *                                Endpoint: Jedes Formular derselben Lead-Art geht an dieselbe
+ *                                Liste. Ein zweites Rückruf-Formular mit anderem Zweck landet
+ *                                also ebenfalls in CONTACT_EMAIL_RUECKRUF.
  *
  * Optional (Blitzsicht-Mitschnitt — Handler funktioniert auch ohne):
  *   - LEAD_BCC_EMAIL           — bcc-Kopie jedes Leads (z.B. servus@blitzsicht.com), sinnvoll
@@ -135,7 +138,7 @@ import { captureError } from './error-sink.js';
  * @typedef {Object} ConfirmationConfig
  * @property {string} subject
  * @property {(fields: Record<string, string>) => string} text
- * @property {string} [replyTo]   Default: erster Empfänger aus CONTACT_EMAIL
+ * @property {string} [replyTo]   Default: erster Empfänger der verwendeten Liste (CONTACT_EMAIL bzw. CONTACT_EMAIL_<ART>)
  */
 
 /**
@@ -213,10 +216,12 @@ const RECIPIENT_ENV_BY_KIND = /** @type {const} */ ({
 /**
  * Empfängerliste für eine Lead-Art: die Art-Variable, wenn sie mindestens eine Adresse
  * enthält, sonst CONTACT_EMAIL. `varName` ist der Name der verwendeten Variablen (für die
- * Logzeile und GlitchTip — nie die Adresse selbst loggen).
+ * Logzeile und GlitchTip — nie die Adresse selbst loggen). `artVar` ist die geprüfte
+ * Art-Variable, auch wenn sie leer war (`null` bei `contact-form`) — für den Alarm, wenn
+ * gar kein Empfänger da ist.
  *
  * @param {string} kind Lead-Art aus `leadData.kind`
- * @returns {{ varName: string, recipients: string[] }}
+ * @returns {{ varName: string, recipients: string[], artVar: string | null }}
  */
 function resolveRecipients(kind) {
   const artVar = Object.prototype.hasOwnProperty.call(RECIPIENT_ENV_BY_KIND, kind)
@@ -224,9 +229,9 @@ function resolveRecipients(kind) {
     : null;
   if (artVar) {
     const liste = parseAddressList(process.env[artVar]);
-    if (liste.length > 0) return { varName: artVar, recipients: liste };
+    if (liste.length > 0) return { varName: artVar, recipients: liste, artVar };
   }
-  return { varName: 'CONTACT_EMAIL', recipients: parseAddressList(process.env.CONTACT_EMAIL) };
+  return { varName: 'CONTACT_EMAIL', recipients: parseAddressList(process.env.CONTACT_EMAIL), artVar };
 }
 
 const URL_PATTERN = /https?:\/\/[^\s<>"]+/gi;
@@ -748,10 +753,13 @@ export function createContactHandler(config) {
     // Resend-Versand. Fehlt eine Env-Var, wird der Lead trotzdem via Telegram gemeldet
     // (deliveryError) → Ops wird aktiv alarmiert UND der Lead geht nicht verloren.
     // Empfänger je Lead-Art (CONTACT_EMAIL_<ART>), sonst CONTACT_EMAIL — siehe Kopfkommentar.
-    const { varName: recipientVar, recipients } = resolveRecipients(leadData.kind);
+    const { varName: recipientVar, recipients, artVar } = resolveRecipients(leadData.kind);
     if (recipients.length === 0) {
-      console.error('[contact-handler] CONTACT_EMAIL missing');
-      await emit(leadData, { ...leadCtx, deliveryError: 'CONTACT_EMAIL nicht in Vercel-Env gesetzt' });
+      // Beide Namen nennen: Ist die Art-Variable gesetzt, aber leer, soll Ops nicht nur
+      // CONTACT_EMAIL setzen (dann liefen diese Leads still in die allgemeine Liste).
+      const fehlt = artVar ? `CONTACT_EMAIL (und ${artVar})` : 'CONTACT_EMAIL';
+      console.error(`[contact-handler] ${fehlt} missing`);
+      await emit(leadData, { ...leadCtx, deliveryError: `${fehlt} nicht in Vercel-Env gesetzt` });
       res.status(500).json({ ok: false, error: 'Empfänger nicht konfiguriert.' });
       return;
     }

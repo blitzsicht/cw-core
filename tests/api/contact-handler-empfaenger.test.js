@@ -4,9 +4,10 @@
  *
  * Lauf: `node --test tests/api/contact-handler-empfaenger.test.js`
  *
- * Anlass: customer-spedition-steller will Transportanfragen an anfrage@ und die
- * Kurzbewerbung (ContactForm `formType="rueckruf"`) an bewerbung@ zustellen. Bisher kannte
- * der Handler nur eine Liste `CONTACT_EMAIL` für alle Formulare eines Endpoints.
+ * Anlass (03.12.2026): customer-spedition-steller wollte Transportanfragen an anfrage@ und die
+ * Kurzbewerbung (ContactForm `formType="rueckruf"`) an bewerbung@ zustellen. Dort wird die
+ * Variable am Ende nicht gesetzt (kein Kunden-Sonderfall, der Betrieb teilt per Regel auf);
+ * die Funktion bleibt für Projekte, die mehrere Listen wirklich brauchen.
  *
  * Regel: `CONTACT_EMAIL_RUECKRUF`, `CONTACT_EMAIL_EMPFEHLUNG`, `CONTACT_EMAIL_WAITLIST` gelten
  * für die Lead-Art, wenn sie mindestens eine Adresse enthalten. Sonst gilt `CONTACT_EMAIL`
@@ -90,8 +91,11 @@ async function run(body, h, env = {}, fetchOpts = {}) {
   const fx = installFakeFetch(fetchOpts);
   const res = makeRes();
   const logs = /** @type {string[]} */ ([]);
+  const fehler = /** @type {string[]} */ ([]);
   const origLog = console.log;
+  const origError = console.error;
   console.log = (...args) => { logs.push(args.map(String).join(' ')); };
+  console.error = (...args) => { fehler.push(args.map(String).join(' ')); };
   try {
     await h(makeReq(body), res);
     return {
@@ -99,9 +103,12 @@ async function run(body, h, env = {}, fetchOpts = {}) {
       resend: fx.calls.find((c) => c.url.includes('resend.com'))?.body ?? null,
       glitchtip: fx.calls.filter((c) => c.url.includes('/api/1/store/')).map((c) => c.body),
       zustellLog: logs.filter((l) => l.startsWith('[contact-handler] an Resend übergeben')),
+      fehlerLog: fehler,
+      telegram: fx.calls.filter((c) => c.url.includes('api.telegram.org')).map((c) => c.body),
     };
   } finally {
     console.log = origLog;
+    console.error = origError;
     fx.restore();
     for (const [k, v] of Object.entries(saved)) {
       if (v === undefined) delete process.env[k];
@@ -209,4 +216,29 @@ test('Resend lehnt ab → keine Logzeile, GlitchTip nennt die Variable, keine Ad
   const roh = JSON.stringify(ev);
   assert.ok(roh.includes('CONTACT_EMAIL_RUECKRUF'), 'Variable in der Meldung');
   assert.ok(!roh.includes('bewerbung@testkunde.de'), 'keine Empfängeradresse in GlitchTip');
+});
+
+// Review #310, Befund 4: Fehlt jeder Empfänger, nannte der Alarm nur CONTACT_EMAIL, auch wenn
+// eine Art-Variable gesetzt, aber leer war. Ops setzte dann CONTACT_EMAIL und die Rückrufe
+// liefen still in die allgemeine Liste statt in die gemeinte.
+const TG = { TELEGRAM_BOT_TOKEN: 'dummy-token', TELEGRAM_CHAT_ID: '1' }; // Platzhalter laut pre-commit-Guard
+
+test('kein Empfänger, Art-Variable leer → Log und Alarm nennen beide Variablen', async () => {
+  const r = await run(rueckruf, mitRueckruf, { ...TG, CONTACT_EMAIL: undefined, CONTACT_EMAIL_RUECKRUF: ' , ' });
+  assert.equal(r.res.statusCode, 500);
+  assert.equal(r.resend, null);
+  assert.ok(r.fehlerLog.some((l) => l.includes('CONTACT_EMAIL_RUECKRUF')), r.fehlerLog.join('\n'));
+  const alarm = r.telegram.map((t) => t.text).join(' ').replace(/\\/g, ''); // MarkdownV2-Escapes weg
+  assert.ok(alarm.includes('CONTACT_EMAIL_RUECKRUF'), alarm);
+  assert.ok(alarm.includes('CONTACT_EMAIL'), alarm);
+});
+
+test('Kontrolle: kein Empfänger beim normalen Kontakt → Alarm nennt nur CONTACT_EMAIL', async () => {
+  const r = await run(kontakt, mitRueckruf, { ...TG, CONTACT_EMAIL: undefined });
+  assert.equal(r.res.statusCode, 500);
+  assert.ok(r.fehlerLog.some((l) => l.includes('CONTACT_EMAIL')), r.fehlerLog.join('\n'));
+  assert.ok(!r.fehlerLog.join(' ').includes('CONTACT_EMAIL_'), r.fehlerLog.join('\n'));
+  const alarm = r.telegram.map((t) => t.text).join(' ').replace(/\\/g, ''); // MarkdownV2-Escapes weg
+  assert.ok(alarm.includes('CONTACT_EMAIL'), alarm);
+  assert.ok(!alarm.includes('CONTACT_EMAIL_'), alarm);
 });

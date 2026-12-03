@@ -29,6 +29,7 @@ still; der Mailversand bleibt davon unberührt.
 | Ort | Inhalt | Wer sieht es | Wie lange |
 |---|---|---|---|
 | Postfach `CONTACT_EMAIL` | Komplette Anfrage | Kunde | Sache des Kunden |
+| Postfach `CONTACT_EMAIL_<ART>`* (Rückruf, Empfehlung, Warteliste) | Komplette Anfrage dieser Lead-Art | Kunde | Sache des Kunden |
 | bcc `LEAD_BCC_EMAIL` | Komplette Anfrage | Blitzsicht | Postfach-Aufbewahrung Blitzsicht |
 | Resend | Mail-Metadaten und -Inhalt | Blitzsicht (Konto) | Resend-Log-Aufbewahrung |
 | Telegram | Name, Kontaktdaten, Nachricht | Chat aus `TELEGRAM_CHAT_ID` | Chat-Verlauf |
@@ -57,7 +58,7 @@ und als Fehler (ohne Inhalt) an GlitchTip — ohne Telegram-Env ist der Inhalt v
 
 Pro Kunde festhalten, nicht neu beschreiben:
 
-- Empfängerpostfach (`CONTACT_EMAIL`) — vom Kunden bestätigt, nie geraten
+- Empfängerpostfach (`CONTACT_EMAIL`, ggf. `CONTACT_EMAIL_<ART>`) — vom Kunden bestätigt, nie geraten
 - welche optionalen Zweige aktiv sind (Telegram, Turnstile, bcc, conversion_queue)
 - jede Abweichung vom Weg oben (z. B. Weiterleitung an Odoo-CRM, Terminbuchung über Dritte)
 

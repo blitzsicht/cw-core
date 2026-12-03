@@ -13,6 +13,8 @@
 //   CONTACT_EMAIL_RUECKRUF / CONTACT_EMAIL_EMPFEHLUNG / CONTACT_EMAIL_WAITLIST — eigener
 //     Empfänger je Lead-Art (gleiches Format wie CONTACT_EMAIL). Leer oder nicht gesetzt →
 //     CONTACT_EMAIL. Setzen mit `printf '%s' 'adresse@kunde.de' | vercel env add <VAR> production`.
+//     Gilt für das ganze Vercel-Projekt: jedes Formular derselben Lead-Art geht an diese Liste.
+//     Eine geänderte Variable wirkt erst mit dem nächsten Deployment.
 //   TURNSTILE_SECRET_KEY (+ PUBLIC_TURNSTILE_SITE_KEY im Build + challenges.cloudflare.com in CSP)
 //
 // Rückruf-Formular (ContactForm formType="rueckruf", E-Mail freiwillig): zusätzlich
