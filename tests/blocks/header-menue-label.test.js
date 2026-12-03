@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * Header.astro — der Menüknopf sagt, was er tut, und zeigt offen ein × (v0.200.0).
+ * Header.astro — der Menüknopf sagt, was er tut, und zeigt offen ein × (v0.199.1).
  *
  * Lauf: `node --test tests/blocks/header-menue-label.test.js`
  *

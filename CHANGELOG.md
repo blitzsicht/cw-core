@@ -37,6 +37,9 @@ Zink (Filialfinder-Plan, Kriterium U8).
   unverändert, sein Wortlaut steht in `opt-in-bilder.test.js` Byte für Byte fest.
 - Das × entsteht per CSS an `[aria-expanded="true"]`: obere Linie +45°, untere −45°, mittlere
   ausgeblendet. Mit `prefers-reduced-motion: reduce` ohne Übergang.
+- Abwägung: Das APG-Muster „Disclosure“ empfiehlt neben `aria-expanded` ein festes Label. VoiceOver
+  sagt jetzt „Menü schließen, erweitert“, das ist doppelt, aber nicht falsch. Gewählt, weil das
+  Label sagen soll, was der nächste Tipp tut, und das × für Sehende dasselbe zeigt.
 - Test `tests/blocks/header-menue-label.test.js` führt das Klick-Skript gegen ein Mini-DOM aus.
   Gegenprobe gemessen: mit dem Header von v0.199.0 alle drei Tests rot; setzt der Klick das Label selbst
   und fehlt der Observer, genau der Test zum Fenster-Umbau.
