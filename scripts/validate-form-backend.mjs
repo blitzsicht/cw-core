@@ -172,4 +172,34 @@ if (rawRecipient === undefined) {
   console.log(`✓ Empfänger-Check: CONTACT_EMAIL ok (${recipients.length} Adresse[n], Domain '${siteHost || 'unbekannt'}').`);
 }
 
+// Eigener Empfänger je Lead-Art (cw-core 0.199.0, Anlass customer-spedition-steller):
+// dieselben Prüfungen für jede GESETZTE CONTACT_EMAIL_<ART>. Nicht gesetzt → nichts zu prüfen,
+// der Handler nimmt CONTACT_EMAIL. Gesetzt, aber leer → nur Warnung, der Handler fällt dann
+// ebenfalls auf CONTACT_EMAIL zurück. Wie oben: greift nur, wo die Env im Build sichtbar ist
+// (prebuild im Vercel-Build), in GitHub-Actions ist sie nie gesetzt.
+for (const name of ['CONTACT_EMAIL_RUECKRUF', 'CONTACT_EMAIL_EMPFEHLUNG', 'CONTACT_EMAIL_WAITLIST']) {
+  const raw = process.env[name];
+  if (raw === undefined) continue;
+  if (raw !== raw.trim()) {
+    console.error(`❌ ${name} enthält führenden/abschließenden Whitespace: ${JSON.stringify(raw)}`);
+    console.error("   Fix: mit printf '%s' neu setzen (echo hängt ein \\n an).");
+    process.exit(1);
+  }
+  const liste = raw.split(',').map((s) => s.trim()).filter(Boolean);
+  if (liste.length === 0) {
+    console.warn(`⚠️  ${name} ist gesetzt, aber leer — der Handler nimmt dafür CONTACT_EMAIL.`);
+    continue;
+  }
+  if (siteHost && siteHost !== 'blitzsicht.com') {
+    const foreign = liste.filter((a) => /@blitzsicht\.com$/i.test(a));
+    if (foreign.length > 0) {
+      console.error(`❌ ${name} zeigt auf Blitzsicht (${foreign.join(', ')}), die Seite ist aber '${siteHost}'.`);
+      console.error('   → Der Kunde bekommt diese Leads nie (Muster wie Vorfall zink-baeckerei 2026-07-17).');
+      console.error(`   Fix: printf '%s' '<adresse>@${siteHost}' | vercel env add ${name} production`);
+      process.exit(1);
+    }
+  }
+  console.log(`✓ Empfänger-Check: ${name} ok (${liste.length} Adresse[n], Domain '${siteHost || 'unbekannt'}').`);
+}
+
 console.log(`✓ validate-form-backend: /api/contact-Route + allowedOrigins ok (${postsToApiContact.length} Formular-Seite[n]).`);
