@@ -44,6 +44,11 @@ Zink (Filialfinder-Plan, Kriterium U8).
   Gegenprobe gemessen: mit dem Header von v0.199.0 alle drei Tests rot; setzt der Klick das Label selbst
   und fehlt der Observer, genau der Test zum Fenster-Umbau.
 
+**Fix:** contact-handler und Formular-Wächter: Nacharbeit zum Review von v0.199.0 (#311). Der Wächter
+warnt, wenn `CONTACT_EMAIL_<ART>` ohne passendes Opt-in gesetzt ist, und prüft auch andere
+Handler-Routen. Die Erkennung von Blitzsicht-Adressen fängt jetzt auch `Name <…@blitzsicht.com>` und
+Subdomains ab. Die Alarme nennen die geprüfte Art-Variable mit.
+
 **Migrations-Hinweis:** Keiner. Markup und Props unverändert; wer `#nav-toggle span` im Kundenrepo
 selbst dreht, sollte nach dem Bump einmal das offene Menü ansehen.
 
