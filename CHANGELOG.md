@@ -22,6 +22,47 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 
 ---
 
+## v0.200.0 (2026-12-09)
+
+- [kunde] Die automatische Prüfung jeder Website meldet jetzt zusätzlich Gestaltungsmängel, die man nur sieht: Fließtext, der unter einer breiten Überschrift nur die halbe Breite nutzt, abweichende Überschriftengrößen, nicht gefüllte Kachelreihen und Diagramme ohne Abstand zum Text. An den Seiten ändert sich dadurch nichts; die Meldungen sind Hinweise und halten keine Veröffentlichung auf.
+
+**Feature:** `checks/layout-regeln.spec.ts` (meldender Gestaltungs-Guard) und zwei optionale Tokens `--h2-size` / `--lead-max`
+
+Kontext: Beim Durchgang durch blitzsicht.com am 09.12.2026 fand der Operator auf sechs Seiten dasselbe Muster,
+ohne dass irgendein Check anschlug: Der Lead unter einer ganzbreiten Überschrift stand in halber Breite
+(`max-width: 60ch`, 620 von 1104 px), Kennzahlkarten füllten die Zeile nicht (`max-width: 48rem`), ein Diagramm klebte
+an der Karte darunter, und die H2-Größe driftete von Seite zu Seite. Nichts läuft über, nichts ist kaputt, deshalb
+sah es weder `layout-audit` noch `mobile-audit`. Flottenscan am selben Tag mit den endgültigen Schwellen (17 weitere
+Live-Domains über ihre Sitemap, 1440 px; `gowohnen.com` ohne Sitemap-Seiten, nicht geprüft): 15 von 17 haben mindestens
+einen Treffer. Je Typ: Lead 4 Domains, H2-Größe 14, Kachelreihe 2, Figur 3. Die Lücke ist also systemisch.
+
+- **Guard** `checks/layout-regeln.spec.ts` + `checks/layout-regeln.mjs`: vier Befundtypen (`lead-halbbreit`,
+  `h2-groesse`, `kachelreihe-nicht-gefuellt`, `figure-ohne-abstand`), je mit dokumentierten Ausnahmen (zentriert,
+  Text neben Bild/Siegel/Karte, Hero, Kopf/Fuß, Artikel, `[data-zeilenlaenge]`, `[data-h2-groesse="eigen"]`,
+  Figuren in Flex/Grid). **Meldend**: `::warning` im Log und Annotation, der Lauf bleibt grün. Hart wird er je Repo
+  mit der Datei `.github/layout-regeln-blocking` (der Workflow setzt dann `LAYOUT_REGELN=hart`). Die Positivkontrolle
+  (kaputte Fixture muss alle vier Typen melden, reparierte samt Ausnahmen nichts) ist immer hart.
+- **Bewusst nicht in `layout-audit.spec.ts`:** Dessen Befunde brechen im Kunden-CI den Lauf. Ein neuer Befundtyp
+  dort hätte beim Pin-Bump die ganze Flotte rot gefärbt.
+- **Tokens** (beide optional, ohne Wirkung solange nicht gesetzt): `--h2-size` für `.section-heading` und die
+  Abschnitts-H2 von 15 Blöcken (CTABlock, BentoGrid, AddOnsSection, RiskReversal, ServiceTrioSection, VideoEmbed,
+  KundenfeedbackSection, TechExcellence, GoogleBewertungen, Testimonials, LinkGrid, TrustBadges, PainPoints,
+  FAQHonest, LocalProofMap); `--lead-max` für PriceTransparency und FAQHonest (Fallback `60ch`). Jeder Block
+  behält als Fallback seinen bisherigen Wert (`var(--h2-size, <alter Wert>)`), die Flotte rendert nach dem
+  Pin-Bump pixelgleich. Aktiviert wird es im `:root` des Kundenrepos. Doku: `docs/ux-conventions.md`
+  („Eine H2-Größe, ein Lead-Maß“), `checks/README.md`.
+- **Abnahme** `checks/layout-regeln.test.mjs` (47 Fälle, `pnpm --dir checks test:regeln-logik`, in der CI-Stufe
+  „node:test in checks/“): Positivkontrolle, Gegenprobe, je Typ der echte Fund von blitzsicht.com zuerst und danach
+  Gegenfälle, die nicht melden dürfen, vier Sabotagen mit disjunkten Fehlermengen. Jede Regel am Code einzeln
+  stummgeschaltet: 1 bis 8 rote Fälle, danach zurückgesetzt und per `cmp` geprüft.
+- **CI:** `tests.yml` zählt jetzt 30 statt 21 Specs (mobile/tablet je 12, desktop 6; Gegenprobe: Desktop ohne
+  `layout-regeln` gibt 27) und lässt `test:regeln-logik` laufen. Spec-Lauf gegen ein Test-`dist` (KAPUTT/HEIL):
+  meldend grün mit Warnung, hart rot auf `/` und grün auf `/kontakt/`.
+- **Migration:** nichts nötig. Kundenrepos, die `site-checks.yml` aus dem Tag ziehen, bekommen den Step
+  „Layout-Regeln“ mit dem Rollout des Workflows; bis dahin läuft nichts davon im Kunden-CI.
+
+---
+
 ## v0.199.1 (2026-12-03)
 
 - [kunde:sichtbar] Das Menü auf dem Handy zeigt geöffnet ein Kreuz zum Schließen, und Vorleseprogramme sagen den Knopf jetzt als „Menü schließen“ an.

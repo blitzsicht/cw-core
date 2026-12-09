@@ -1,12 +1,13 @@
 # checks/ — die Flotten-Guards
 
-Drei Prüfungen, die in **jedem** Customer-Repo gegen den frisch gebauten Build laufen:
+Vier Prüfungen, die in **jedem** Customer-Repo gegen den frisch gebauten Build laufen:
 
 | Spec | Prüft | Bricht ab bei |
 |---|---|---|
 | `mobile-audit.spec.ts` | horizontaler Überstand, Bilder breiter als der Viewport, Touch-Ziele | Überstand, zu breite Bilder |
 | `layout-audit.spec.ts` | weiße Ränder: Vollbreiten-Element endet einseitig vor dem Rand, Karte mit ungefärbtem Rest (390/768/1440 px) | jedem Befund |
 | `a11y-audit.spec.ts` | axe-core, WCAG 2.0/2.1/2.2 A + AA | `critical`- und `serious`-Verstößen |
+| `layout-regeln.spec.ts` | Gestaltungsregeln: Lead in halber Breite, abweichende Abschnitts-H2, nicht gefüllte Kachelreihe, Figur ohne Abstand (390/768/1440 px) | nichts (meldend); mit `.github/layout-regeln-blocking` jedem Befund |
 
 ## layout-audit — was man nur sieht
 
@@ -79,6 +80,50 @@ CI-Lauf von 23 Repos zu installieren wäre Verschwendung. Hier sind es vier Pake
 `checks/` steht **nicht** in den `exports` von `cw-core/package.json`. Kundenrepos installieren
 cw-core als `dependency`; deren devDependencies löst pnpm gar nicht erst auf. Der Guard kostet
 eine Kunden-Installation also nichts.
+
+## layout-regeln — Gestaltung, die man nur sieht (meldend)
+
+Anlass 09.12.2026, blitzsicht.com: Der Operator fand per Augenschein auf sechs Seiten dasselbe — Fließtext
+unter einer ganzbreiten Überschrift steht nur in halber Breite (`max-width: 60ch`, 620 von 1104 px),
+Kennzahlkarten füllen die Zeile nicht (`max-width: 48rem`), ein Diagramm klebt an der Karte darunter, die
+H2-Größe driftet von Seite zu Seite. Nichts läuft über, nichts ist kaputt, kein anderer Guard sieht es.
+
+| Befundtyp | Meldet | Typische Ursache |
+|---|---|---|
+| `lead-halbbreit` | Absatz ab 110 Zeichen, linksbündig, schmaler als 65 % seines Containers (ab 600 px) | `max-width: 60ch` am Lead |
+| `h2-groesse` | Abschnitts-H2 (ab 28 px), die von der häufigsten H2-Größe der Seite um mehr als 1 px abweicht | eigene `font-size`-Regel statt `var(--h2-size)` |
+| `kachelreihe-nicht-gefuellt` | Raster aus 2–6 Kindern, linksbündig, schmaler als 85 % der Elternbreite | `max-width` am Raster |
+| `figure-ohne-abstand` | `<figure>` mit weniger als 24 px Abstand zum nächsten Geschwister | `margin: 2rem 0 0` ohne Abstand nach unten |
+
+**Ausnahmen** (je mit einem Testfall, der nicht melden darf): zentrierter Text, zentrierte Lesespalte,
+Text neben Bild/Siegel/Karte, Hero, Kopf, Fuß, Navigation, `<article>`, `[data-zeilenlaenge]`
+(bewusste Zeilenlänge), H2 in Karten, `[data-h2-groesse="eigen"]`, Figuren in Flex/Grid (der Abstand
+kommt vom `gap`).
+
+**Meldend statt blockierend.** Das sind Heuristiken mit Ausnahmen; flächig rot am Rollout-Tag hat
+schon den Vorgänger-a11y-Guard getötet. Befunde stehen als `::warning` im Log und als Annotation am
+Test, der Lauf bleibt grün. Ein Repo, dessen Rückstand abgearbeitet ist, stellt hart: Datei
+`.github/layout-regeln-blocking` anlegen (der Workflow setzt dann `LAYOUT_REGELN=hart`). Die
+**Positivkontrolle** (KAPUTT muss alle vier Typen melden, HEIL samt Ausnahmen nichts) ist immer hart.
+Der Guard hängt bewusst NICHT in `layout-audit.spec.ts`: dessen Befunde brechen im Kunden-CI den Lauf,
+ein neuer Befundtyp dort hätte beim Pin-Bump die ganze Flotte rot gefärbt.
+
+```bash
+cd cw-core/checks && pnpm install
+pnpm test:regeln-logik                                   # Abnahme der Messlogik, ≈ 10 s, 46 Fälle + Sabotage
+DIST_DIR=<kundenrepo>/dist pnpm test:regeln              # gegen einen Build, meldend
+LAYOUT_REGELN=hart DIST_DIR=<kundenrepo>/dist pnpm test:regeln   # hart
+```
+
+Die Abnahme (`layout-regeln.test.mjs`) fährt die Messfunktion in echtem Chromium gegen Mini-Seiten:
+Positivkontrolle, je Typ 8–15 Fälle (der echte Fund von blitzsicht.com als erster, danach Gegenfälle) und
+vier Sabotagen mit disjunkten Fehlermengen (HEIL, je eine Sache kaputt: es schlägt genau ein Typ an).
+Gegenprobe am Code selbst am 09.12.2026 (jede Regel einzeln stummgeschaltet, danach zurückgesetzt):
+Lead-Schwelle auf 0 → 5 Fehlschläge, Ausnahme „zentriert" → 1, zentrierte Lesespalte → 1, Figur-Schwelle
+auf 0 → 4, Nachbarspalten-Ausnahme → 8, H2-Mindestgröße auf 0 → 1, Kachel-Schwelle auf 0 → 4.
+
+Die Heilung liegt im Kundenrepo bzw. in den Tokens `--h2-size` und `--lead-max`, siehe
+`docs/ux-conventions.md` („Eine H2-Größe, ein Lead-Maß").
 
 ## screenshot-gescrollt — was ein Screenshot ohne Scrollen nicht zeigt
 
