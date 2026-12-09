@@ -252,9 +252,18 @@ jobs:
             A11Y=meldend
           fi
           echo "a11y-Modus: $A11Y"
+          # Haertegrad der Layout-Regeln (Lead-Breite, H2-Groesse, Kachelreihe, Figur-Abstand).
+          # Gleiche Mechanik wie a11y: Default meldend, .github/layout-regeln-blocking stellt hart.
+          if [ -f "$GITHUB_WORKSPACE/site/.github/layout-regeln-blocking" ]; then
+            REGELN=hart
+          else
+            REGELN=meldend
+          fi
+          echo "Layout-Regeln-Modus: $REGELN"
           echo "dir=$ROOT"      >> "$GITHUB_OUTPUT"
           echo "seiten=$SEITEN" >> "$GITHUB_OUTPUT"
           echo "a11y=$A11Y"     >> "$GITHUB_OUTPUT"
+          echo "regeln=$REGELN" >> "$GITHUB_OUTPUT"
 
       - name: Guard-Abhängigkeiten installieren
         run: pnpm install --frozen-lockfile
@@ -284,6 +293,21 @@ jobs:
         run: |
           DIST_DIR='${{ steps.webroot.outputs.dir }}' \
           pnpm exec playwright test layout-audit.spec.ts \
+            --project=mobile --project=tablet --project=desktop
+        working-directory: cw-core/checks
+
+      # Seit v0.200.0, per Default MELDEND. Gestaltungsregeln, die man nur sieht: Fliesstext in
+      # halber Breite unter ganzbreiter Ueberschrift, abweichende Abschnitts-H2-Groesse, eine
+      # Kachelreihe, die die Zeile nicht fuellt, eine Figur ohne Luft nach unten. Anlass:
+      # blitzsicht.com, 09.12.2026 — dieselben vier Muster auf 28 von 55 Seiten (1440 px,
+      # Messung mit diesem Guard), vom Operator per Augenschein gefunden. Heuristik mit Ausnahmen (zentriert, Text neben Bild, Artikel), darum
+      # nicht blockierend: .github/layout-regeln-blocking im Kundenrepo stellt sie hart.
+      # Die Positivkontrolle am Anfang jedes Laufs ist immer hart.
+      - name: Layout-Regeln
+        run: |
+          DIST_DIR='${{ steps.webroot.outputs.dir }}' \
+          LAYOUT_REGELN='${{ steps.webroot.outputs.regeln }}' \
+          pnpm exec playwright test layout-regeln.spec.ts \
             --project=mobile --project=tablet --project=desktop
         working-directory: cw-core/checks
 

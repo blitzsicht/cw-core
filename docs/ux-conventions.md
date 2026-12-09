@@ -23,6 +23,28 @@ Wer in einer Content-Seite eine Layout-Liste baut, braucht deshalb `list-style: 
 oder ein Element ohne Listen-Semantik. Aufgefallen 06.08.2026 an der Chip-Reihe von platzfrei:
 vor jedem Chip stand plötzlich ein Aufzählungspunkt.
 
+## Eine H2-Größe, ein Lead-Maß
+
+Anlass 09.12.2026 (blitzsicht.com): fünfzehn cw-core-Blöcke setzten die Größe ihrer Abschnitts-H2 selbst
+(CTABlock 40 px, RiskReversal 38 px, Testimonials 32 px, …). Auf einer Seite mit 36-px-Überschriften
+stand dann am Ende ein 40-px-„Bereit für Ihre neue Website?". Zwei Tokens, beide **optional und ohne
+Wirkung, solange sie nicht gesetzt sind** (jeder Block behält als Fallback seinen bisherigen Wert):
+
+| Token | Wirkt auf | Gesetzt wird es |
+|---|---|---|
+| `--h2-size` | `.section-heading` und die Abschnitts-H2 von CTABlock, BentoGrid, AddOnsSection, RiskReversal, ServiceTrioSection, VideoEmbed, KundenfeedbackSection, TechExcellence, GoogleBewertungen, Testimonials, LinkGrid, TrustBadges, PainPoints, FAQHonest, LocalProofMap | einmal im `:root` des Kundenrepos, z. B. `--h2-size: clamp(1.75rem, 1.3rem + 1.4vw, 2.25rem)` |
+| `--lead-max` | Einleitungstexte unter Überschriften (PriceTransparency `.pt-intro`, FAQHonest `.fh-subheading`; Fallback `60ch`) | im `:root` des Kundenrepos, `none` = volle Containerbreite |
+
+**Regel für Kundenrepos:** Ein Lead unter einer ganzbreiten Überschrift bekommt keine eigene
+`max-width: 60ch`, sondern `max-width: var(--lead-max, none)`. Eine halbe Zeile neben einem Raster in
+voller Breite wirkt unfertig; die Lesbarkeit langer Zeilen regelt man mit **einer** Zahl im `:root`
+(`--lead-max: 75ch`), nicht mit einer Regel je Seite. Bewusst schmal bleibt: zentrierte Texte, Text
+neben Bild oder Siegel, Hero, Artikel (`[data-zeilenlaenge]` am Vorfahren, wenn die Zeilenlänge Absicht ist).
+
+Der Guard `checks/layout-regeln.spec.ts` meldet Abweichungen (meldend, Schalter
+`.github/layout-regeln-blocking`). Nicht erfasst und bewusst offen: H2 unter 28 px (FAQ-Fragen,
+Kartentitel) und H3, die als Abschnittstitel dienen; das sieht nur ein Mensch.
+
 ## Richtung: Vorwärts gehört nach rechts
 
 Operator-Vorgabe vom 06.08.2026. Sie folgt der Leserichtung: was weiterführt, liegt in
