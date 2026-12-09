@@ -207,7 +207,10 @@ test('Die Flotten-Guards sammeln badge-diff NICHT ein (testIgnore)', () => {
   });
   const aus = (guards.stdout ?? '') + (guards.stderr ?? '');
   assert.doesNotMatch(aus, /badge\.spec\.ts/, aus.slice(-800));
-  assert.match(aus, /in 3 files/, aus.slice(-400));
+  // 3 Dateien bis v0.199.1 (a11y-audit, layout-audit, mobile-audit), seit v0.200.0 mit
+  // layout-regeln 4. Der eigentliche Wächter ist die Zeile darüber (kein badge.spec.ts);
+  // die Dateizahl belegt nur, dass die Auflistung überhaupt gelaufen ist.
+  assert.match(aus, /in 4 files/, aus.slice(-400));
 
   // Gegenstück: unter der eigenen Config IST der Spec da. Sonst wäre die Zeile
   // oben auch erfüllt, wenn es den Spec gar nicht gibt.
