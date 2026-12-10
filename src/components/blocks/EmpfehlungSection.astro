@@ -94,7 +94,7 @@ const mailHref = `mailto:?subject=${encodeURIComponent(`Empfehlung: ${siteName}`
       {schritte.map((schritt) => <li class="empfehlung-schritt">{schritt}</li>)}
     </ol>
 
-    <div class="empfehlung-share" data-empfehlung-share>
+    <div class="empfehlung-share" data-empfehlung-share data-zeilenlaenge="formular">
       <div class="empfehlung-share-links">
         <a class="btn-accent" href={whatsappHref} target="_blank" rel="noopener noreferrer" data-referral-share="whatsapp">Per WhatsApp teilen</a>
         <a class="btn-outline" href={mailHref} data-referral-share="mail">Per E-Mail teilen</a>
@@ -175,9 +175,12 @@ const mailHref = `mailto:?subject=${encodeURIComponent(`Empfehlung: ${siteName}`
   }
   .empfehlung-schritt + .empfehlung-schritt { margin-top: 0.5rem; }
 
+  /* Teilen-Knöpfe und Link-Feld sind ein Formular und bleiben schmal (data-zeilenlaenge="formular"), linksbündig unter
+     der Schrittliste. In Containerbreite zog sich das Link-Feld über 1100 px (Flottenscan 10.12.2026,
+     digital-direkt und mika). docs/containerbreite.md */
   .empfehlung-share {
-    max-width: var(--text-max, none);
-    margin: 2rem auto 0;
+    max-width: 40rem;
+    margin: 2rem 0 0;
     display: flex;
     flex-direction: column;
     gap: 1.25rem;

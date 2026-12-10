@@ -39,7 +39,8 @@ export const EINSPIELEN = [
   { baustein: 'BewerbungsForm', selektor: '.bewerbung-section .email-fallback', regel: 'max-width: none' },
   { baustein: 'CTABlock', selektor: '.cta-inner', regel: 'max-width: none' },
   { baustein: 'CTAHeroBlock', selektor: '.cta-hero-content, .cta-hero-sub', regel: 'max-width: none' },
-  { baustein: 'EmpfehlungSection', selektor: '.empfehlung-intro, .empfehlung-praemie-box, .empfehlung-schritte, .empfehlung-share', regel: 'max-width: none' },
+  { baustein: 'EmpfehlungSection', selektor: '.empfehlung-intro, .empfehlung-praemie-box, .empfehlung-schritte', regel: 'max-width: none' },
+  { baustein: 'EmpfehlungSection', selektor: '.empfehlung-share', regel: 'max-width: 40rem; margin-left: 0; margin-right: 0' },
   { baustein: 'FAQ', selektor: '.faq-list', regel: 'max-width: none' },
   { baustein: 'FAQHonest', selektor: '.fh-subheading', regel: 'max-width: none' },
   { baustein: 'GoogleBewertungen', selektor: '.gb-hinweis', regel: 'max-width: none' },
@@ -73,6 +74,7 @@ export const EINSPIELEN = [
 export const MARKER = [
   { selektor: '.bewerbung-section .form-wrap', grund: 'formular' },
   { selektor: 'section.vb', grund: 'formular' },
+  { selektor: '.empfehlung-share', grund: 'formular' },
   { selektor: 'section.kl', grund: 'werkzeug' },
   { selektor: '.danke-content', grund: 'einzelkarte' },
   { selektor: '.riskrev__grid[data-count="1"]', grund: 'einzelkarte' },
@@ -90,26 +92,36 @@ export const EINSPIEL_CSS = EINSPIELEN.map((e) =>
 ).join('\n');
 
 /**
- * Läuft im Browser: je EINSPIELEN-Eintrag die sichtbaren Vorkommen in <main> und die Zeichen je Zeile (Mittel über
- * die Zeilen des Elements; ein einzeiliges Element zählt mit seiner ganzen Länge). Zeilen = verschiedene
- * Oberkanten der Textrechtecke.
+ * Läuft im Browser: je EINSPIELEN-Eintrag die sichtbaren Vorkommen in <main> und die längste volle Zeile in Zeichen.
+ * Je Textblock (das Element selbst und seine p, li, dd, h1–h4, blockquote): Inhaltsbreite geteilt durch die mittlere
+ * Zeichenbreite seiner Schrift (Canvas measureText über den eigenen Text), höchstens die Textlänge.
+ * Bis 10.12.2026 stand hier ein Mittel über die Zeilen des ganzen Elements: Das unterschätzte Blöcke mit Überschrift
+ * und Knöpfen (CTA-Band „37“) und ergab für ein Element 348 Zeichen in einer Zeile, bei 1104 px unmöglich.
  * @param {Array<{ selektor: string, baustein: string }>} liste
  */
 function stellenMessen(liste) {
   const main = document.querySelector('main') || document.body;
+  const ctx = document.createElement('canvas').getContext('2d');
+  /** @param {Element} el */
+  const zeile = (el) => {
+    const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
+    if (text.length < 20 || !ctx) return 0;
+    const cs = getComputedStyle(el);
+    ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const jeZeichen = ctx.measureText(text).width / text.length;
+    const breite = el.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    return jeZeichen > 0 ? Math.min(text.length, Math.floor(breite / jeZeichen)) : 0;
+  };
   return liste.map(({ selektor, baustein }) => {
     const els = [...main.querySelectorAll(selektor)].filter((e) => e.getBoundingClientRect().width > 0);
     let maxZeichen = 0;
     let beispiel = '';
     for (const el of els) {
-      const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
-      if (!text) continue;
-      const r = document.createRange();
-      r.selectNodeContents(el);
-      const oben = new Set([...r.getClientRects()].filter((x) => x.width > 2 && x.height > 4).map((x) => Math.round(x.top / 4)));
-      const zeilen = Math.max(1, oben.size);
-      const jeZeile = Math.round(text.length / zeilen);
-      if (jeZeile > maxZeichen) { maxZeichen = jeZeile; beispiel = text.slice(0, 50); }
+      for (const t of [el, ...el.querySelectorAll('p, li, dd, h1, h2, h3, h4, blockquote')]) {
+        if (t.querySelector('p, li, dd, h1, h2, h3, h4, blockquote')) continue; // nur Blätter, kein Container mit Mischschrift
+        const z = zeile(t);
+        if (z > maxZeichen) { maxZeichen = z; beispiel = (t.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 50); }
+      }
     }
     return { selektor, baustein, anzahl: els.length, maxZeichen, beispiel };
   });
@@ -169,7 +181,10 @@ async function seiten(basis, max) {
     if (erste) xml = await hole(erste);
   }
   const pfade = [...new Set([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1].trim()).pathname))];
-  return { pfade: pfade.slice(0, max), gesamt: pfade.length };
+  // Ohne Sitemap (gowohnen.com, 10.12.2026: alle drei Pfade 404) wenigstens die Startseite; die Zeile trägt das
+  // als `ohneSitemap`. Bis dahin stand dort still „0/0 Seiten, nicht geprüft 0“ — ein Lauf, der nie lief.
+  if (pfade.length === 0) return { pfade: ['/'], gesamt: 0, ohneSitemap: true };
+  return { pfade: pfade.slice(0, max), gesamt: pfade.length, ohneSitemap: false };
 }
 
 /**
@@ -178,9 +193,9 @@ async function seiten(basis, max) {
  * @param {{ max: number, breite: number, einspielen: boolean, fotos: string | null }} opt
  */
 async function scanSite(browser, site, opt) {
-  const { pfade, gesamt } = site.routen ? { pfade: site.routen, gesamt: site.routen.length } : await seiten(site.basis, opt.max);
+  const { pfade, gesamt, ohneSitemap } = site.routen ? { pfade: site.routen, gesamt: site.routen.length, ohneSitemap: false } : await seiten(site.basis, opt.max);
   const ctx = await browser.newContext({ viewport: { width: opt.breite, height: 900 }, reducedMotion: 'reduce', locale: 'de-DE' });
-  const erg = { ...site, seitenGesamt: gesamt, seitenGemessen: 0, nichtGeprueft: /** @type {string[]} */ ([]), seiten: /** @type {any[]} */ ([]), fotos: /** @type {any[]} */ ([]) };
+  const erg = { ...site, ohneSitemap, seitenGesamt: gesamt, seitenGemessen: 0, nichtGeprueft: /** @type {string[]} */ ([]), seiten: /** @type {any[]} */ ([]), fotos: /** @type {any[]} */ ([]) };
   const fotografiert = new Set();
   for (const pfad of pfade) {
     const page = await ctx.newPage();
@@ -201,13 +216,24 @@ async function scanSite(browser, site, opt) {
         for (const s of zeile.stellen) {
           if (fotografiert.has(s.selektor)) continue;
           const idx = erg.fotos.length + neu.length;
-          const ok = await page.evaluate(([sel, i]) => {
+          // Liegt die Stelle im selben Abschnitt wie eine schon markierte (Hero-Titel und -Text, PainPoints-Text und
+          // -Container), teilt sie deren Foto. Bis 10.12.2026 überschrieb die zweite Markierung die erste, und die erste
+          // Bogenzeile blieb ohne Bild.
+          const ziel = await page.evaluate(([sel, i]) => {
             const el = [...(document.querySelector('main') || document.body).querySelectorAll(String(sel))].find((e) => e.getBoundingClientRect().width > 0);
-            if (!el) return false;
-            (el.closest('section') || el.parentElement || el).setAttribute('data-flotte-foto', String(i));
-            return true;
+            if (!el) return null;
+            const abschnitt = el.closest('section') || el.parentElement || el;
+            const schon = abschnitt.getAttribute('data-flotte-foto');
+            if (schon !== null) return Number(schon);
+            abschnitt.setAttribute('data-flotte-foto', String(i));
+            el.setAttribute('data-flotte-ziel', String(i));
+            return Number(i);
           }, [s.selektor, idx]);
-          if (ok) { fotografiert.add(s.selektor); neu.push({ idx, baustein: s.baustein, selektor: s.selektor }); }
+          if (ziel === null) continue;
+          fotografiert.add(s.selektor);
+          const geteilt = neu.find((f) => f.idx === ziel);
+          if (geteilt) { geteilt.baustein += ` + ${s.baustein}`; geteilt.selektor += `, ${s.selektor}`; }
+          else neu.push({ idx, baustein: s.baustein, selektor: s.selektor });
         }
         for (const f of neu) await foto(page, f.idx, join(opt.fotos, `${site.slug}__${f.idx}-vorher.png`));
       }
@@ -240,7 +266,11 @@ async function foto(page, idx, datei) {
     const el = document.querySelector(`[data-flotte-foto="${i}"]`);
     if (!el) return null;
     const r = el.getBoundingClientRect();
-    return { x: 0, y: Math.max(0, r.top + window.scrollY), width: document.documentElement.clientWidth, height: Math.min(Math.max(r.height, 40), 700) };
+    // Hohe Abschnitte (Rechtsseite: Datenschutz und Pflichtinformationen in einer <section>): ab dem geänderten Element,
+    // sonst zeigt das Foto nur den Anfang, und die Änderung liegt darunter (Augenschein 10.12.2026).
+    const ziel = document.querySelector(`[data-flotte-ziel="${i}"]`)?.getBoundingClientRect();
+    const oben = ziel && ziel.top - r.top > 560 ? ziel.top - 120 : r.top;
+    return { x: 0, y: Math.max(0, oben + window.scrollY), width: document.documentElement.clientWidth, height: Math.min(Math.max(r.bottom - oben, 40), 700) };
   }, idx);
   if (box) await page.screenshot({ path: datei, clip: box, fullPage: true });
 }
@@ -307,7 +337,9 @@ async function main() {
       const e = await scanSite(browser, s, { max, breite, einspielen, fotos });
       ergebnis.push(e);
       const z = zusammenfassung(e);
-      console.log(`${e.slug.padEnd(26)} v${e.version.padEnd(8)} ${String(e.seitenGemessen).padStart(3)}/${e.seitenGesamt} Seiten · vorher ${z.vorher} · nachher ${z.nachher} · nicht geprüft ${e.nichtGeprueft.length}`);
+      const hinweis = e.ohneSitemap ? ' · OHNE SITEMAP, nur Startseite' : '';
+      const warn = e.seitenGemessen === 0 ? ' · NICHT GEPRÜFT' : '';
+      console.log(`${e.slug.padEnd(26)} v${e.version.padEnd(8)} ${String(e.seitenGemessen).padStart(3)}/${e.seitenGesamt} Seiten · vorher ${z.vorher} · nachher ${z.nachher} · nicht geprüft ${e.nichtGeprueft.length}${hinweis}${warn}`);
     }
   }));
   await browser.close();

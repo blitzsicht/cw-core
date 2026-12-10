@@ -51,6 +51,7 @@ export const AUSNAHMEN = [
   { datei: 'src/components/layout/Footer.astro', selektor: '.footer-brand p', wert: '28ch', klasse: 'fusszeile', grund: 'Spalte im Fußzeilen-Raster, außerhalb von <main>' },
   { datei: 'src/components/blocks/BewerbungsForm.astro', selektor: '.form-wrap', wert: '48rem', klasse: 'marker', grund: 'formular' },
   { datei: 'src/components/blocks/Vorbestellung.astro', selektor: '.vb', wert: '48rem', klasse: 'marker', grund: 'formular' },
+  { datei: 'src/components/blocks/EmpfehlungSection.astro', selektor: '.empfehlung-share', wert: '40rem', klasse: 'marker', grund: 'formular' },
   { datei: 'src/components/blocks/Kuechenliste.astro', selektor: '.kl', wert: '48rem', klasse: 'marker', grund: 'werkzeug' },
   { datei: 'src/components/blocks/DankePage.astro', selektor: '.danke-content', wert: '28rem', klasse: 'marker', grund: 'einzelkarte' },
   { datei: 'src/components/blocks/RiskReversal.astro', selektor: '.riskrev__grid[data-count="1"]', wert: '34rem', klasse: 'marker', grund: 'einzelkarte' },
@@ -152,6 +153,29 @@ function dateien(ordner) {
 }
 
 /**
+ * Markup ohne <style>, <script> und Kommentare. Nur dort zählt ein Marker: Bis 10.12.2026 genügte der Text irgendwo in
+ * der Datei, und der erklärende CSS-Kommentar „(data-zeilenlaenge="formular")“ hielt die Prüfung grün, auch als das
+ * Attribut fehlte (Sabotage an EmpfehlungSection blieb grün).
+ * @param {string} inhalt
+ */
+export function markup(inhalt) {
+  return inhalt
+    .replace(/<style[\s\S]*?<\/style>/g, '')
+    .replace(/<script[\s\S]*?<\/script>/g, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/\/\*[\s\S]*?\*\//g, '');
+}
+
+/**
+ * Trägt das Markup den Marker? `data-zeilenlaenge="<grund>"` oder ein Ausdruck, der den Grund liefert
+ * (`data-zeilenlaenge={n === 1 ? 'einzelkarte' : undefined}`).
+ * @param {string} inhalt @param {string} grund
+ */
+export function hatMarker(inhalt, grund) {
+  return new RegExp(`data-zeilenlaenge=(?:"${grund}"|\\{[^}]*'${grund}'[^}]*\\})`).test(markup(inhalt));
+}
+
+/**
  * Prüft das Repo. Befunde = feste Grenzen ohne Ausnahme; veraltet = Ausnahmen ohne Fundstelle;
  * markerFehlt = marker-Ausnahmen ohne data-zeilenlaenge="<grund>" in der Datei.
  * @param {string} [wurzel]
@@ -169,7 +193,7 @@ export function pruefe(wurzel = WURZEL) {
   const markerFehlt = AUSNAHMEN.filter((a) => {
     if (a.klasse !== 'marker') return false;
     const inhalt = alle.find((d) => d.datei === a.datei)?.inhalt ?? '';
-    return !inhalt.includes(`data-zeilenlaenge="${a.grund}"`) && !inhalt.includes(`'${a.grund}'`);
+    return !hatMarker(inhalt, a.grund);
   });
   return { geprueft: alle.length, deklarationen: gefunden.length, befunde, veraltet, markerFehlt };
 }
