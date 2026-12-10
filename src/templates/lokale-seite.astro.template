@@ -150,6 +150,6 @@ const page = {
     font-size: 1.125rem;
     line-height: 1.8;
     color: var(--color-muted);
-    max-width: 48rem;
+    max-width: var(--text-max, none);
   }
 </style>

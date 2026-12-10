@@ -244,7 +244,7 @@ const sternPfade = [0, 1, 2, 3, 4].map((i) => `translate(${i * 24} 0)`);
     outline-offset: 2px;
   }
   .gb-hinweis {
-    max-width: 40rem;
+    max-width: var(--text-max, none);
     margin: 1.5rem auto 0;
     font-size: 0.8125rem;
     color: var(--color-muted);

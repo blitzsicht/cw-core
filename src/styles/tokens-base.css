@@ -90,6 +90,14 @@ h1, h2, h3, h4, h5, h6 {
  * eigener Messung, kein Nebeneffekt dieses Fixes. */
 
 /* Layout */
+/* Textbreite (seit v0.201.0, Operator 10.12.2026): Inhalt im .container füllt dessen Inhaltsbreite. Kein Baustein
+ * setzt eine eigene Lesebreite für Text; sie lesen die Tokens mit Standard `none`:
+ *   --text-max         Text, Köpfe, Listen, CTA-Band, Fußnoten (Alias für Leads: --lead-max)
+ *   --hero-title-max   Hero-Titel
+ * Ein Kunde, der bewusst schmaler will, setzt das Token im :root seiner tokens.css. Einzelne Stellen mit Absicht
+ * schmaler: `data-zeilenlaenge="<grund>"` am Element (die Layout-Regel `textbreite` lässt es dann aus).
+ * Inventar und Ausnahmen: docs/containerbreite.md. Absichtlich hier NICHT definiert: ein gesetzter Wert würde den
+ * Standard `none` in jedem Baustein überschreiben. */
 .container {
   max-width: var(--container-max, 72rem);
   margin-inline: auto;

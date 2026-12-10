@@ -140,7 +140,7 @@ const teamLabel = hasImage ? await bildLabel({ bildHerkunft }, teamImage) : null
     font-size: clamp(2rem, 4vw, 3.25rem);
     color: white;
     margin: 0 0 1.25rem;
-    max-width: 20ch;
+    max-width: var(--hero-title-max, none);
   }
   .hero-sub {
     font-size: clamp(1rem, 1.5vw, 1.2rem);
@@ -148,7 +148,7 @@ const teamLabel = hasImage ? await bildLabel({ bildHerkunft }, teamImage) : null
        uebersehen, obwohl es dieselbe Ursache ist: 3.52:1 auf dem hellen
        Verlaufsende, ohne Transparenz 4.99:1. */
     color: #ffffff;
-    max-width: 52ch;
+    max-width: var(--text-max, none);
     line-height: 1.7;
     margin: 0 0 2rem;
   }

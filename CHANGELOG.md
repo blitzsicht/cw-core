@@ -22,6 +22,50 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 
 ---
 
+## v0.201.0 (2026-12-10)
+
+- [kunde:sichtbar] Texte auf der Website laufen jetzt über die volle Breite des Inhaltsbereichs, statt in einer schmalen Spalte zu stehen; das sieht man vor allem auf großen Bildschirmen. Formulare bleiben bewusst schmal.
+
+**Redesign:** Text im Container läuft über die volle Containerbreite; Layout-Regel `textbreite` statt `lead-halbbreit`
+
+Kontext: Entscheidung des Operators vom 10.12.2026 (Option 2). Am 09.12. fand er auf blitzsicht.com Fließtext in halber
+Breite, am 10.12. auf siluri dasselbe Muster im CTA-Band auf 93 von 95 Seiten (672 von 1152 px). Die Regel aus v0.200.0 hätte
+das nicht gemeldet, weil sie erst unter 65 % anschlug (48rem = 70 % ging durch) und zentrierten Text ausnahm. Die
+Ursache saß in cw-core: 43 feste Lesebreiten in 26 Dateien.
+
+- **Bausteine:** jede feste Lesebreite steht jetzt auf einem Token mit Standard `none`: `--text-max` für Text,
+  `--hero-title-max` für Hero-Titel; `--lead-max` bleibt als Alias. Zentrierte Blöcke bleiben zentriert, nur ohne
+  Breitengrenze. Bilder, Logos, Video und Bildraster behalten ihre Größe. AEOSection und RiskReversal laufen in
+  Containerbreite, der 1200-px-Container von PainPoints fluchtet mit dem Seitencontainer. Inventar:
+  `docs/containerbreite.md`.
+- **InformationspflichtBlock** steht in der Breite des Containers wie der DatenschutzBlock, ohne eigenen Einzug (#82).
+- **Bewusst schmal** und mit `data-zeilenlaenge="<grund>"` markiert: Formulare (BewerbungsForm, Vorbestellung, Teilen-Feld der
+  EmpfehlungSection, jetzt linksbündig), Küchenliste,
+  Einzelkarten (DankePage, RiskReversal mit einer Karte), Paketkarten, Kartenhinweis.
+- **Layout-Regel `textbreite`** (`checks/layout-regeln.mjs`, Befundzeile `text-schmaler-als-container`): misst die Ursache.
+  Gemeldet wird ein Element mit eigener px-`max-width`, das daran ansteht und schmaler bleibt als sein Elternelement.
+  Zentrierung, Hero und `<article>` sind keine Ausnahme mehr. Ausnahmen: Medien, Marker, Seitencontainer, Reihen-Raster,
+  Bildblock, Deko und eine Grenze aus dem gesetzten Site-Token. Jede Ausnahme wurde einzeln abgeschaltet, jedes Mal wurde
+  genau ihr Gegenfall rot. `test:regeln-logik`: 60 Tests.
+- **Wächter** `scripts/textbreite-bausteine.mjs` in `pnpm test`: Eine neue feste Lesebreite in einem Baustein macht die
+  Suite rot. Der Marker zählt nur im Markup, nicht im Kommentar. Gegenprobe am Stand v0.200.0: 43 Befunde und 9
+  fehlende Marker; im Test verliert jeder der 9 Marker einzeln sein Attribut und wird rot.
+- **Flottenscan** `checks/flotte-textbreite.mjs`: misst die Regel live über alle Sites der Registry, spielt diese Änderung
+  als CSS ein und erzeugt Kontaktbögen. Abgleich an `examples/textbreite` (1440 px): v0.200.0 meldet 38 Stellen, mit
+  eingespielter Änderung 0, der echte Build ebenfalls 0.
+
+Flottenscan vor dem Release (10.12.2026, alle 19 Live-Sites der Registry, 1440 px, höchstens 60 Seiten je Site, mit
+Kontaktbögen vorher/nachher): 2053 Befunde. 761 davon kommen aus cw-core-Bausteinen und fallen mit v0.201.0 weg. 1292 sind
+eigene Lesespalten der Kundenrepos (z. B. `legal-content` 48rem, von Repo zu Repo kopiert). Sie bleiben, bis die Site
+nachzieht, und site-checks meldet sie bis dahin als Warnung. Längste Zeile nachher: Pflichtinformationen auf den
+Rechtsseiten mit 176 Zeichen (so breit wie der Datenschutzteil darüber), FAQ-Antworten mit 160, alles andere höchstens 150.
+
+**Migrations-Hinweis:** Keiner ist Pflicht. Wer eine schmale Lesespalte im Kundenrepo selbst gesetzt hat (`max-width: 60ch`,
+`max-w-2xl`), bekommt im site-checks-Lauf jetzt eine Meldung (meldend, nicht blockierend). Heilen: Grenze entfernen, oder
+bewusst `data-zeilenlaenge="<grund>"` setzen. Ein Kunde, der wieder schmaler will, setzt `--text-max` im `:root`.
+
+---
+
 ## v0.200.0 (2026-12-09)
 
 - [kunde] Die automatische Prüfung jeder Website meldet jetzt zusätzlich Gestaltungsmängel, die man nur sieht: Fließtext, der unter einer breiten Überschrift nur die halbe Breite nutzt, abweichende Überschriftengrößen, nicht gefüllte Kachelreihen und Diagramme ohne Abstand zum Text. An den Seiten ändert sich dadurch nichts; die Meldungen sind Hinweise und halten keine Veröffentlichung auf.

@@ -120,7 +120,7 @@ if (import.meta.env.DEV && skippedCount > 0) {
     line-height: 1.55;
     color: var(--color-text-muted, #475569);
     margin: 0;
-    max-width: var(--lead-max, 60ch);
+    max-width: var(--lead-max, var(--text-max, none));
   }
   .fh-items {
     display: flex;

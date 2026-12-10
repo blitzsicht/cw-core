@@ -113,7 +113,7 @@ const {
   .cta-hero-content {
     position: relative;
     z-index: 2;
-    max-width: 40rem;
+    max-width: var(--text-max, none);
   }
 
   /* Signet-lose Volle-Breite-Variante (signet={false}): einspaltig, zentriert, breiter Inhalt.
@@ -123,11 +123,11 @@ const {
     text-align: center;
   }
   .no-signet .cta-hero-content {
-    max-width: 56rem;
+    max-width: var(--text-max, none);
     margin-inline: auto;
   }
   .no-signet .cta-hero-sub {
-    max-width: 48rem;
+    max-width: var(--text-max, none);
     margin-inline: auto;
   }
 
@@ -148,7 +148,7 @@ const {
     font-size: 1.125rem;
     line-height: 1.6;
     margin: 0 0 2rem;
-    max-width: 32rem;
+    max-width: var(--text-max, none);
   }
   .bg-accent .cta-hero-sub { color: var(--color-primary); opacity: 0.85; }
   .bg-primary .cta-hero-sub { color: rgba(255, 255, 255, 0.85); }

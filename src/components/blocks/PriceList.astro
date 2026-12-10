@@ -198,7 +198,7 @@ const { groups, switcher = groups.length >= 2, footnotes = [], footnoteLink, ari
   }
   .pl-note {
     margin: 0.75rem auto 0;
-    max-width: 40rem;
+    max-width: var(--text-max, none);
     color: var(--color-muted, #5a5350);
   }
 
@@ -311,7 +311,7 @@ const { groups, switcher = groups.length >= 2, footnotes = [], footnoteLink, ari
   }
 
   .pl-foot {
-    max-width: 48rem;
+    max-width: var(--text-max, none);
     margin: 0 auto;
     padding: 1.5rem 1.75rem;
     border-radius: 1rem;

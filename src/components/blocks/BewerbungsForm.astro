@@ -49,7 +49,7 @@ const subject = `Bewerbung bei ${siteName}`;
     </div>
 
     {hasEndpoint ? (
-      <div class="form-wrap">
+      <div class="form-wrap" data-zeilenlaenge="formular">
         <ContactForm
           formKey={actionUrl ? undefined : formKey}
           actionUrl={actionUrl}
@@ -82,10 +82,12 @@ const subject = `Bewerbung bei ${siteName}`;
 <style>
   .bewerbung-section { padding: 5rem 0; background: var(--color-surface); }
   .section-header { text-align: center; margin-bottom: 3rem; }
+  /* Bewusst schmal (data-zeilenlaenge="formular"): Eingabefelder über die ganze Containerbreite sind schwerer zu
+     erfassen. docs/containerbreite.md */
   .form-wrap { max-width: 48rem; margin-inline: auto; }
 
   .email-fallback {
-    max-width: 32rem;
+    max-width: var(--text-max, none);
     margin-inline: auto;
     text-align: center;
     display: flex;

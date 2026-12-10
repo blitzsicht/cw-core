@@ -48,7 +48,7 @@ const { items = [] } = Astro.props;
     background: white;
   }
   .aeo-container {
-    max-width: 48rem;
+    max-width: var(--text-max, var(--container-max, 72rem));
     margin-inline: auto;
   }
   .aeo-container h2 {

@@ -23,14 +23,14 @@ const HART = process.env.LAYOUT_REGELN === 'hart';
 const PAGES = seitenAusBuild();
 
 test('layout-regeln Positivkontrolle', async ({ page }) => {
-  // Die Lead-Regel greift erst ab ~600 px Containerbreite. Damit die Kontrolle in JEDEM Projekt
+  // Die Textbreiten-Regel braucht einen Container, der breiter ist als die Grenze. Damit die Kontrolle in JEDEM Projekt
   // (390, 768, 1440) etwas beweist, misst sie auf fester Breite statt auf der des Projekts.
   await page.setViewportSize({ width: 1200, height: 900 });
 
   await page.setContent(KAPUTT);
   await bereiteVor(page);
   const kaputt = await page.evaluate(layoutRegeln);
-  expect(kaputt.leads.length, 'Kontrolle: halbbreiter Lead nicht erkannt').toBeGreaterThan(0);
+  expect(kaputt.textbreite.length, 'Kontrolle: Text schmaler als der Container nicht erkannt').toBeGreaterThan(0);
   expect(kaputt.h2.length, 'Kontrolle: abweichende H2-Größe nicht erkannt').toBeGreaterThan(0);
   expect(kaputt.kachelreihen.length, 'Kontrolle: nicht gefüllte Kachelreihe nicht erkannt').toBeGreaterThan(0);
   expect(kaputt.figuren.length, 'Kontrolle: Figur ohne Abstand nicht erkannt').toBeGreaterThan(0);
@@ -60,7 +60,8 @@ for (const route of PAGES) {
       expect(
         zeilen,
         `${route} @ ${breite}px: Layout-Regeln verletzt (Modus hart):\n  ${zeilen.join('\n  ')}` +
-          '\n  Lead: max-width: 60ch entfernen oder var(--lead-max); H2: var(--h2-size) nutzen;' +
+          '\n  Textbreite: max-width entfernen, var(--text-max, none) nutzen oder bewusst data-zeilenlaenge="<grund>";' +
+          ' H2: var(--h2-size) nutzen;' +
           ' Kacheln: max-width am Raster entfernen; Figur: margin-bottom setzen.',
       ).toEqual([]);
     }

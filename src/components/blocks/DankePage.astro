@@ -74,7 +74,7 @@ const fotoLabel = photo ? await bildLabel({ bildHerkunft }, photo) : null;
    (Test gegen den v0.159.1-Schnappschuss: tests/blocks/contactform-rueckruf.test.js). */
 ---
 <main class="danke-page">
-  <div class="danke-content">
+  <div class="danke-content" data-zeilenlaenge="einzelkarte">
     {photo ? (
       <div class="danke-photo">
         <Image src={photo} alt={photoAlt} width={96} height={96} widths={[96, 192, 288]} sizes="96px" />
@@ -116,6 +116,7 @@ const fotoLabel = photo ? await bildLabel({ bildHerkunft }, photo) : null;
     justify-content: center;
     background: var(--color-primary);
   }
+  /* Bewusst schmal (data-zeilenlaenge="einzelkarte"): Vollbild-Bestätigung ohne Container. docs/containerbreite.md */
   .danke-content {
     text-align: center;
     max-width: 28rem;

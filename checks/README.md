@@ -7,7 +7,7 @@ Vier Prüfungen, die in **jedem** Customer-Repo gegen den frisch gebauten Build 
 | `mobile-audit.spec.ts` | horizontaler Überstand, Bilder breiter als der Viewport, Touch-Ziele | Überstand, zu breite Bilder |
 | `layout-audit.spec.ts` | weiße Ränder: Vollbreiten-Element endet einseitig vor dem Rand, Karte mit ungefärbtem Rest (390/768/1440 px) | jedem Befund |
 | `a11y-audit.spec.ts` | axe-core, WCAG 2.0/2.1/2.2 A + AA | `critical`- und `serious`-Verstößen |
-| `layout-regeln.spec.ts` | Gestaltungsregeln: Lead in halber Breite, abweichende Abschnitts-H2, nicht gefüllte Kachelreihe, Figur ohne Abstand (390/768/1440 px) | nichts (meldend); mit `.github/layout-regeln-blocking` jedem Befund |
+| `layout-regeln.spec.ts` | Gestaltungsregeln: Text schmaler als sein Container, abweichende Abschnitts-H2, nicht gefüllte Kachelreihe, Figur ohne Abstand (390/768/1440 px) | nichts (meldend); mit `.github/layout-regeln-blocking` jedem Befund |
 
 ## layout-audit — was man nur sieht
 
@@ -90,15 +90,20 @@ H2-Größe driftet von Seite zu Seite. Nichts läuft über, nichts ist kaputt, k
 
 | Befundtyp | Meldet | Typische Ursache |
 |---|---|---|
-| `lead-halbbreit` | Absatz ab 110 Zeichen, linksbündig, schmaler als 65 % seines Containers (ab 600 px) | `max-width: 60ch` am Lead |
+| `text-schmaler-als-container` | Element in `<main>` mit eigener px-`max-width`, das an ihr ansteht und deshalb schmaler ist als sein Elternelement (seit v0.201.0; bis v0.200.0 `lead-halbbreit`: Absatz unter 65 %) | `max-width: 60ch`/`42rem`/`max-w-2xl` an Text, auch zentriert |
 | `h2-groesse` | Abschnitts-H2 (ab 28 px), die von der häufigsten H2-Größe der Seite um mehr als 1 px abweicht | eigene `font-size`-Regel statt `var(--h2-size)` |
 | `kachelreihe-nicht-gefuellt` | Raster aus 2–6 Kindern, linksbündig, schmaler als 85 % der Elternbreite | `max-width` am Raster |
 | `figure-ohne-abstand` | `<figure>` mit weniger als 24 px Abstand zum nächsten Geschwister | `margin: 2rem 0 0` ohne Abstand nach unten |
 
-**Ausnahmen** (je mit einem Testfall, der nicht melden darf): zentrierter Text, zentrierte Lesespalte,
-Text neben Bild/Siegel/Karte, Hero, Kopf, Fuß, Navigation, `<article>`, `[data-zeilenlaenge]`
-(bewusste Zeilenlänge), H2 in Karten, `[data-h2-groesse="eigen"]`, Figuren in Flex/Grid (der Abstand
-kommt vom `gap`).
+**Ausnahmen** (je mit einem Testfall, der nicht melden darf). Textbreite: Medien und Formularfelder,
+`[data-zeilenlaenge]` am Element oder Vorfahren (bewusst, Grund im Quelltext), Grenzen in
+Seitencontainer-Größe (ab 1100 px bzw. ab der breitesten `.container`-Grenze), Reihen-Raster (dafür ist
+die Kachelreihe zuständig), Bildblöcke, Elemente ohne Text, eine Grenze aus einem gesetzten Site-Token
+(`--text-max`, `--hero-title-max`, `--lead-max`). Zentrierung, Hero und `<article>` sind seit v0.201.0
+**keine** Ausnahme mehr (Operator 10.12.2026: Containerbreite). Eine feste `width` statt `max-width`
+sieht die Regel nicht. Übrige Typen: Text neben Bild/Siegel/Karte, Hero, Kopf, Fuß, Navigation,
+`<article>`, `[data-zeilenlaenge]`, H2 in Karten, `[data-h2-groesse="eigen"]`, Figuren in Flex/Grid (der
+Abstand kommt vom `gap`).
 
 **Meldend statt blockierend.** Das sind Heuristiken mit Ausnahmen; flächig rot am Rollout-Tag hat
 schon den Vorgänger-a11y-Guard getötet. Befunde stehen als `::warning` im Log und als Annotation am
@@ -110,7 +115,7 @@ ein neuer Befundtyp dort hätte beim Pin-Bump die ganze Flotte rot gefärbt.
 
 ```bash
 cd cw-core/checks && pnpm install
-pnpm test:regeln-logik                                   # Abnahme der Messlogik, ≈ 10 s, 46 Fälle + Sabotage
+pnpm test:regeln-logik                                   # Abnahme der Messlogik, ≈ 10 s, 60 Tests (Fälle, Kontrolle, Sabotage)
 DIST_DIR=<kundenrepo>/dist pnpm test:regeln              # gegen einen Build, meldend
 LAYOUT_REGELN=hart DIST_DIR=<kundenrepo>/dist pnpm test:regeln   # hart
 ```
@@ -121,9 +126,16 @@ vier Sabotagen mit disjunkten Fehlermengen (HEIL, je eine Sache kaputt: es schl�
 Gegenprobe am Code selbst am 09.12.2026 (jede Regel einzeln stummgeschaltet, danach zurückgesetzt):
 Lead-Schwelle auf 0 → 5 Fehlschläge, Ausnahme „zentriert" → 1, zentrierte Lesespalte → 1, Figur-Schwelle
 auf 0 → 4, Nachbarspalten-Ausnahme → 8, H2-Mindestgröße auf 0 → 1, Kachel-Schwelle auf 0 → 4.
+Textbreite (v0.201.0, 10.12.2026): jede ihrer Ausnahmen einzeln abgeschaltet, jedes Mal wurde genau ihr
+Gegenfall rot (Medien → Knopf mit Text, Marker → 2 Fälle + HEIL, Container-Grenze → 1, Raster → Raster-Fall
++ HEIL, Bildblock, Deko, Site-Token, Anschlag → je 1). Zwei Zweige fielen dabei als tot oder schädlich heraus.
 
-Die Heilung liegt im Kundenrepo bzw. in den Tokens `--h2-size` und `--lead-max`, siehe
-`docs/ux-conventions.md` („Eine H2-Größe, ein Lead-Maß").
+`flotte-textbreite.mjs` misst dieselbe Regel live über alle Sites der Registry und spielt die Änderung
+von v0.201.0 als CSS ein (vorher/nachher, Zeichen je Zeile, Kontaktbögen). Abgleich mit dem echten Build an
+`examples/textbreite`: docs/containerbreite.md.
+
+Die Heilung liegt im Kundenrepo bzw. im Token `--h2-size`; Text bekommt keine eigene Lesebreite, siehe
+`docs/ux-conventions.md` („Eine H2-Größe, Text in Containerbreite").
 
 ## screenshot-gescrollt — was ein Screenshot ohne Scrollen nicht zeigt
 

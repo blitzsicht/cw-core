@@ -21,6 +21,7 @@ import { resolve } from 'node:path';
 import { renderer, schliessen, normalize } from './_render-astro.js';
 import { mitFehlerblockV0167 } from './_fehlerblock-v0167.js';
 import { mitAntwortfristV0172 } from './_antwortfrist-v0172.js';
+import { mitZeilenlaengeV0201 } from './_zeilenlaenge-v0201.js';
 
 after(schliessen);
 
@@ -200,13 +201,14 @@ async function danke(props) {
 
 test('DankePage ohne neue Props: Markup identisch zu v0.159.1 (Default-Props)', async () => {
   // v0.172.0: der Default-Text nennt keine 24-h-Frist mehr (blitzsicht-ops#950).
-  assert.equal(await danke({}), mitAntwortfristV0172(DANKE_SNAP[0]));
+  // v0.201.0: Marker data-zeilenlaenge an der Karte (Containerbreite).
+  assert.equal(await danke({}), mitZeilenlaengeV0201(mitAntwortfristV0172(DANKE_SNAP[0])));
 });
 
 test('DankePage ohne neue Props: Markup identisch zu v0.159.1 (eigene Texte)', async () => {
   assert.equal(
     await danke({ heading: 'Danke!', message: 'Wir melden uns.', ctaLabel: 'Zurück', ctaHref: '/kontakt' }),
-    DANKE_SNAP[1],
+    mitZeilenlaengeV0201(DANKE_SNAP[1]),
   );
 });
 

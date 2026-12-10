@@ -733,14 +733,14 @@ const collagenLabel = hasImages
     font-size: clamp(2.25rem, 5vw, 3.75rem);
     color: white;
     margin: 0 0 1.25rem;
-    max-width: 18ch;
+    max-width: var(--hero-title-max, none);
   }
   .hero-sub {
     font-size: clamp(1rem, 1.5vw, 1.25rem);
     /* Volle Deckkraft statt 0.8 — derselbe Befund wie in CTABlock: 3.52:1 auf dem
        hellen Verlaufsende, ohne Transparenz 4.99:1. Siehe CHANGELOG v0.101.0. */
     color: #ffffff;
-    max-width: 52ch;
+    max-width: var(--text-max, none);
     line-height: 1.7;
     margin: 0 0 2.25rem;
   }
@@ -800,7 +800,7 @@ const collagenLabel = hasImages
     padding: 6.5rem 0 5.5rem;
   }
   .hero--backdrop .container { position: relative; z-index: 1; }
-  .hero--backdrop .hero-content { max-width: 40rem; }
+  .hero--backdrop .hero-content { max-width: var(--text-max, none); }
   .hero-backdrop {
     position: absolute;
     inset: 0;
