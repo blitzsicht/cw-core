@@ -136,7 +136,7 @@ const referenzLabel = await Promise.all(items.map((r) => bildLabel({ bildHerkunf
     padding: 2rem 0;
   }
   .referenzen-disclaimer p {
-    max-width: 48rem;
+    max-width: var(--text-max, none);
     margin: 0 auto;
     padding: 1.5rem;
     background: white;

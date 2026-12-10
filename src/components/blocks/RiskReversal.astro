@@ -61,7 +61,7 @@ const { heading, items = [], promise, footnote, seal = false, cta, bg = 'surface
         <h2 id="riskrev-heading">{heading}</h2>
       </header>
 
-      <div class="riskrev__grid" data-count={items.length}>
+      <div class="riskrev__grid" data-count={items.length} data-zeilenlaenge={items.length === 1 ? 'einzelkarte' : undefined}>
         {items.map((it) => (
           <article class="riskrev__card">
             {it.icon && <span class="riskrev__icon" aria-hidden="true">{it.icon}</span>}
@@ -91,7 +91,7 @@ const { heading, items = [], promise, footnote, seal = false, cta, bg = 'surface
   .riskrev--surface { background: var(--color-surface, #f8f9fb); }
   .riskrev--white { background: var(--color-bg, #fff); }
   .riskrev__container {
-    max-width: 64rem;
+    max-width: var(--container-max, 72rem);
     margin-inline: auto;
     padding-inline: 1.5rem;
   }
@@ -115,6 +115,7 @@ const { heading, items = [], promise, footnote, seal = false, cta, bg = 'surface
     grid-template-columns: 1fr;
     gap: 1.5rem;
   }
+  /* Einzelne Garantiekarte bleibt Karte (data-zeilenlaenge="einzelkarte"). docs/containerbreite.md */
   .riskrev__grid[data-count="1"] { max-width: 34rem; margin-inline: auto; }
   @media (min-width: 769px) {
     .riskrev__grid { grid-template-columns: repeat(2, 1fr); }
@@ -165,7 +166,7 @@ const { heading, items = [], promise, footnote, seal = false, cta, bg = 'surface
     color: var(--color-muted, #6b7280);
     margin: 1.25rem auto 0;
     text-align: center;
-    max-width: 44rem;
+    max-width: var(--text-max, none);
   }
   .riskrev__cta { text-align: center; margin-top: 2rem; }
   .riskrev__btn {

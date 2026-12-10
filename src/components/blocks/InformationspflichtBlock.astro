@@ -383,7 +383,9 @@ const HeadingTag = hideLeadIntro ? 'h3' : 'h2';
 </div>
 
 <style>
-  .informationspflicht-block { max-width: 48rem; margin: 0 auto; padding: 2rem 1.5rem 5rem; }
+  /* Läuft in der Breite des umgebenden Containers wie DatenschutzBlock (cw-core#82). Bis v0.200.0: eigene
+     48rem-Spalte, zentriert, mit eigenem Seitenrand — der Art.-13-Teil wirkte eingerückt. */
+  .informationspflicht-block { padding: 2rem 0 5rem; }
   .ip-lead {
     font-size: 1rem;
     line-height: 1.7;

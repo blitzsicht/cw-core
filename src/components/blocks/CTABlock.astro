@@ -75,7 +75,7 @@ const {
     background: var(--cta-bg, linear-gradient(135deg, var(--color-primary) 0%, var(--color-hero-gradient-end, color-mix(in srgb, var(--color-primary), #000 35%)) 100%));
     color: var(--cta-text, white);
   }
-  .cta-inner { text-align: center; max-width: 42rem; margin-inline: auto; position: relative; padding-top: 3rem; }
+  .cta-inner { text-align: center; max-width: var(--text-max, none); margin-inline: auto; position: relative; padding-top: 3rem; }
   .cta-bolt { position: absolute; top: -1rem; left: 50%; transform: translateX(-50%); opacity: 0.4; }
   .cta-inner h2 { font-size: var(--h2-size, clamp(1.75rem, 3vw, 2.5rem)); color: var(--cta-text, white); margin-bottom: 1rem; }
   /* Volle Deckkraft statt 0.8: auf dem hellen Ende des Verlaufs kam der Subtext

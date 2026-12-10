@@ -31,7 +31,7 @@ const { storageKey, modus = 'demo', bestellHref, heading = 'Bestellungen' } = As
 if (!storageKey) throw new Error('Kuechenliste: storageKey fehlt.');
 if (modus !== 'demo') throw new Error(`Kuechenliste: Modus "${modus}" ist nicht gebaut, nur "demo".`);
 ---
-<section class="kl" aria-labelledby="kl-titel" data-kl data-storage-key={storageKey}>
+<section class="kl" data-zeilenlaenge="werkzeug" aria-labelledby="kl-titel" data-kl data-storage-key={storageKey}>
   <div class="kl-kopf">
     <h2 id="kl-titel">{heading}</h2>
     <p class="kl-sub" data-kl-zaehler aria-live="polite"></p>
@@ -143,6 +143,7 @@ if (modus !== 'demo') throw new Error(`Kuechenliste: Modus "${modus}" ist nicht 
 </script>
 
 <style>
+  /* Bewusst schmal (data-zeilenlaenge="werkzeug"): Tagesliste der Küche, kein Seiteninhalt. docs/containerbreite.md */
   .kl { max-width: 48rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
   .kl-kopf h2 { margin: 0; font-size: clamp(1.75rem, 4vw, 2.5rem); color: var(--color-primary); }
   .kl-sub { margin: 0.25rem 0 0; color: var(--color-muted); min-height: 1.5rem; }

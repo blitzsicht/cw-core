@@ -110,7 +110,7 @@ const {
       </div>
     )}
 
-    <div class:list={['pakete-grid', single && 'pakete-grid--single']}>
+    <div class:list={['pakete-grid', single && 'pakete-grid--single']} data-zeilenlaenge="karten">
       {items.map((pkg) => {
         const card = (
           <div class:list={['paket-card', pkg.highlighted && 'highlighted']}>
@@ -384,6 +384,7 @@ const {
   }
   .pakete-note { text-align: center; margin-top: 2rem; font-size: 0.8125rem; color: var(--color-muted); }
 
+  /* Paketkarten behalten ihre Kartenbreite (data-zeilenlaenge="karten" am Raster). docs/containerbreite.md */
   .pakete-grid--single {
     grid-template-columns: 1fr;
     max-width: 460px;

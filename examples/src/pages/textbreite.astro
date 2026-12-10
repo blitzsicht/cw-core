@@ -1,0 +1,83 @@
+---
+/**
+ * Textbreite: jeder Baustein, dessen Lesebreite v0.201.0 auf die Containerbreite umgestellt hat.
+ *
+ * Zweck: Gegenprobe für die Layout-Regel `textbreite` (checks/layout-regeln.mjs) am ECHTEN Layout. Deshalb
+ * LandingPage und nicht ExampleLayout: ExampleLayout deckelt <main> bei 900 px, darunter verschwänden alle Grenzen
+ * zwischen 852 und 1100 px (VideoEmbed, StellenListe 56rem).
+ *
+ * Gemessen bei 1440 px: Auf dem Stand v0.200.0 (54a7566c) meldet die Regel hier jeden umgestellten Selektor, auf
+ * v0.201.0 nichts. Bausteine mit bewusst schmaler Stelle (data-zeilenlaenge) stehen mit drauf und dürfen nicht
+ * melden. Nicht auf der Seite, weil sie Backend, Video oder Rechtsdaten brauchen: HeroVideo, Hero als Backdrop,
+ * InformationspflichtBlock, PriceList, Testimonials, GoogleBewertungen, ReferenzenGrid (braucht Bilder); die deckt der statische Wächter
+ * scripts/textbreite-bausteine.mjs ab. Inventar: docs/containerbreite.md.
+ */
+import LandingPage from '@cw/core/layouts/LandingPage.astro';
+import Hero from '@cw/core/components/blocks/Hero.astro';
+import PageHero from '@cw/core/components/blocks/PageHero.astro';
+import KarriereHero from '@cw/core/components/blocks/KarriereHero.astro';
+import CTAHeroBlock from '@cw/core/components/blocks/CTAHeroBlock.astro';
+import CTABlock from '@cw/core/components/blocks/CTABlock.astro';
+import AEOSection from '@cw/core/components/blocks/AEOSection.astro';
+import AddOnsSection from '@cw/core/components/blocks/AddOnsSection.astro';
+import FAQ from '@cw/core/components/blocks/FAQ.astro';
+import FAQHonest from '@cw/core/components/blocks/FAQHonest.astro';
+import KundenfeedbackSection from '@cw/core/components/blocks/KundenfeedbackSection.astro';
+import LinkGrid from '@cw/core/components/blocks/LinkGrid.astro';
+import PainPoints from '@cw/core/components/blocks/PainPoints.astro';
+import ProcessSteps from '@cw/core/components/blocks/ProcessSteps.astro';
+import RiskReversal from '@cw/core/components/blocks/RiskReversal.astro';
+import StellenListe from '@cw/core/components/blocks/StellenListe.astro';
+import TechExcellence from '@cw/core/components/blocks/TechExcellence.astro';
+import USPSection from '@cw/core/components/blocks/USPSection.astro';
+import TeamGrid from '@cw/core/components/blocks/TeamGrid.astro';
+import EmpfehlungSection from '@cw/core/components/blocks/EmpfehlungSection.astro';
+import PriceTransparency from '@cw/core/components/blocks/PriceTransparency.astro';
+import BewerbungsForm from '@cw/core/components/blocks/BewerbungsForm.astro';
+import MapEmbed from '@cw/core/components/blocks/MapEmbed.astro';
+
+const LANG =
+  'Dieser Text ist bewusst so lang, dass er in jeder früheren Lesebreite umbricht und die Grenze sichtbar wird, an der er bis v0.200.0 endete, obwohl der Container rechts daneben noch Platz hatte.';
+const fragen = [
+  { q: 'Wie lange dauert es?', a: LANG },
+  { q: 'Was kostet es?', a: LANG },
+];
+---
+<LandingPage
+  title="Textbreite"
+  description="Jeder Baustein mit umgestellter Lesebreite, gemessen von der Layout-Regel textbreite."
+  robots="noindex"
+  siteName="cw-core Examples"
+  siteUrl="http://localhost:4322"
+  defaultTitle="cw-core Examples"
+  defaultDescription="Component-Showcase"
+  defaultOgImage="/og.png"
+  header={{ navItems: [{ label: 'Übersicht', href: '/' }] }}
+  footer={{ siteName: 'cw-core Examples' }}
+>
+  <Hero headline="Ein Hero-Titel, der deutlich länger ist als achtzehn Zeichen" subtext={LANG} />
+  <PageHero heading="Seitenkopf" subtext={LANG} />
+  <KarriereHero headline="Wir suchen Verstärkung für unser Team in der Region" subtext={LANG} />
+  <CTAHeroBlock headline="Bereit für den nächsten Schritt?" sub={LANG} />
+  <CTAHeroBlock headline="Ohne Signet, zentriert und breit" sub={LANG} signet={false} />
+  <CTABlock headline="Bereit für Ihre neue Website?" sub={LANG} secondaryLabel="Pakete" secondaryHref="/pakete/" />
+  <AEOSection items={fragen} />
+  <AddOnsSection subheading={LANG} items={[{ name: 'Zusatz', price: '10 €', description: 'Kurz', category: 'monatlich' }]} />
+  <FAQ subheading={LANG} items={fragen} />
+  <div class="container"><FAQHonest heading="Ehrliche Antworten" subheading={LANG} items={fragen} /></div>
+  <KundenfeedbackSection subheading={LANG} note={LANG} items={[{ text: LANG }, { text: LANG }]} />
+  <LinkGrid heading="Weiterlesen" intro={LANG} items={[{ title: 'Eins', description: 'a', href: '/' }, { title: 'Zwei', description: 'b', href: '/' }, { title: 'Drei', description: 'c', href: '/' }]} />
+  <PainPoints heading="Kennen Sie das?" subheading={LANG} lede={LANG} proof={{ text: LANG }} items={[{ text: 'eins' }, { text: 'zwei' }, { text: 'drei' }]} />
+  <ProcessSteps layout="weg" items={[{ nr: 1, title: 'Anfrage', desc: LANG }, { nr: 2, title: 'Angebot', desc: LANG }]} />
+  <RiskReversal heading="Unser Versprechen" footnote={LANG} items={[{ title: 'Festpreis', text: LANG }, { title: 'Termin', text: LANG }]} />
+  <RiskReversal heading="Eine Garantie" items={[{ title: 'Festpreis', text: LANG }]} />
+  <StellenListe kontaktEmail="info@example.org" items={[{ titel: 'Elektriker (m/w/d)', typ: 'Vollzeit', beschreibung: LANG }]} />
+  <StellenListe kontaktEmail="info@example.org" items={[]} />
+  <TechExcellence subheading={LANG} />
+  <USPSection heading="Warum wir" subheading={LANG} items={[{ title: 'Schnell', text: 'a' }, { title: 'Sauber', text: 'b' }, { title: 'Fair', text: 'c' }]} />
+  <TeamGrid heading="Team" subheading={LANG} members={[{ name: 'Erika Muster', role: 'Meisterin' }, { name: 'Max Muster', role: 'Geselle' }]} />
+  <EmpfehlungSection siteName="Beispiel" shareUrl="https://example.org/" intro={LANG} praemie={LANG} praemieBedingungen="Gilt für Neukunden." />
+  <div class="container"><PriceTransparency heading="Preise" intro={LANG} services={[{ name: 'Standard', priceRange: '180€ – 320€', factors: ['Zugang'] }]} provider={{ name: 'Muster' }} /></div>
+  <BewerbungsForm siteName="Beispiel" kontaktEmail="info@example.org" />
+  <MapEmbed lat={49.0} lng={12.1} />
+</LandingPage>

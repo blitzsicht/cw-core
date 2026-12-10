@@ -279,7 +279,7 @@ const subheading = subheadingTemplate.replace('{count}', String(items.length));
     opacity: 0.8;
   }
   .weg-text h3 { margin: 1rem 0 0.5rem; font-size: clamp(1.4rem, 2.6vw, 1.9rem); line-height: 1.15; }
-  .weg-text p { margin: 0; font-size: 1.1rem; line-height: 1.6; max-width: 36ch; }
+  .weg-text p { margin: 0; font-size: 1.1rem; line-height: 1.6; max-width: var(--text-max, none); }
 
   @media (min-width: 760px) {
     .weg { gap: 6rem; }

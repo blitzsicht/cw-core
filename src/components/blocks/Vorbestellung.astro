@@ -111,7 +111,7 @@ const tages = tagesgerichte.map((t) => ({ datum: t.datum, name: t.name, cent: pr
 const konfig = JSON.stringify({ oeffnung, geschlossen, vorlaufMinuten, rasterMinuten, tages });
 const id = `vb-${slug(storageKey)}`;
 ---
-<section class="vb" aria-labelledby={`${id}-titel`} data-vb data-storage-key={storageKey} data-konfig={konfig}>
+<section class="vb" data-zeilenlaenge="formular" aria-labelledby={`${id}-titel`} data-vb data-storage-key={storageKey} data-konfig={konfig}>
   <div class="vb-kopf">
     <h2 id={`${id}-titel`}>{heading}</h2>
     {subheading && <p class="vb-sub">{subheading}</p>}
@@ -359,6 +359,7 @@ const id = `vb-${slug(storageKey)}`;
 </script>
 
 <style>
+  /* Bewusst schmal (data-zeilenlaenge="formular"): Bestellformular. docs/containerbreite.md */
   .vb { max-width: 48rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
   .vb-kopf h2 { margin: 0; font-size: clamp(1.75rem, 4vw, 2.5rem); color: var(--color-primary); }
   .vb-sub { margin: 0.5rem 0 0; color: var(--color-muted); }

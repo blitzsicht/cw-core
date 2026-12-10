@@ -11,6 +11,10 @@
 //   3. Sabotage mit DISJUNKTEN Fehlermengen: HEIL, je eine Sache kaputt gemacht — es darf genau
 //      der betroffene Typ anschlagen, alle anderen schweigen. Ein Guard, der bei jeder
 //      Sabotage alles meldet, unterscheidet nichts.
+//   4. Ausnahmen der Textbreite (10.12.2026, einmalig von Hand): jede Ausnahme in layoutRegeln einzeln
+//      abgeschaltet, jedes Mal wurde genau ihr Gegenfall rot. Dabei wurde der Knopf-Fall geschärft, der Zweig
+//      „Grenze ≥ Elternbreite“ fiel als tot heraus, und die Klassen-Ausnahme `.container` fiel weg, weil sie den
+//      verengten .container (AEOSection) verdeckte.
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -48,7 +52,7 @@ const seite = (/** @type {string} */ inhalt, /** @type {string} */ css = '') => 
 
 test('Positivkontrolle: KAPUTT meldet alle vier Typen', async () => {
   const b = await messe(KAPUTT);
-  assert.equal(b.leads.length, 1, `Lead: ${JSON.stringify(b.leads)}`);
+  assert.equal(b.textbreite.length, 1, `Textbreite: ${JSON.stringify(b.textbreite)}`);
   assert.equal(b.h2.length, 1, `H2: ${JSON.stringify(b.h2)}`);
   assert.equal(b.kachelreihen.length, 1, `Kacheln: ${JSON.stringify(b.kachelreihen)}`);
   assert.equal(b.figuren.length, 1, `Figur: ${JSON.stringify(b.figuren)}`);
@@ -61,27 +65,52 @@ test('Gegenprobe: HEIL samt allen Ausnahmen meldet nichts', async () => {
 
 /**
  * @typedef {{ was: string, html: string, css?: string, erwartet: number }} Fall
- * @type {Record<'leads' | 'h2' | 'kachelreihen' | 'figuren', Fall[]>}
+ * @type {Record<'textbreite' | 'h2' | 'kachelreihen' | 'figuren', Fall[]>}
  */
 const FAELLE = {
-  leads: [
+  textbreite: [
+    // Befunde. Maßstab ist die Containerbreite (Operator 10.12.2026, Option 2): Jede px-Grenze, die Text schmaler
+    // hält als sein Elternelement, ist ein Befund, auch zentriert, im Hero und im Artikel.
     // Der echte Fund: `.sw__lead { max-width: 60ch }` unter ganzbreiter H2 (blitzsicht.com /diagnose, 620 von 1104 px).
     { was: 'Befund: 60ch unter ganzbreiter H2 (blitzsicht /diagnose)', html: `<h2>Titel</h2><p class="l">${LANG}</p>`, css: '.l{max-width:60ch}', erwartet: 1 },
-    { was: 'Gegenfall: 48rem-Lesespalte (70 %, bewusst gesetzte Lesebreite auf Inhaltsseiten; Flottenscan 09.12.2026)', html: `<p class="l">${LANG}</p>`, css: '.l{max-width:48rem}', erwartet: 0 },
-    { was: 'Befund: 44rem-Deckel', html: `<p class="l">${LANG}</p>`, css: '.l{max-width:44rem}', erwartet: 1 },
-    { was: 'Gegenfall: volle Breite', html: `<p>${LANG}</p>`, erwartet: 0 },
-    { was: 'Gegenfall: zentriert (text-align)', html: `<p class="l">${LANG}</p>`, css: '.l{max-width:60ch;text-align:center}', erwartet: 0 },
-    { was: 'Gegenfall: margin-inline auto', html: `<p class="l">${LANG}</p>`, css: '.l{max-width:60ch;margin-inline:auto}', erwartet: 0 },
-    { was: 'Gegenfall: zentrierte Lesespalte (Wrapper mit margin auto, Text linksbündig darin)', html: `<div style="width:720px;margin-inline:auto"><p>${LANG}</p></div>`, erwartet: 0 },
-    { was: 'Befund: linksbündige Spalte im selben Container (kein Zentrieren)', html: `<div style="width:600px"><p>${LANG}</p></div>`, erwartet: 1 },
-    { was: 'Gegenfall: Text neben Bild (Flex-Zeile)', html: `<div style="display:flex;gap:24px"><div style="width:400px;height:100px;background:#ccc"></div><p class="l">${LANG}</p></div>`, css: '.l{max-width:60ch}', erwartet: 0 },
-    { was: 'Gegenfall: Text neben Siegel (Grid 2fr/1fr)', html: `<div style="display:grid;grid-template-columns:2fr 1fr;gap:24px"><p class="l">${LANG}</p><div style="height:100px;background:#ccc"></div></div>`, css: '.l{max-width:60ch}', erwartet: 0 },
-    { was: 'Gegenfall: kürzer als 110 Zeichen', html: '<p class="l">Kurzer Satz, der nicht gemeint ist.</p>', css: '.l{max-width:20ch}', erwartet: 0 },
-    { was: 'Gegenfall: im Hero', html: `<section class="hero"><p class="l">${LANG}</p></section>`, css: '.l{max-width:30ch}', erwartet: 0 },
-    { was: 'Gegenfall: im Artikel (bewusste Zeilenlänge)', html: `<article><p class="l">${LANG}</p></article>`, css: '.l{max-width:60ch}', erwartet: 0 },
-    { was: 'Gegenfall: data-zeilenlaenge am Vorfahren', html: `<div data-zeilenlaenge="bewusst"><p class="l">${LANG}</p></div>`, css: '.l{max-width:60ch}', erwartet: 0 },
-    { was: 'Gegenfall: in der Karte (Raster mit drei Spalten)', html: `<div class="g"><div class="k"><p>${LANG}</p></div><div class="k">b</div><div class="k">c</div></div>`, erwartet: 0 },
-    { was: 'Gegenfall: Container unter 600 px (mobil)', html: `<div style="width:420px"><p class="l">${LANG}</p></div>`, css: '.l{max-width:20ch}', erwartet: 0 },
+    // Bis v0.200.0 ein Gegenfall („bewusste Lesebreite“). Seit 10.12.2026 genau der Befund, den der Operator meint.
+    { was: 'Befund: 48rem-Lesespalte (70 %, bis v0.200.0 ein Gegenfall)', html: `<p class="l">${LANG}</p>`, css: '.l{max-width:48rem}', erwartet: 1 },
+    // Der echte Fund auf siluri: CTA-Band `.cta-inner { max-width: 42rem }`, 672 von 1152 px auf 93 von 95 Seiten.
+    { was: 'Befund: zentriertes CTA-Band 42rem (siluri .cta-inner)', html: `<div class="cta"><h2>Jetzt anfragen</h2><p>${LANG}</p></div>`, css: '.cta{max-width:42rem;margin-inline:auto;text-align:center}', erwartet: 1 },
+    { was: 'Befund: zentriert per margin-inline auto', html: `<p class="l">${LANG}</p>`, css: '.l{max-width:60ch;margin-inline:auto}', erwartet: 1 },
+    { was: 'Befund: zentriert per text-align', html: `<p class="l">${LANG}</p>`, css: '.l{max-width:60ch;text-align:center}', erwartet: 1 },
+    { was: 'Befund: Hero-Titel 18ch', html: '<section class="hero"><h1 class="t">Ein Titel, der deutlich länger ist als achtzehn Zeichen</h1></section>', css: '.t{max-width:18ch;font-size:48px;margin:0}', erwartet: 1 },
+    { was: 'Befund: im Artikel', html: `<article><p class="l">${LANG}</p></article>`, css: '.l{max-width:60ch}', erwartet: 1 },
+    { was: 'Befund: Absatz mit Grenze neben einem Bild', html: `<div style="display:flex;gap:24px"><div style="width:300px;height:100px;background:#ccc"></div><p class="l">${LANG}</p></div>`, css: '.l{max-width:60ch}', erwartet: 1 },
+    { was: 'Befund: kurzer, gedeckelter Titel', html: '<h3 class="t">Kurz, aber gedeckelt</h3>', css: '.t{max-width:8ch}', erwartet: 1 },
+    { was: 'Befund: Liste als Flex-Spalte mit 56rem', html: `<ul class="li"><li>${LANG}</li><li>zweiter Punkt</li></ul>`, css: '.li{display:flex;flex-direction:column;max-width:56rem;margin:0;padding:0}', erwartet: 1 },
+    { was: 'Befund: Site-Token gesetzt, Grenze weicht davon ab', html: `<div style="--text-max:48rem"><p class="l">${LANG}</p></div>`, css: '.l{max-width:42rem}', erwartet: 1 },
+
+    // Gegenfälle.
+    { was: 'Gegenfall: volle Breite', html: `<h2>Titel</h2><p>${LANG}</p>`, erwartet: 0 },
+    { was: 'Gegenfall: data-zeilenlaenge am Element', html: `<p class="l" data-zeilenlaenge="artikel">${LANG}</p>`, css: '.l{max-width:60ch}', erwartet: 0 },
+    { was: 'Gegenfall: data-zeilenlaenge am Vorfahren', html: `<div data-zeilenlaenge="formular"><p class="l">${LANG}</p></div>`, css: '.l{max-width:60ch}', erwartet: 0 },
+    { was: 'Gegenfall: Bild mit Grenze', html: '<img alt="" style="display:block;width:100%;max-width:300px;height:40px;background:#ccc">', erwartet: 0 },
+    { was: 'Gegenfall: Formularfeld mit Grenze', html: '<input aria-label="x" style="display:block;width:100%;max-width:20rem">', erwartet: 0 },
+    // Knopf MIT Text: Bild und Eingabefeld haben keinen Text und fielen schon unter „Deko“. Erst der Knopf beweist,
+    // dass die Medien-/Formular-Ausnahme selbst wirkt (Sabotage 10.12.2026).
+    { was: 'Gegenfall: Knopf mit Text und Grenze', html: '<button style="display:block;width:100%;max-width:20rem">Absenden und weiter zum nächsten Schritt</button>', erwartet: 0 },
+    { was: 'Gegenfall: Bildblock (Logo mit kurzer Beschriftung)', html: '<div class="logo"><img alt="" style="display:block;width:100%;height:60px;background:#ccc"><span>Partner</span></div>', css: '.logo{max-width:240px}', erwartet: 0 },
+    // Verengter Seitencontainer (cw-core AEOSection bis v0.200.0: `class="container aeo-container"`, 48rem). Steht
+    // er als ERSTER .container auf der Seite, darf er den Maßstab nicht senken.
+    { was: 'Befund: verengter .container (AEOSection .aeo-container 48rem), als erster auf der Seite', html: `<div class="container schmal"><p>${LANG}</p></div><div class="container"><p>Seiteninhalt</p></div>`, css: '.container{max-width:1100px}.schmal{max-width:48rem}', erwartet: 1 },
+    { was: 'Gegenfall: Block-Container in Breite von --container-max (64rem)', html: `<div class="container"><p>Seiteninhalt</p></div><section><div class="innen"><p>${LANG}</p></div></section>`, css: '.container,.innen{max-width:64rem;margin-inline:auto}', erwartet: 0 },
+    { was: 'Gegenfall: zentriertes Reihen-Raster mit 700 px', html: '<div class="g" style="max-width:700px;margin-inline:auto"><div class="k">a</div><div class="k">b</div><div class="k">c</div></div>', erwartet: 0 },
+    { was: 'Gegenfall: Grenze breiter als das Elternelement', html: `<div style="width:500px"><p class="l">${LANG}</p></div>`, css: '.l{max-width:48rem}', erwartet: 0 },
+    { was: 'Gegenfall: Abzeichen steht nicht an der Grenze', html: '<span style="display:inline-block;max-width:20rem">Neu</span>', erwartet: 0 },
+    { was: 'Gegenfall: Deko ohne Text', html: '<div style="max-width:4rem;height:4px;background:#e63946"></div>', erwartet: 0 },
+    { was: 'Gegenfall: 42rem im 420 px breiten Container (mobil)', html: `<div style="width:420px"><div class="cta">${LANG}</div></div>`, css: '.cta{max-width:42rem}', erwartet: 0 },
+    { was: 'Gegenfall: Grenze stammt aus gesetztem Site-Token --text-max', html: `<div style="--text-max:48rem"><p class="l">${LANG}</p></div>`, css: '.l{max-width:var(--text-max, none)}', erwartet: 0 },
+    { was: 'Gegenfall: Token ungesetzt, Standard none', html: `<p class="l">${LANG}</p>`, css: '.l{max-width:var(--text-max, none)}', erwartet: 0 },
+    { was: 'Gegenfall: Text in der Karte (Raster mit drei Spalten)', html: `<div class="g"><div class="k"><p>${LANG}</p></div><div class="k">b</div><div class="k">c</div></div>`, erwartet: 0 },
+    // Bekannte Lücke: Gemessen wird die Ursache `max-width`. Eine feste `width` sieht die Regel nicht (cw-core setzt
+    // keine; Kopfkommentar in layout-regeln.mjs). Der Fall hält das Verhalten fest, damit es nicht still kippt.
+    { was: 'Gegenfall (Lücke): feste width statt max-width', html: `<div style="width:600px"><p>${LANG}</p></div>`, erwartet: 0 },
   ],
   h2: [
     { was: 'Befund: 36 / 36 / 28 px', html: '<h2>a</h2><h2>b</h2><h2 style="font-size:28px">c</h2>', erwartet: 1 },
@@ -137,8 +166,8 @@ for (const [typ, faelle] of Object.entries(FAELLE)) {
  * Es muss genau der zugehörige Typ anschlagen; die Fehlermengen der vier Proben sind paarweise
  * disjunkt, sonst würde ein Guard bestehen, der bei jedem Fehler alles meldet.
  */
-const SABOTAGE = /** @type {Array<{ typ: 'leads' | 'h2' | 'kachelreihen' | 'figuren', mutiere: (h: string) => string }>} */ ([
-  { typ: 'leads', mutiere: (h) => h.replace('<h2>Abschnitt eins</h2><p>', '<h2>Abschnitt eins</h2><p class="lead">') },
+const SABOTAGE = /** @type {Array<{ typ: 'textbreite' | 'h2' | 'kachelreihen' | 'figuren', mutiere: (h: string) => string }>} */ ([
+  { typ: 'textbreite', mutiere: (h) => h.replace('<h2>Abschnitt eins</h2><p>', '<h2>Abschnitt eins</h2><p class="lead">') },
   { typ: 'h2', mutiere: (h) => h.replace('<h2>Abschnitt zwei</h2>', '<h2 style="font-size:32px">Abschnitt zwei</h2>') },
   { typ: 'kachelreihen', mutiere: (h) => h.replace('<div class="raster"><div class="kachel">14</div>', '<div class="raster" style="max-width:700px"><div class="kachel">14</div>') },
   { typ: 'figuren', mutiere: (h) => h.replace('margin:0 0 48px', 'margin:0') },
@@ -149,7 +178,7 @@ for (const s of SABOTAGE) {
     const kaputt = s.mutiere(HEIL);
     assert.notEqual(kaputt, HEIL, 'Mutation hat nichts verändert — die Probe wäre ohne Wirkung');
     const b = await messe(kaputt);
-    for (const typ of /** @type {const} */ (['leads', 'h2', 'kachelreihen', 'figuren'])) {
+    for (const typ of /** @type {const} */ (['textbreite', 'h2', 'kachelreihen', 'figuren'])) {
       if (typ === s.typ) assert.equal(b[typ].length, 1, `${typ} soll genau einmal anschlagen: ${JSON.stringify(b[typ])}`);
       else assert.deepEqual(b[typ], [], `${typ} darf bei Sabotage von ${s.typ} nicht anschlagen`);
     }
