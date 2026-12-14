@@ -1,6 +1,6 @@
 {
   "name": "@cw/core",
-  "version": "0.201.0",
+  "version": "0.202.0",
   "type": "module",
   "description": "Shared Astro components, layouts and styles for Blitzsicht customer websites",
   "main": "src/index.ts",
@@ -86,6 +86,10 @@
     "./utils/text/wa-href": {
       "types": "./src/utils/text/wa-href.d.ts",
       "default": "./src/utils/text/wa-href.js"
+    },
+    "./utils/outbound-url": {
+      "types": "./src/utils/outbound-url.d.ts",
+      "default": "./src/utils/outbound-url.js"
     },
     "./utils/*": "./src/utils/*.ts",
     "./types/*": "./src/types/*",

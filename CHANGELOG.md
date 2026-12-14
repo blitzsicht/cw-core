@@ -22,6 +22,30 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 
 ---
 
+## v0.202.0 (2026-12-14)
+
+**Feature:** `buildOutboundUrl()` — Herkunftskennung (UTM) für Links auf fremde Websites
+
+Kontext: siluri.de verlinkt auf /referenzen 63 Kundenwebsites und auf /markenuebersicht 25 Marken. Die Ziele
+sahen bisher höchstens den Host im Referrer und konnten nicht erkennen, welche Seite und welcher Platz
+den Besuch gebracht hat (Operator 14.12.2026: „Allgemein sollten wir das überall so machen“).
+
+Neue API:
+
+- `@cw/core/utils/outbound-url` → `buildOutboundUrl(url, { source, medium = 'referral', campaign, content? })`.
+  Reines `.js` mit `.d.ts`, getestet in `tests/outbound-url.test.js` (9 Fälle).
+- Nur absolute http(s)-URLs bekommen die Kennung. Relative Pfade, `mailto:`, `tel:` und URLs mit
+  vorhandenem `utm_*` bleiben unverändert, Query und `#anker` bleiben wörtlich erhalten.
+- Ohne `source` oder `campaign` wirft der Aufruf, damit kein Link still ohne Kennung ausgeliefert wird.
+- `docs/utm-event-conventions.md` Teil C: `referral` als `utm_medium`, zweite Code-Quelle, Abschnitt
+  „Ausgehende Links zu Dritten“ mit dem Hinweis auf Odoo-Shops (`odoo_utm_*`-Cookies).
+
+Kein Baustein nutzt den Helfer bisher. Der Einbau in Bausteine mit fremden Links folgt als eigenes Issue.
+
+**Migrations-Hinweis:** Keiner.
+
+---
+
 ## v0.201.0 (2026-12-10)
 
 - [kunde:sichtbar] Texte auf der Website laufen jetzt über die volle Breite des Inhaltsbereichs, statt in einer schmalen Spalte zu stehen; das sieht man vor allem auf großen Bildschirmen. Formulare bleiben bewusst schmal.
