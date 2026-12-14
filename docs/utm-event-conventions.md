@@ -72,19 +72,35 @@ Wer an siluri.de-Tracking arbeitet, richtet sich nach *diesem* Dokument, nicht n
 
 ## Teil C — UTM-Parameter-Konvention
 
-**SSOT im Code:** `src/utils/booking-url.ts` → `buildBookingUrl()`. Jede getrackte Buchungs-URL
-muss über diese Funktion gebaut werden (nicht von Hand zusammengesetzt).
+**SSOT im Code:** zwei Funktionen, je nach Ziel. Von Hand zusammengesetzte UTM-URLs gibt es nicht.
+
+| Ziel | Funktion | Defaults |
+|---|---|---|
+| Eigene Buchungsseite (Cal.com / cal.eu) | `src/utils/booking-url.ts` → `buildBookingUrl()` | `source=website`, `medium=web`, `campaign=booking`, `content` Pflicht |
+| Fremde Website (Referenzkunde, Marke, Partner), ab v0.202.0 | `src/utils/outbound-url.js` → `buildOutboundUrl()` (`@cw/core/utils/outbound-url`) | `medium=referral`; `source` (eigener Hostname) und `campaign` (Seitentyp) Pflicht, `content` optional |
 
 | Parameter | Bedeutung | Erlaubte Werte (Konvention) |
 |---|---|---|
-| `utm_source` | Ursprung | `website` \| `report` \| `gbp` \| `outreach` \| `email-signature` \| `<kunden-hostname>` (Footer-Backlink) |
-| `utm_medium` | Fläche | `web` \| `email` |
-| `utm_campaign` | Kontext | `booking` \| `monthly-report` \| … |
-| `utm_content` | Placement | `header` \| `footer` \| `sticky` \| `hero` \| `branche-<x>` \| `blog` \| `audit` \| … |
+| `utm_source` | Ursprung | `website` \| `report` \| `gbp` \| `outreach` \| `email-signature` \| `<kunden-hostname>` (Footer-Backlink, ausgehende Links) |
+| `utm_medium` | Fläche | `web` \| `email` \| `referral` (ausgehender Link zu Dritten) \| `footer` (Blitzsicht-Backlink) |
+| `utm_campaign` | Kontext | `booking` \| `monthly-report` \| `<seitentyp>` (ausgehende Links, z. B. `referenzen`) \| … |
+| `utm_content` | Placement | `header` \| `footer` \| `sticky` \| `hero` \| `branche-<x>` \| `blog` \| `audit` \| `kachel` \| `logo-leiste` \| … |
 | `utm_term` | optional | z. B. `<customer-slug>-<YYYY-MM>` |
 
-**Defaults** von `buildBookingUrl`: `source=website`, `medium=web`, `campaign=booking`.
-`utm_content` ist **Pflicht** — ohne Placement gibt es keinen Attributions-Mehrwert.
+Bei `buildBookingUrl` ist `utm_content` **Pflicht** — ohne Placement gibt es keinen Attributions-Mehrwert.
+
+### Ausgehende Links zu Dritten (`buildOutboundUrl`)
+
+Verlinkt eine Kundenseite eine fremde Firma, sieht das Ziel über den Referrer höchstens den Host
+(`strict-origin-when-cross-origin`), bei `rel="noreferrer"` gar nichts. Die Kennung trägt zusätzlich
+Seite und Platz und übersteht Umleitungen, die den Referrer kappen.
+
+- `buildOutboundUrl` hängt nur an absolute http(s)-URLs an. Relative Pfade, `mailto:`, `tel:` und URLs
+  mit vorhandenem `utm_*` bleiben unverändert; Query und `#anker` bleiben wörtlich erhalten.
+- Welche Ziele **keine** Kennung bekommen, entscheidet die Kundenseite (eigener Shop, Rechtstexte,
+  Behörden, Messenger-Deeplinks). Achtung bei eigenen Shops: Odoo legt bei eingehendem `utm_*` die
+  Cookies `odoo_utm_*` an. Ohne Einwilligungsbanner gehört der Shop deshalb auf die Ausnahmeliste.
+- Erster Einsatz: customer-siluri (`src/lib/herkunft.ts`, Dezember 2026).
 
 ### Bekannte Zweit-Schemata (Ist-Zustand, mit Ziel-Regel)
 
@@ -95,7 +111,7 @@ dokumentiert, sind aber beim nächsten Touch an das obige Schema anzugleichen:
 |---|---|---|
 | `customer-*/…/[token].astro` (Cold-Outreach-Redirect) | `source=outreach · medium=email · campaign=booking · content=termin-redirect` | ✅ konform |
 | `customer-websites/docs/15-email-signaturen.md` | `source=email-signature · medium=email · campaign=<slug>-<linktyp>` | ⚠️ nutzt `campaign` für Personen-Slug statt Kontext — Sonderfall, dokumentiert |
-| `analytics/PlausibleEvents.astro` (Footer-Backlink) | `source=<kunden-hostname>` | ✅ bewusst, identifiziert Backlink-Quelle |
+| `layout/Footer.astro` (Blitzsicht-Backlink) + `utils/analytics/auto-events.ts` | `source=<kunden-hostname> · medium=footer` | ✅ bewusst, identifiziert Backlink-Quelle |
 | Investor-Outreach-Mails | `source=email · campaign=outreach-<LASTNAME>` | ⚠️ Alt-Schema, bei Neuauflage auf `source=outreach` umstellen |
 
 > Geplant, aber **nicht** implementiert: die `touchpoints`-Tabelle in `cw-ads`
@@ -117,6 +133,7 @@ Goals im Dashboard nachziehen — sie sind **nicht** Teil des CSV-Historie-Impor
 
 - [`optional-features.md`](./optional-features.md) — Plausible-Custom-Events-Anti-Pattern
 - [`src/utils/booking-url.ts`](../src/utils/booking-url.ts) — UTM-SSOT im Code (`buildBookingUrl`)
+- [`src/utils/outbound-url.js`](../src/utils/outbound-url.js) — UTM-SSOT für Links zu Dritten (`buildOutboundUrl`)
 - [`src/components/analytics/plausible-events.ts`](../src/components/analytics/plausible-events.ts) — Event-Namen-SSOT
 - `siluri-de/instructions/EVENTSTRACKING.md` — siluri.de-Event-Katalog (Deutsch, eigener Stack)
 - `customer-websites/docs/15-email-signaturen.md` — UTM-Schema E-Mail-Signaturen
