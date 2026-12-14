@@ -59,3 +59,15 @@ test('ohne source oder campaign bricht der Aufruf (sonst ginge still ein Link oh
   // Nicht-http bleibt auch ohne utm-Angaben ruhig: der Aufrufer darf jeden href durchreichen.
   assert.equal(buildOutboundUrl('/intern', /** @type {any} */ ({})), '/intern');
 });
+
+test('Leerraum vorn und hinten fällt weg, die Kennung hängt an der sauberen URL (Review cw-core#315)', () => {
+  // Hinten: sonst stünde das Leerzeichen vor `?utm_…`, der Browser machte daraus den Pfad `/%20` (404).
+  // Vorn: sonst schlüge die Schema-Prüfung fehl und der Link ginge still ohne Kennung raus.
+  for (const url of ['https://www.kunde.de/ ', 'https://www.kunde.de/\n', 'https://www.kunde.de/\t', 'https://www.kunde.de/ ', ' https://www.kunde.de/', '\n https://www.kunde.de/ \n']) {
+    assert.equal(buildOutboundUrl(url, UTM), `https://www.kunde.de/?${KENNUNG}`, JSON.stringify(url));
+  }
+  assert.equal(buildOutboundUrl(' https://kunde.de/seite?x=1#kontakt ', UTM), `https://kunde.de/seite?x=1&${KENNUNG}#kontakt`);
+  // Was unverändert zurückkommt, bleibt byte-gleich (auch mit Leerraum): die Funktion bessert nur, was sie kennzeichnet.
+  assert.equal(buildOutboundUrl(' /kontakt ', UTM), ' /kontakt ');
+  assert.equal(buildOutboundUrl(' https://a.de/?utm_source=x ', UTM), ' https://a.de/?utm_source=x ');
+});

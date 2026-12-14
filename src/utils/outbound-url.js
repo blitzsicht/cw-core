@@ -18,6 +18,8 @@
  *     protokollrelative (`//host`) und ungültige URLs kommen unverändert zurück.
  *   - Trägt die URL schon einen `utm_*`-Parameter, bleibt sie unverändert (keine Doppelung,
  *     keine überschriebene Fremdkennung).
+ *   - Leerraum vorn und hinten fällt weg, bevor die Kennung angehängt wird (sonst stünde ein
+ *     Leerzeichen vor `?utm_…`). Was unverändert zurückkommt, bleibt byte-gleich.
  *   - Die Kennung wird **angehängt**, nicht über `URLSearchParams` neu serialisiert: Bestehende
  *     Parameter behalten ihre Schreibweise (`%20` bleibt `%20`), ein `#anker` bleibt hinten.
  *   - Fehlt `source` oder `campaign`, wirft die Funktion. Ein Fehlaufruf soll den Build brechen,
@@ -40,7 +42,11 @@
  * @returns {string}
  */
 export function buildOutboundUrl(url, utm) {
-  if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return url;
+  if (typeof url !== 'string') return url;
+  // Leerraum aus den Daten (kopierter Wert mit Leerzeichen) nicht mitnehmen: hinten landete er vor
+  // `?utm_…` (Pfad `/%20`, 404), vorn schlüge die Schema-Prüfung fehl und die Kennung fehlte still.
+  const ziel = url.trim();
+  if (!/^https?:\/\//i.test(ziel)) return url;
   const source = utm?.source?.trim();
   const campaign = utm?.campaign?.trim();
   if (!source || !campaign) {
@@ -49,7 +55,7 @@ export function buildOutboundUrl(url, utm) {
 
   let geparst;
   try {
-    geparst = new URL(url);
+    geparst = new URL(ziel);
   } catch {
     return url;
   }
@@ -66,9 +72,9 @@ export function buildOutboundUrl(url, utm) {
   if (content) paare.push(['utm_content', content]);
   const kennung = paare.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
 
-  const raute = url.indexOf('#');
-  const vorn = raute >= 0 ? url.slice(0, raute) : url;
-  const anker = raute >= 0 ? url.slice(raute) : '';
+  const raute = ziel.indexOf('#');
+  const vorn = raute >= 0 ? ziel.slice(0, raute) : ziel;
+  const anker = raute >= 0 ? ziel.slice(raute) : '';
   const trenner = !vorn.includes('?') ? '?' : vorn.endsWith('?') || vorn.endsWith('&') ? '' : '&';
   return `${vorn}${trenner}${kennung}${anker}`;
 }
