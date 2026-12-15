@@ -77,7 +77,7 @@ Wer an siluri.de-Tracking arbeitet, richtet sich nach *diesem* Dokument, nicht n
 | Ziel | Funktion | Defaults |
 |---|---|---|
 | Eigene Buchungsseite (Cal.com / cal.eu) | `src/utils/booking-url.ts` → `buildBookingUrl()` | `source=website`, `medium=web`, `campaign=booking`, `content` Pflicht |
-| Fremde Website (Referenzkunde, Marke, Partner), ab v0.202.0 | `src/utils/outbound-url.js` → `buildOutboundUrl()` (`@cw/core/utils/outbound-url`) | `medium=referral`; `source` (eigener Hostname) und `campaign` (Seitentyp) Pflicht, `content` optional |
+| Fremde Website (Referenzkunde, Marke, Partner), ab v0.202.0 | `src/utils/outbound-url.js` → `buildOutboundUrl()` (`@cw/core/utils/outbound-url`) | `medium=referral`; `source` (eigener Hostname) und `campaign` (Seitentyp) Pflicht, `content` optional; Leerraum vorn und hinten in der URL fällt weg (ab dem Release nach v0.202.0) |
 
 | Parameter | Bedeutung | Erlaubte Werte (Konvention) |
 |---|---|---|

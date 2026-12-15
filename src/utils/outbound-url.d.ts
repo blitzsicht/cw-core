@@ -17,5 +17,6 @@ export interface OutboundUtm {
 /**
  * Hängt die Herkunftskennung an eine absolute http(s)-URL. Andere Eingaben (relativ, `mailto:`,
  * `tel:`, ungültig) und URLs mit vorhandenem `utm_*` kommen unverändert zurück.
+ * Leerraum vorn und hinten fällt vor dem Anhängen weg (sonst stünde ein Leerzeichen vor `?utm_…`).
  */
 export function buildOutboundUrl(url: string, utm: OutboundUtm): string;

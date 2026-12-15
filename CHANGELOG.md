@@ -22,6 +22,24 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 
 ---
 
+## [Unreleased]
+
+**Fix:** `buildOutboundUrl()` entfernt Leerraum vorn und hinten, bevor die Kennung angehängt wird (Review cw-core#315)
+
+Kontext: Das Review zu v0.202.0 fand zwei Fälle mit kopierten Werten aus den Daten. Stand ein Leerzeichen am Ende
+(`'https://kunde.de/ '`), hing die Kennung dahinter, und der Browser machte daraus den Pfad `/%20?utm_…` (404 beim
+Ziel). Stand es vorn (`' https://kunde.de/'`), schlug die Schema-Prüfung fehl und der Link ging still ohne Kennung
+raus; der Browser trimmt `href`, sodass der Link funktionierte und niemandem auffiel.
+
+- `src/utils/outbound-url.js`: Schema-Prüfung, Parser und Anhängen laufen auf `url.trim()`. Was unverändert
+  zurückkommt (kein http, ungültig, schon `utm_*`), bleibt byte-gleich.
+- `tests/outbound-url.test.js`: neuer Fall mit Leerzeichen, `\n`, `\t` und NBSP vorn und hinten. Vor dem Fix rot
+  (`'https://www.kunde.de/ ?utm_source=…'`), danach grün.
+- Doku: JSDoc, `outbound-url.d.ts`, `docs/utm-event-conventions.md` Teil C.
+
+Bisher nutzt nur customer-siluri die Funktion; dort heilt `mitHerkunft()` den Fall selbst, bis der Pin dieses
+Release erreicht. **Migrations-Hinweis:** Keiner.
+
 ## v0.202.0 (2026-12-14)
 
 **Feature:** `buildOutboundUrl()` — Herkunftskennung (UTM) für Links auf fremde Websites
