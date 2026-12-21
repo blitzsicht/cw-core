@@ -91,7 +91,11 @@ test.describe('ohne JavaScript', () => {
 });
 
 test.describe('Selbsttest', () => {
-  test('nur mit der Tastatur bis zum Ergebnis, Fokus geht mit', async ({ page }) => {
+  // Beide Einstellungen: Eine pauschale `transition-duration` auf `*` gibt unter Reduced Motion jedem
+  // Element eine Transition, auch auf `visibility`. Die nächste Frage ist beim focus() dann noch
+  // verborgen, und der Fokus fällt auf <body> (gemessen 21.12.2026, 6 von 6 Läufen).
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) test(`nur mit der Tastatur bis zum Ergebnis, Fokus geht mit (${reducedMotion})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion });
     await page.goto(SELBSTTEST);
     await expect(page.locator('[data-frage]:visible')).toHaveCount(1);
 

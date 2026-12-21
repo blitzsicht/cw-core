@@ -247,7 +247,10 @@ const sortiert = [...ergebnisse].sort((a, b) => b.ab - a.ab);
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .selbsttest--bewegt * { transition-duration: 0.01ms !important; }
+    /* Nur wo es eine Transition gibt. Auf `*` bekäme jedes Element eine, auch auf `visibility`,
+       und der Fokus auf die nächste Frage ginge ins Leere. */
+    .selbsttest--bewegt .selbsttest-balken span,
+    .selbsttest--bewegt button { transition-duration: 0.01ms !important; }
   }
   @keyframes selbsttest-ein {
     from { opacity: 0; transform: translateX(1rem); }
