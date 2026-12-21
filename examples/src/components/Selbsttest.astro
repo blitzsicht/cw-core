@@ -1,0 +1,259 @@
+---
+/**
+ * Laborprobe „Selbsttest“: drei Fragen, Fortschritt, Ergebniskarte.
+ *
+ * Nur Laborseite, kein Baustein. Speichert nichts und sendet nichts: kein Cookie, kein
+ * localStorage, keine Anfrage. Das prüft e2e/bewegung-proben.spec.ts.
+ *
+ *   - Echte Radio-Gruppen in <fieldset>: Pfeiltasten und Screenreader funktionieren ohne Zutun.
+ *   - Ohne JavaScript stehen alle Fragen untereinander, dazu ein Hinweis statt einer Auswertung.
+ *   - Der Fokus wandert zur ersten Antwort bzw. zum Ergebnis, sonst steht er auf einem
+ *     Knopf, der gerade verschwunden ist.
+ *   - Unter Reduced Motion fällt die Bewegung weg, die Antwort (Balken, Karte) bleibt.
+ *
+ * `bewegung={false}` ist die Nullfassung für Messungen.
+ */
+export interface Frage {
+  text: string;
+  antworten: { text: string; punkte: number }[];
+}
+export interface Ergebnis {
+  /** Ab dieser Punktzahl gilt das Ergebnis. */
+  ab: number;
+  titel: string;
+  text: string;
+}
+
+interface Props {
+  fragen: Frage[];
+  ergebnisse: Ergebnis[];
+  bewegung?: boolean;
+}
+
+const { fragen, ergebnisse, bewegung = true } = Astro.props;
+const sortiert = [...ergebnisse].sort((a, b) => b.ab - a.ab);
+---
+
+<form class:list={['selbsttest', { 'selbsttest--bewegt': bewegung }]} data-selbsttest novalidate>
+  <div class="selbsttest-kopf">
+    <p class="selbsttest-stand" data-stand>Frage 1 von {fragen.length}</p>
+    <div class="selbsttest-balken" aria-hidden="true">
+      <span data-balken style={`--anteil:${1 / fragen.length}`}></span>
+    </div>
+  </div>
+
+  <div class="selbsttest-buehne">
+    {fragen.map((f, i) => (
+      <fieldset class="selbsttest-frage" data-frage data-aktiv={i === 0 ? '' : undefined}>
+        <legend>{f.text}</legend>
+        {f.antworten.map((a) => (
+          <label class="selbsttest-antwort">
+            <input type="radio" name={`frage-${i}`} value={a.punkte} />
+            <span>{a.text}</span>
+          </label>
+        ))}
+      </fieldset>
+    ))}
+
+    {sortiert.map((e) => (
+      <section class="selbsttest-ergebnis" data-ergebnis data-ab={e.ab} hidden>
+        <h2 tabindex="-1">{e.titel}</h2>
+        <p>{e.text}</p>
+      </section>
+    ))}
+  </div>
+
+  <p class="selbsttest-hinweis" data-hinweis role="status"></p>
+  <div class="selbsttest-knoepfe">
+    <button type="button" class="selbsttest-zurueck" data-zurueck disabled>Zurück</button>
+    <button type="submit" class="selbsttest-weiter" data-weiter>Weiter</button>
+  </div>
+  <noscript><p>Die Auswertung braucht JavaScript. Die Fragen helfen auch ohne sie beim Sortieren.</p></noscript>
+</form>
+
+<script>
+  function starte(form: HTMLFormElement): void {
+    if (form.dataset.bereit) return;
+    form.dataset.bereit = '1';
+
+    const eins = <T extends HTMLElement>(s: string) => form.querySelector<T>(s)!;
+    const fragen = [...form.querySelectorAll<HTMLElement>('[data-frage]')];
+    const ergebnisse = [...form.querySelectorAll<HTMLElement>('[data-ergebnis]')];
+    const stand = eins('[data-stand]');
+    const balken = eins('[data-balken]');
+    const hinweis = eins('[data-hinweis]');
+    const zurueck = eins<HTMLButtonElement>('[data-zurueck]');
+    const weiter = eins<HTMLButtonElement>('[data-weiter]');
+    let nr = 0; // nr === fragen.length heißt: Ergebnis
+
+    const wahl = (f: HTMLElement) => f.querySelector<HTMLInputElement>('input:checked');
+
+    const zeige = () => {
+      const fertig = nr === fragen.length;
+      const punkte = fragen.reduce((s, f) => s + Number(wahl(f)?.value ?? 0), 0);
+      // Absteigend sortiert: der erste Treffer ist das höchste erreichte Ergebnis.
+      const treffer = fertig ? ergebnisse.find((e) => punkte >= Number(e.dataset.ab)) : undefined;
+
+      fragen.forEach((f, i) => f.toggleAttribute('data-aktiv', i === nr));
+      ergebnisse.forEach((e) => { e.hidden = e !== treffer; });
+      stand.textContent = fertig ? 'Ihr Ergebnis' : `Frage ${nr + 1} von ${fragen.length}`;
+      balken.style.setProperty('--anteil', String(Math.min(1, (nr + 1) / fragen.length)));
+      hinweis.textContent = '';
+      zurueck.disabled = nr === 0;
+      weiter.textContent = fertig ? 'Neu starten' : nr === fragen.length - 1 ? 'Ergebnis zeigen' : 'Weiter';
+      // Auf die Antwort, nicht auf die legend: legend.focus() landet in Firefox auf dem ersten
+      // Radio, in Safari führt der nächste Tab aus der Seite (gemessen 21.12.2026). Die Frage
+      // liest der Screenreader beim Betreten der Gruppe vor.
+      const frage = fragen[nr];
+      (treffer?.querySelector('h2') ?? (frage && (wahl(frage) ?? frage.querySelector('input'))))?.focus();
+    };
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (nr === fragen.length) {
+        form.reset();
+        nr = 0;
+        zeige();
+        return;
+      }
+      if (!wahl(fragen[nr]!)) {
+        hinweis.textContent = 'Bitte wählen Sie eine Antwort.';
+        fragen[nr]!.querySelector('input')?.focus();
+        return;
+      }
+      nr += 1;
+      zeige();
+    });
+    zurueck.addEventListener('click', () => {
+      nr -= 1;
+      zeige();
+    });
+  }
+
+  document.querySelectorAll<HTMLFormElement>('[data-selbsttest]').forEach(starte);
+</script>
+
+<style>
+  .selbsttest {
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    background: #ffffff;
+  }
+  .selbsttest-stand {
+    margin: 0 0 0.5rem;
+    color: var(--color-text-muted);
+    font-size: 0.9375rem;
+  }
+  .selbsttest-balken {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--color-border);
+    overflow: hidden;
+  }
+  .selbsttest-balken span {
+    display: block;
+    height: 100%;
+    background: var(--color-accent);
+    transform: scaleX(var(--anteil));
+    transform-origin: left center;
+  }
+  .selbsttest-frage {
+    border: 0;
+    /* margin statt padding: Innenabstand eines fieldset verschiebt die legend nicht. */
+    margin: 1.5rem 0 0;
+    padding: 0;
+    min-inline-size: 0;
+  }
+  .selbsttest-frage legend,
+  .selbsttest-ergebnis h2 {
+    padding: 0;
+    margin: 0 0 1rem;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--color-primary);
+  }
+  .selbsttest-ergebnis {
+    margin-top: 1.5rem;
+    padding: 1.25rem;
+    border-radius: 8px;
+    background: var(--color-surface-emph);
+  }
+  .selbsttest-ergebnis p { margin: 0; }
+  .selbsttest-antwort {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 3rem;
+    padding: 0.5rem 1rem;
+    margin-block-end: 0.5rem;
+    border: 1px solid var(--color-muted);
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .selbsttest-antwort:has(input:checked) {
+    border-color: var(--color-primary);
+    background: var(--color-surface);
+    box-shadow: inset 0 0 0 1px var(--color-primary);
+  }
+  .selbsttest-antwort input { inline-size: 1.25rem; block-size: 1.25rem; flex: none; }
+  .selbsttest-hinweis { min-height: 1.5rem; margin: 0.75rem 0; color: #b91c1c; }
+  .selbsttest-knoepfe { display: flex; justify-content: space-between; gap: 1rem; }
+  .selbsttest-knoepfe button {
+    min-height: 3rem;
+    padding: 0.5rem 1.5rem;
+    border: 2px solid var(--color-primary);
+    border-radius: 8px;
+    background: #ffffff;
+    color: var(--color-primary);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .selbsttest-knoepfe .selbsttest-weiter { background: var(--color-primary); color: #ffffff; }
+  .selbsttest-knoepfe button:disabled { visibility: hidden; }
+  .selbsttest :focus-visible { outline: 3px solid var(--color-accent-dark); outline-offset: 2px; }
+
+  /* Nur wer JavaScript hat, bekommt eine Frage nach der anderen. Alle Karten liegen in derselben
+     Rasterzelle: Die höchste gibt die Höhe vor, beim Wechsel springt nichts, bei keiner Textlänge.
+     `visibility: hidden` nimmt die übrigen auch aus Tab-Reihenfolge und Screenreader. */
+  @media (scripting: enabled) {
+    .selbsttest-buehne { display: grid; align-items: start; }
+    .selbsttest-buehne > * { grid-area: 1 / 1; }
+    .selbsttest-frage:not([data-aktiv]) { visibility: hidden; }
+    .selbsttest-ergebnis[hidden] { display: block; visibility: hidden; }
+  }
+  @media (scripting: none) {
+    .selbsttest-kopf,
+    .selbsttest-knoepfe { display: none; }
+  }
+
+  .selbsttest--bewegt .selbsttest-balken span {
+    transition: transform var(--motion-duration-fast) var(--motion-ease-out);
+  }
+  .selbsttest--bewegt button {
+    transition: transform var(--motion-press-out) var(--motion-ease-press);
+  }
+  .selbsttest--bewegt button:active {
+    transform: translateY(var(--motion-press-offset)) scale(var(--motion-press-scale));
+    transition-duration: var(--motion-press-in);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .selbsttest--bewegt .selbsttest-frage[data-aktiv] {
+      animation: selbsttest-ein var(--motion-duration-fast) var(--motion-ease-out);
+    }
+    .selbsttest--bewegt .selbsttest-ergebnis:not([hidden]) {
+      animation: selbsttest-quittung var(--motion-ack) var(--motion-ack-delay) var(--motion-ease-out) backwards;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .selbsttest--bewegt * { transition-duration: 0.01ms !important; }
+  }
+  @keyframes selbsttest-ein {
+    from { opacity: 0; transform: translateX(1rem); }
+  }
+  @keyframes selbsttest-quittung {
+    from { opacity: 0; transform: scale(0.96); }
+    60% { transform: scale(1.015); }
+  }
+</style>

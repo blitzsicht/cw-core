@@ -1,0 +1,149 @@
+---
+/**
+ * Laborprobe „Scroll-Geschichte“: eine Linie zeichnet sich beim Scrollen durch die Schritte.
+ *
+ * Nur Laborseite, kein Baustein. Zeigt, wie weit eigene Runtime und CSS reichen, ohne
+ * Animations-Bibliothek und ohne eine Zeile zusätzliches JavaScript:
+ *
+ *   - Schritte:  `ScrollReveal` (vorhandene Runtime, `[data-motion-reveal]`)
+ *   - Linie:     `animation-timeline: view()`, der Browser fährt sie am Scrollweg
+ *   - Rückfall:  Ohne Scroll-Zeitleiste steht die Linie fertig da. Es fehlt eine Zugabe,
+ *                kein Inhalt. Dasselbe gilt unter Reduced Motion und ohne JavaScript.
+ *
+ * `bewegung={false}` ist die Nullfassung für Messungen: gleicher Inhalt, keine Bewegung.
+ */
+import ScrollReveal from '@cw/core/components/motion/ScrollReveal.astro';
+
+export interface Schritt {
+  titel: string;
+  text: string;
+  frage: string;
+  antwort: string;
+}
+
+interface Props {
+  schritte: Schritt[];
+  bewegung?: boolean;
+}
+
+const { schritte, bewegung = true } = Astro.props;
+---
+
+{/*
+  Spur und Linie sind echte Elemente, keine Pseudo-Elemente. Mit `::before`/`::after` und
+  Hintergrund am gemeinsamen Vorfahren kann axe den Kontrast nicht bestimmen und meldet
+  `incomplete` statt eines Verstoßes: Ein Gate, das nur Verstöße zählt, bliebe grün
+  (Gegenprobe 21.12.2026: 5 Absätze mit zu schwachem Kontrast, 0 Verstöße).
+*/}
+<div class:list={['geschichte', { 'geschichte--bewegt': bewegung }]}>
+<span class="geschichte-spur" aria-hidden="true"></span>
+<span class="geschichte-spur geschichte-linie" aria-hidden="true"></span>
+<ol>
+  {schritte.map((s, i) => (
+    <li class="geschichte-schritt">
+      <span class="geschichte-punkt" aria-hidden="true">{i + 1}</span>
+      {bewegung ? (
+        <ScrollReveal direction="up" class="geschichte-karte">
+          <h2>{s.titel}</h2>
+          <p>{s.text}</p>
+          <details>
+            <summary>{s.frage}</summary>
+            <p>{s.antwort}</p>
+          </details>
+        </ScrollReveal>
+      ) : (
+        <div class="geschichte-karte">
+          <h2>{s.titel}</h2>
+          <p>{s.text}</p>
+          <details>
+            <summary>{s.frage}</summary>
+            <p>{s.antwort}</p>
+          </details>
+        </div>
+      )}
+    </li>
+  ))}
+</ol>
+</div>
+
+<style>
+  .geschichte {
+    --linie: 4px;
+    --punkt: 2.5rem;
+    position: relative;
+    margin: 2rem 0;
+  }
+  .geschichte ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  /* Zwei Linien übereinander: die graue Spur steht immer, die farbige läuft mit. */
+  .geschichte-spur {
+    position: absolute;
+    top: calc(var(--punkt) / 2);
+    bottom: calc(var(--punkt) / 2);
+    left: calc((var(--punkt) - var(--linie)) / 2);
+    width: var(--linie);
+    background: var(--color-border);
+  }
+  .geschichte-linie {
+    background: var(--color-accent);
+    transform-origin: center top;
+  }
+  .geschichte-schritt {
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--punkt) minmax(0, 1fr);
+    gap: 1.25rem;
+    padding-block-end: 5rem;
+  }
+  .geschichte-schritt:last-child {
+    padding-block-end: 0;
+  }
+  .geschichte-punkt {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: var(--punkt);
+    height: var(--punkt);
+    border-radius: 50%;
+    background: var(--color-primary);
+    color: #ffffff;
+    font-weight: 700;
+  }
+  .geschichte-schritt h2 {
+    margin: 0.25rem 0 0.5rem;
+    font-size: 1.375rem;
+    color: var(--color-primary);
+  }
+  .geschichte-schritt p {
+    margin: 0 0 0.75rem;
+  }
+  .geschichte-schritt summary {
+    cursor: pointer;
+    padding-block: 0.5rem;
+    color: var(--color-primary);
+    font-weight: 600;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .geschichte--bewegt .geschichte-linie {
+        animation: geschichte-zeichnen linear both;
+        /* Wie bei ScrollProgress: manche Engines setzen ohne Dauer 0s und springen ans Ende. */
+        animation-duration: 1ms;
+        animation-timeline: view(block);
+        /* Start: Oberkante 40 % über dem unteren Bildrand. Ende: Unterkante im Bild. Das Ende ist
+           damit immer erreichbar. Mit `cover … 70%` blieb die Linie am Seitenende bei 86 % stehen
+           (gemessen 21.12.2026, 390 × 800). */
+        animation-range: entry-crossing 40vh entry-crossing 100%;
+      }
+    }
+  }
+  @keyframes geschichte-zeichnen {
+    from { transform: scaleY(0); }
+    to { transform: scaleY(1); }
+  }
+</style>
