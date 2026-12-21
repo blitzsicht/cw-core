@@ -89,6 +89,7 @@ const sortiert = [...ergebnisse].sort((a, b) => b.ab - a.ab);
     const wahl = (f: HTMLElement) => f.querySelector<HTMLInputElement>('input:checked');
 
     const zeige = () => {
+      form.dataset.gewechselt = '';
       const fertig = nr === fragen.length;
       const punkte = fragen.reduce((s, f) => s + Number(wahl(f)?.value ?? 0), 0);
       // Absteigend sortiert: der erste Treffer ist das höchste erreichte Ergebnis.
@@ -239,7 +240,8 @@ const sortiert = [...ergebnisse].sort((a, b) => b.ab - a.ab);
     transition-duration: var(--motion-press-in);
   }
   @media (prefers-reduced-motion: no-preference) {
-    .selbsttest--bewegt .selbsttest-frage[data-aktiv] {
+    /* Erst ab dem ersten Wechsel: Beim Laden einzublenden kostet LCP (gemessen: +151 ms). */
+    .selbsttest--bewegt[data-gewechselt] .selbsttest-frage[data-aktiv] {
       animation: selbsttest-ein var(--motion-duration-fast) var(--motion-ease-out);
     }
     .selbsttest--bewegt .selbsttest-ergebnis:not([hidden]) {

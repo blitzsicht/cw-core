@@ -116,6 +116,17 @@ test.describe('Selbsttest', () => {
     await expect(page.locator('[data-ergebnis]:visible')).toHaveCount(1);
   });
 
+  test('blendet erst beim Fragenwechsel ein, nicht beim Laden', async ({ page }) => {
+    // Eine Einblendung beim Laden beginnt bei opacity 0 und schiebt den LCP (Lighthouse mobil: +151 ms).
+    await page.goto(SELBSTTEST);
+    const einblendung = () => page.locator('[data-frage]:visible').evaluate((e) => getComputedStyle(e).animationName);
+    expect(await einblendung()).toBe('none');
+    await page.locator('[data-frage]:visible label').first().click();
+    await page.locator('[data-weiter]').click();
+    await expect(page.locator('[data-stand]')).toHaveText('Frage 2 von 3');
+    expect(await einblendung()).not.toBe('none');
+  });
+
   test('speichert nichts, sendet nichts, nichts springt', async ({ page, context }) => {
     await page.goto(SELBSTTEST, { waitUntil: 'networkidle' });
     await page.evaluate(() => {
