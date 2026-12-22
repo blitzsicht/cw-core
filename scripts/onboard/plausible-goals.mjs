@@ -53,7 +53,8 @@ export const PAID_GOALS = [
 
 /**
  * Optionale Goals — nur relevant, wenn die Site die jeweilige Funktion nutzt
- * (Buchungs-Widget, Sticky-Contact-Bar, FAQ-Akkordeon, GoogleBewertungen-Block, Empfehlungsseite).
+ * (Buchungs-Widget, Sticky-Contact-Bar, FAQ-Akkordeon, GoogleBewertungen-Block, Empfehlungsseite,
+ * Selbsttest, VideoClip mit `zaehlen`).
  * @type {PlausibleGoal[]}
  */
 export const OPTIONAL_GOALS = [
@@ -65,6 +66,9 @@ export const OPTIONAL_GOALS = [
   { type: 'event', value: 'Referral Share',      note: 'Empfehlungsseite: Link geteilt (Prop `kanal`: whatsapp | mail | link) — kein Kontakt, zählt deshalb nicht als WhatsApp/Email Click' },
   { type: 'event', value: 'Selbsttest gestartet', note: 'Selbsttest-Baustein: erstes gültiges „Weiter“, einmal je Seitenaufruf (keine Props, nie Antworten). Nur wenn die Seite `ereignisse` setzt' },
   { type: 'event', value: 'Selbsttest fertig',    note: 'Selbsttest-Baustein: Ergebnis erscheint, einmal je Seitenaufruf (keine Props, nie Antworten oder Ergebnis). Nur wenn die Seite `ereignisse` setzt' },
+  { type: 'event', value: 'Video Play',           note: 'VideoClip/VideoEmbed (src) mit `zaehlen`: erstes Abspielen, einmal je Video und Seitenaufruf (Prop `video` = Titel). Die YouTube-Facade von VideoEmbed meldet denselben Namen mit Prop `id`' },
+  { type: 'event', value: 'Video Halbzeit',       note: 'VideoClip/VideoEmbed (src) mit `zaehlen`: Hälfte erreicht, einmal je Video und Seitenaufruf (Prop `video` = Titel)' },
+  { type: 'event', value: 'Video Ende',           note: 'VideoClip/VideoEmbed (src) mit `zaehlen`: bis zum Ende gesehen, einmal je Video und Seitenaufruf (Prop `video` = Titel)' },
 ];
 
 /**

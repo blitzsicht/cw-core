@@ -41,6 +41,12 @@ export const PlausibleEvents = {
   SelbsttestGestartet: 'Selbsttest gestartet',
   /** Selbsttest-Baustein: Ergebnis erscheint. Nur Name, nie Props (kein Ergebnis, keine Punkte). Optional-Goal. */
   SelbsttestFertig: 'Selbsttest fertig',
+  /** VideoClip mit `zaehlen`: erstes `play` je Video und Seitenaufruf. Prop `video` = Titel. Optional-Goal. */
+  VideoPlay: 'Video Play',
+  /** VideoClip mit `zaehlen`: Hälfte erreicht (`currentTime / duration >= 0.5`), einmal je Video und Seitenaufruf. Prop `video` = Titel. Optional-Goal. */
+  VideoHalbzeit: 'Video Halbzeit',
+  /** VideoClip mit `zaehlen`: `ended`, einmal je Video und Seitenaufruf. Prop `video` = Titel. Optional-Goal. */
+  VideoEnde: 'Video Ende',
 } as const;
 
 export type PlausibleEventName = typeof PlausibleEvents[keyof typeof PlausibleEvents] | string;

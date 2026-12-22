@@ -20,9 +20,24 @@
  *   - Das Poster bekommt seine KI-Kennzeichnung, wenn `bildHerkunft` sie verlangt — unter
  *     dem Video, weil unten links auf dem Bild die Steuerleiste des Players liegt.
  *
+ * Zählung (optional, `zaehlen`, Default aus; blitzsicht-ops#1490): Mit `zaehlen` meldet das Video
+ * an Plausible „Video Play“ (erstes Abspielen), „Video Halbzeit“ (Hälfte erreicht) und „Video
+ * Ende“ (bis zum Schluss gesehen), jedes höchstens einmal je Video und Seitenaufruf. Als Prop geht
+ * nur `video` = `title` mit: keine Abspielposition, keine Kennung, nichts über den Besucher. Der
+ * Titel landet damit in Plausible und darf deshalb keine personenbezogenen Daten enthalten.
+ * Ohne `zaehlen` trägt das `<video>` keine Zähl-Attribute, und es fließt nichts (das Skript lädt
+ * trotzdem mit, rund 0,5 KB gzip, und bleibt stumm). Die drei Ziele in Plausible anlegen
+ * (`OPTIONAL_GOALS` in `scripts/onboard/plausible-goals.mjs`, anlegen mit
+ * `plausible-add-goals.mjs --optional`), sonst zeigt das Dashboard sie nicht. Technik: ein Handler
+ * aus `utils/analytics/video-zaehlen.js`, einmal am `document` in der Capture-Phase gebunden
+ * (Media-Events blubbern nicht), daher auch nach View Transitions ohne erneutes Binden.
+ *
  * @example Hochkant neben Text
  *   <VideoClip src="/videos/reel.mp4" poster="/videos/reel-poster.webp"
  *     title="Reel: So prüfen wir …" seitenverhaeltnis="9/16" bildHerkunft={siteData.bildHerkunft} />
+ *
+ * @example Mit Zählung in Plausible
+ *   <VideoClip src="/videos/clip.mp4" poster="/videos/clip-poster.webp" title="Clip: Website in 60 Sekunden" zaehlen />
  */
 import AiLabelAmBild from './AiLabelAmBild.astro';
 import { bildLabel } from '../../utils/bildlabel.js';
@@ -53,6 +68,12 @@ interface Props {
   bildHerkunft?: unknown[];
   /** Zusätzliche Klasse an der Wurzel (`<figure>`); im Kunden mit `:global()` ansprechen. */
   class?: string;
+  /**
+   * Plausible-Zählung „Video Play“, „Video Halbzeit“, „Video Ende“ (Prop `video` = `title`).
+   * Default `false`: ohne diese Prop trägt das `<video>` keine Zähl-Attribute, und es wird nichts
+   * gemeldet. Das kleine Skript (rund 0,5 KB gzip) lädt trotzdem mit und bleibt dann stumm.
+   */
+  zaehlen?: boolean;
 }
 
 const {
@@ -63,6 +84,7 @@ const {
   beschriftung,
   bildHerkunft,
   class: klasse,
+  zaehlen = false,
 } = Astro.props;
 
 const masse = VERHAELTNISSE[seitenverhaeltnis];
@@ -78,16 +100,27 @@ const hoehe = Math.round(h * faktor);
 const typ = /\.webm(?:[?#]|$)/i.test(src) ? 'video/webm' : 'video/mp4';
 
 const posterLabel = await bildLabel({ bildHerkunft }, poster);
+/** Nur mit `zaehlen`: Marker für den Handler und der Name, der als Prop `video` mitgeht. */
+const zaehlAttribute = zaehlen ? { 'data-video-zaehlen': '', 'data-video-name': title } : {};
 ---
 <figure class:list={['video-clip', klasse]} data-seitenverhaeltnis={seitenverhaeltnis}>
   <div class="video-clip-rahmen">
-    <video class="video-clip-video" controls preload="none" playsinline poster={poster} width={breite} height={hoehe} aria-label={title}>
+    <video class="video-clip-video" controls preload="none" playsinline poster={poster} width={breite} height={hoehe} aria-label={title} {...zaehlAttribute}>
       <source src={src} type={typ} />
     </video>
   </div>
   {posterLabel && <AiLabelAmBild ergebnis={posterLabel.ergebnis} theme={posterLabel.theme} platzierung="unter-bild" />}
   {beschriftung && <figcaption class="video-clip-beschriftung">{beschriftung}</figcaption>}
 </figure>
+
+<script>
+  import { trackPlausible } from '../analytics/plausible-events';
+  import { registriereVideoZaehler } from '../../utils/analytics/video-zaehlen.js';
+
+  // Einmal je Dokument, Capture-Phase (Media-Events blubbern nicht). Gezählt werden nur Videos mit
+  // `data-video-zaehlen`; ohne `zaehlen` am Baustein bleibt der Handler stumm.
+  registriereVideoZaehler(document, trackPlausible);
+</script>
 
 <style>
   .video-clip {
