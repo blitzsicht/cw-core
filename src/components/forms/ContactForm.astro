@@ -580,16 +580,66 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
           function () {
             if (load.done) return;
             load.done = true;
+            load.gescheitert = false;
             var s = document.createElement('script');
             s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
             s.async = true;
-            s.onerror = function () { load.gescheitert = true; };
+            // `done` zurück: Nach einem Funkloch lädt der nächste Versuch neu statt nie wieder.
+            s.onerror = function () { load.gescheitert = true; load.done = false; };
             document.head.appendChild(s);
           });
-        var el = document.querySelector('.cf-turnstile');
-        if (!el) return;
-        var form = el.closest('form');
-        if (form) form.addEventListener('focusin', load, { once: true });
+        // Absenden, bevor das Client-Skript geladen ist: festhalten, das Skript holt es nach.
+        // Ohne das schickt der Browser das Formular selbst ab, ohne Turnstile-Token. Kommt das
+        // Skript nach 10 s nicht, sendet dieser Teil selbst. Bewusst ohne die Seite zu verlassen:
+        // Nach einer Absage wären die Eingaben sonst weg oder der Knopf nach „Zurück“ tot.
+        document.querySelectorAll('form[data-web3form]').forEach(function (f) {
+          var zeige = function (sel, an) {
+            var x = (f.closest('.contact-form-wrap') || f).querySelector(sel);
+            if (x) x.hidden = !an;
+          };
+          var laedt = function (an) {
+            var k = f.querySelector('button[type="submit"]');
+            if (k) k.disabled = an && !f.dataset.wartet;
+            zeige('.btn-label', !an);
+            zeige('.btn-loading', an);
+          };
+          var selbstSenden = function () {
+            if (f.dataset.bereit || !f.dataset.wartet) return;
+            delete f.dataset.wartet;
+            f.dataset.ohneSkript = '1';
+            laedt(true);
+            var d = {};
+            new FormData(f).forEach(function (v, k) { if (typeof v === 'string') d[k] = v; });
+            f.dataset.vorgang = f.dataset.vorgang || String(Date.now()) + Math.random();
+            d.cw_vorgang = f.dataset.vorgang;
+            fetch(f.dataset.submitUrl || f.action, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+              body: JSON.stringify(d),
+              signal: AbortSignal.timeout ? AbortSignal.timeout(30000) : undefined,
+            }).then(function (r) { return r.json(); }).then(function (j) { return !!(j.ok || j.success); })
+              .catch(function () { return false; })
+              .then(function (ok) {
+                laedt(false);
+                f.hidden = ok;
+                zeige('.form-success', ok);
+                zeige('.form-error', !ok);
+              });
+          };
+          f.addEventListener('submit', function (e) {
+            if (f.dataset.bereit) return;
+            e.preventDefault();
+            if (f.dataset.wartet) return;
+            f.dataset.wartet = '1';
+            laedt(true);
+            zeige('.form-error', false);
+            setTimeout(selbstSenden, f.dataset.ohneSkript ? 0 : 10000);
+          });
+        });
+        // Alle Formulare der Seite: Wer per Anker zum zweiten springt, sieht das erste nie.
+        var widgets = document.querySelectorAll('form .cf-turnstile');
+        if (!widgets.length) return;
+        widgets.forEach(function (el) { el.closest('form').addEventListener('focusin', load, { once: true }); });
         if ('IntersectionObserver' in w) {
           var io = new IntersectionObserver(
             function (entries) {
@@ -603,7 +653,7 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
             },
             { rootMargin: '600px' },
           );
-          io.observe(el);
+          widgets.forEach(function (el) { io.observe(el); });
         } else {
           load();
         }
@@ -615,7 +665,7 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
 <script>
   import { track } from '../../utils/analytics/track';
   import { honeypotGefuellt, submitMeldung } from '../../utils/forms/submit-meldung.js';
-  import { aufTokenWarten, insBildHolen, tokenErneuern } from '../../utils/forms/absenden.js';
+  import { aufTokenWarten, insBildHolen, sendenMitFrist, tokenErneuern } from '../../utils/forms/absenden.js';
 
   // Ad-Attribution: aktuelle URL-Parameter cookielos persistieren (Standalone-Fall:
   // Formular direkt auf einer ?gclid-Landing, ohne dass PlausibleEvents zuvor lief).
@@ -689,7 +739,10 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
       if (formType === 'empfehlung' && kontaktwegFehlt(form)) return;
       if (btn) btn.disabled = true;
       if (btnLabel) btnLabel.hidden = true;
-      if (btnLoading) btnLoading.hidden = false;
+      if (btnLoading) {
+        btnLoading.hidden = false;
+        btnLoading.removeAttribute('aria-hidden'); // sonst hat der Knopf beim Senden keinen Namen
+      }
       if (error) error.hidden = true;
       if (errorDetail) { errorDetail.textContent = ''; errorDetail.hidden = true; }
       form.dataset.submitting = 'true';
@@ -700,11 +753,13 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
       let gesendeterToken = '';
       // Von den Inline-Ladern (hier und TurnstilePreClearance) und von api.js gesetzt.
       const ts = window as unknown as {
-        __cwTsLoad?: { gescheitert?: boolean };
+        __cwTsLoad?: { (): void; gescheitert?: boolean };
         turnstile?: { reset(w: Element): void };
       };
 
       try {
+        // War api.js beim ersten Laden nicht erreichbar, jetzt noch einmal. Ein Werbeblocker lehnt sofort ab.
+        if (ts.__cwTsLoad?.gescheitert) ts.__cwTsLoad();
         // Erst danach die Felder lesen: der Token steht in einem Feld, das Turnstile befüllt.
         await aufTokenWarten(form, { gescheitert: () => ts.__cwTsLoad?.gescheitert === true });
         const data = new FormData(form);
@@ -712,26 +767,34 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
         const submitUrl = form.dataset.submitUrl ?? 'https://api.web3forms.com/submit';
         const isCustomEndpoint = !!form.dataset.submitUrl && !submitUrl.includes('web3forms.com');
 
-        let res: Response;
+        let res: Awaited<ReturnType<typeof sendenMitFrist>>;
         if (isCustomEndpoint) {
           // Eigener Endpoint: JSON senden (Vercel parst multipart/form-data nicht automatisch)
           const obj: Record<string, string> = {};
           data.forEach((v, k) => { if (typeof v === 'string') obj[k] = v; });
-          res = await fetch(submitUrl, {
+          // Turnstile konnte nicht laden: dem Server sagen, sonst sieht er nur ein fehlendes Token.
+          if (!gesendeterToken && ts.__cwTsLoad?.gescheitert) obj.cw_botschutz = 'blockiert';
+          // Bleibt nach einem Fehler gleich: Der neue Versuch stellt keine zweite Mail zu.
+          form.dataset.vorgang ||= crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
+          obj.cw_vorgang = form.dataset.vorgang;
+          res = await sendenMitFrist(submitUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(obj),
           });
         } else {
-          res = await fetch(submitUrl, { method: 'POST', body: data });
+          res = await sendenMitFrist(submitUrl, { method: 'POST', body: data });
         }
 
-        const json = await res.json() as { success?: boolean; ok?: boolean; message?: string; error?: string };
+        const json = res.json as { success?: boolean; ok?: boolean; message?: string; error?: string };
         if (json.success || json.ok) {
           (form as HTMLElement).hidden = true;
           if (success) {
             success.hidden = false;
             insBildHolen(success, window.innerHeight);
+            // Der Fokus lag auf dem Knopf, der gerade verschwunden ist. So liest ein Screenreader die Bestätigung.
+            success.tabIndex = -1;
+            success.focus({ preventScroll: true });
           }
           formSubmitted = true;
           const m = submitMeldung(true, bot);
@@ -761,6 +824,18 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
         track(m.event, { type: formType, status: m.status });
       }
     });
+
+    // Der Inline-Wächter hält Absendungen fest, bis dieser Handler steht. Jetzt nachholen.
+    form.dataset.bereit = '1';
+    if (form.dataset.wartet) {
+      delete form.dataset.wartet;
+      // Erst zurücksetzen: Hält die Prüfung den zweiten Anlauf auf, stünde sonst ewig „Wird gesendet…“.
+      if (btnLabel) btnLabel.hidden = false;
+      if (btnLoading) btnLoading.hidden = true;
+      // Safari vor 16 kennt requestSubmit nicht.
+      if (typeof form.requestSubmit === 'function') form.requestSubmit();
+      else btn?.click();
+    }
   });
 </script>
 
@@ -925,6 +1000,8 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
   }
 
   /* Erfolg */
+  .form-success:focus { outline: none; }
+
   .form-success {
     text-align: center;
     padding: 2.5rem 1rem;

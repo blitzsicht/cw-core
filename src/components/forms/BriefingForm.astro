@@ -455,6 +455,9 @@ const requiredIdsJson = JSON.stringify(requiredIds);
       statusEl.className = 'cw-briefing-submit-status cw-briefing-status-' + (kind || 'info');
     }
 
+    // Je Seitenaufruf eine Kennung: Ein neuer Versuch nach einem Fehler stellt keine zweite Mail zu.
+    var vorgang = window.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random();
+
     form.addEventListener('submit', function (ev) {
       ev.preventDefault();
       if (submitBtn && submitBtn.disabled) return;
@@ -462,7 +465,10 @@ const requiredIdsJson = JSON.stringify(requiredIds);
       showStatus('Senden …', 'info');
 
       var payload = snapshot();
+      payload.cw_vorgang = vorgang;
       fetch(actionUrl, {
+        // Ohne Frist stünde bei hängender Verbindung ewig „Senden …“.
+        signal: AbortSignal.timeout ? AbortSignal.timeout(30000) : undefined,
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify(payload),
