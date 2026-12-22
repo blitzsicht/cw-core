@@ -10,9 +10,31 @@ import AxeBuilder from '@axe-core/playwright';
 // Seiten kommen aus der Sitemap des Builds, nicht aus einer gepflegten Liste —
 // dieselbe Lücke wie beim mobile-audit. Siehe tests/seiten.ts.
 import { seitenAusBuild } from './seiten';
+import { ENDZUSTAND_CSS, VERBORGEN_KAPUTT, VERBORGEN_HEIL } from './einblendungen.mjs';
 import { formularKontrastBefunde, unterSchwelle, WEISS_AUF_WEISS, LESBAR } from './formular-kontrast.mjs';
 
 const PAGES = seitenAusBuild();
+
+// Positivkontrolle ZUERST und in jedem Projekt (cw-core #202). Vom 28.08. bis 22.12.2026 war das Gate
+// für alle Blöcke blind, die cw-core bis zum Scrollen auf opacity: 0 hält: `use.reducedMotion` kam nie
+// beim Browser an, und die Endzustand-Regel kannte nur [data-reveal]. Eine Live-Startseite blieb grün mit
+// 32 serious color-contrast. Beide Lücken wären hier rot geworden:
+//   1. Reduced Motion muss im Browser ankommen (sonst bleiben die Vorzustände der Seite stehen).
+//   2. Die Endzustand-Regel allein muss verborgene Einblendungen für axe sichtbar machen.
+// Gegenprobe 22.12.2026: alte Config → Teil 1 rot; alte Regel → Teil 2 rot (0 statt 3 Knoten).
+test('a11y Positivkontrolle: Reduced Motion kommt an, verborgene Einblendungen werden geprüft', async ({ page }) => {
+  const reduziert = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+  expect(reduziert, 'prefers-reduced-motion: reduce muss im Browser ankommen (use.contextOptions.reducedMotion)').toBe(true);
+
+  const kontrast = async (html: string) => {
+    await page.setContent(html);
+    await page.addStyleTag({ content: ENDZUSTAND_CSS });
+    const r = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
+    return r.violations.flatMap((v) => v.nodes).length;
+  };
+  expect(await kontrast(VERBORGEN_KAPUTT), 'drei verborgene Einblendungen mit 2,3:1 muss axe melden').toBe(3);
+  expect(await kontrast(VERBORGEN_HEIL), 'dieselben Einblendungen lesbar: nichts melden').toBe(0);
+});
 
 for (const route of PAGES) {
   test(`a11y ${route}`, async ({ page }) => {
@@ -34,10 +56,8 @@ for (const route of PAGES) {
       //
       // Gemessen wird der Zustand, den ein Besucher sieht, wenn die Seite steht —
       // und dann sind die Einblendungen durch.
-      content: `
-        *, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; }
-        [data-reveal] { opacity: 1 !important; transform: none !important; }
-      `,
+      // Welche Attribute, steht in einblendungen.mjs (cw-core #202: bis 22.12.2026 nur [data-reveal]).
+      content: ENDZUSTAND_CSS,
     });
 
     // Auf den fertigen Zustand warten — sonst flackert der Guard.

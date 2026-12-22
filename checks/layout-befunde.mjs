@@ -1,3 +1,4 @@
+import { ENDZUSTAND_CSS } from './einblendungen.mjs';
 // @ts-check
 /**
  * Layout-Befunde, gemessen im gerenderten Browser — die Messlogik zu layout-audit.spec.ts.
@@ -190,12 +191,8 @@ export function layoutBefunde() {
  * @param {import('@playwright/test').Page} page
  */
 export async function bereiteVor(page) {
-  await page.addStyleTag({
-    content: `
-      *, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; }
-      [data-reveal] { opacity: 1 !important; transform: none !important; }
-    `,
-  });
+  // Welche Attribute, steht in einblendungen.mjs (cw-core #202: bis 22.12.2026 nur [data-reveal]).
+  await page.addStyleTag({ content: ENDZUSTAND_CSS });
   await page.waitForLoadState('load');
   await page.evaluate(() => document.fonts.ready);
 }

@@ -77,7 +77,11 @@ export default defineConfig({
     locale: 'de-DE',
     timezoneId: 'Europe/Berlin',
     colorScheme: 'light',
-    reducedMotion: 'reduce',
+    // Reduced Motion NUR über contextOptions: `use.reducedMotion` gibt es in Playwright Test nicht.
+    // Die Zeile stand vom 28.08. bis 22.12.2026 direkt in `use` und kam nie beim Browser an
+    // (cw-core #202, Trace: `reducedMotion: undefined`). Die Positivkontrolle in a11y-audit.spec.ts
+    // wird rot, wenn das wieder passiert.
+    contextOptions: { reducedMotion: 'reduce' },
     screenshot: 'off',
   },
   webServer: {

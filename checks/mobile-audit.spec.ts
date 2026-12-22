@@ -4,6 +4,7 @@ import { test, expect } from '@playwright/test';
 // die alte 7er-Liste sah 7 von 49 Seiten, und /forschung — das am 27.08.2026
 // nachweislich mobil brach — war nicht dabei. Siehe tests/seiten.ts.
 import { seitenAusBuild } from './seiten';
+import { ENDZUSTAND_CSS } from './einblendungen.mjs';
 
 const PAGES = seitenAusBuild();
 
@@ -28,10 +29,8 @@ for (const route of PAGES) {
       //
       // Gemessen wird der Zustand, den ein Besucher sieht, wenn die Seite steht —
       // und dann sind die Einblendungen durch.
-      content: `
-        *, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; }
-        [data-reveal] { opacity: 1 !important; transform: none !important; }
-      `,
+      // Welche Attribute, steht in einblendungen.mjs (cw-core #202: bis 22.12.2026 nur [data-reveal]).
+      content: ENDZUSTAND_CSS,
     });
 
     // Auf den fertigen Zustand warten — sonst flackert der Guard.
