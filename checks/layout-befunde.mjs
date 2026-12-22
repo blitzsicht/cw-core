@@ -1,4 +1,3 @@
-import { ENDZUSTAND_CSS } from './einblendungen.mjs';
 // @ts-check
 /**
  * Layout-Befunde, gemessen im gerenderten Browser — die Messlogik zu layout-audit.spec.ts.
@@ -20,6 +19,8 @@ import { ENDZUSTAND_CSS } from './einblendungen.mjs';
  * Die Funktion `layoutBefunde` läuft per `page.evaluate` im Browser und darf deshalb
  * nichts von außen referenzieren.
  */
+
+import { ENDZUSTAND_CSS } from './einblendungen.mjs';
 
 /**
  * Messung im Browser. Liefert { luecken, kartenreste } — je ein Eintrag pro Befund.

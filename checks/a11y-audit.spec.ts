@@ -15,7 +15,8 @@ import { formularKontrastBefunde, unterSchwelle, WEISS_AUF_WEISS, LESBAR } from 
 
 const PAGES = seitenAusBuild();
 
-// Positivkontrolle ZUERST und in jedem Projekt (cw-core #202). Vom 28.08. bis 22.12.2026 war das Gate
+// Positivkontrolle ZUERST, in mobile und tablet (desktop schließt a11y-audit per testMatch aus; dort prüft
+// die Positivkontrolle in layout-audit.spec.ts Reduced Motion) (cw-core #202). Vom 28.08. bis 22.12.2026 war das Gate
 // für alle Blöcke blind, die cw-core bis zum Scrollen auf opacity: 0 hält: `use.reducedMotion` kam nie
 // beim Browser an, und die Endzustand-Regel kannte nur [data-reveal]. Eine Live-Startseite blieb grün mit
 // 32 serious color-contrast. Beide Lücken wären hier rot geworden:
