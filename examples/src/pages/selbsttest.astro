@@ -1,0 +1,18 @@
+---
+/**
+ * Laborseite: Selbsttest mit drei Fragen, Fortschritt und Ergebniskarte.
+ * Ohne Speicher, ohne Übertragung. Geprüft in e2e/bewegung-proben.spec.ts.
+ */
+import ExampleLayout from '../layouts/ExampleLayout.astro';
+import Test from '../components/Selbsttest.astro';
+import { fragen, ergebnisse } from '../data/bewegung-proben';
+import '@cw/core/styles/tokens-base.css';
+---
+
+<ExampleLayout
+  title="Selbsttest"
+  description="Laborprobe: drei Fragen, Fortschritt, Ergebnis. Nichts wird gespeichert oder gesendet."
+>
+  <p>Drei Fragen, ein Ergebnis. Ihre Antworten bleiben auf Ihrem Gerät und werden nicht gespeichert.</p>
+  <Test fragen={fragen} ergebnisse={ergebnisse} />
+</ExampleLayout>

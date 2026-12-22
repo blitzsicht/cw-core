@@ -1,0 +1,24 @@
+---
+/**
+ * Laborseite: Scroll-Geschichte nur mit eigener Runtime und CSS (`animation-timeline`).
+ *
+ * `tokens-base.css` wird hier selbst importiert, weil ExampleLayout es nicht lädt. Ohne den
+ * Import fehlt der Reveal-Vorzustand, und jede Prüfung auf Reduced Motion bestünde leer.
+ * Geprüft in e2e/bewegung-proben.spec.ts.
+ */
+import ExampleLayout from '../layouts/ExampleLayout.astro';
+import Geschichte from '../components/ScrollGeschichte.astro';
+import { schritte } from '../data/bewegung-proben';
+import '@cw/core/styles/tokens-base.css';
+---
+
+<ExampleLayout
+  title="Scroll-Geschichte"
+  description="Laborprobe: Eine Linie läuft beim Scrollen durch die Schritte, ohne Bibliothek."
+>
+  <p>
+    Beim Scrollen zeichnet sich die Linie durch die Schritte. Wer weniger Bewegung eingestellt
+    hat oder einen Browser ohne Scroll-Zeitleiste nutzt, sieht sie sofort fertig.
+  </p>
+  <Geschichte schritte={schritte} />
+</ExampleLayout>
