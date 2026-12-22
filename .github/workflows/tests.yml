@@ -205,28 +205,30 @@ jobs:
       - run: pnpm install --frozen-lockfile
         working-directory: e2e
 
-      # WebKit nur für faq-filter.spec.ts: Das Aufklappen sprang auf iPhones, in Chromium fiel es nicht auf.
-      - run: pnpm exec playwright install --with-deps chromium webkit
+      # WebKit und Firefox nur für faq-filter.spec.ts: Das Aufklappen sprang dort, in Chromium fiel es nicht auf.
+      - run: pnpm exec playwright install --with-deps chromium webkit firefox
         working-directory: e2e
 
       - run: pnpm --dir examples build
 
       # 7 Formular-Tests + 12 Turnstile (cw-core#324, #328) + 4 ScrollProgress (kein scrollHeight beim Laden, Startwert im Rückfall, 09.11.2026)
       # + 11 Selbsttest-Baustein (selbsttest.spec.ts, 22.12.2026, ops#1481)
-      # + 18 Aufklappen und Filter (faq-filter.spec.ts, 9 Tests je in Chromium und WebKit, 23.12.2026)
-      - name: Formulare absenden, ScrollProgress, Selbsttest, Aufklappen und Filter (52 Tests erwartet)
+      # + 33 Aufklappen und Filter (faq-filter.spec.ts, 11 Tests je in Chromium, WebKit und Firefox, 23.12.2026)
+      - name: Formulare absenden, ScrollProgress, Selbsttest, Aufklappen und Filter (67 Tests erwartet)
         working-directory: e2e
         run: |
           set -euo pipefail
           pnpm exec playwright test | tee ausgabe.txt
           ANZAHL=$(grep -oE '[0-9]+ passed' ausgabe.txt | grep -oE '[0-9]+' || echo 0)
-          if [ "${ANZAHL:-0}" -ne 52 ]; then
-            echo "::error::Erwartet waren 52 bestandene Tests, gezählt: $ANZAHL"
+          if [ "${ANZAHL:-0}" -ne 67 ]; then
+            echo "::error::Erwartet waren 67 bestandene Tests, gezählt: $ANZAHL"
             exit 1
           fi
-          # Die Summe allein sagt nicht, ob WebKit dabei war.
-          WEBKIT=$(grep -c '\[webkit\] › faq-filter' ausgabe.txt || true)
-          if [ "${WEBKIT:-0}" -ne 9 ]; then
-            echo "::error::Erwartet waren 9 Tests in WebKit, gezählt: $WEBKIT"
-            exit 1
-          fi
+          # Die Summe allein sagt nicht, ob WebKit und Firefox dabei waren.
+          for BROWSER in webkit firefox; do
+            JE=$(grep -c "\[$BROWSER\] › faq-filter" ausgabe.txt || true)
+            if [ "${JE:-0}" -ne 11 ]; then
+              echo "::error::Erwartet waren 11 Tests in $BROWSER, gezählt: $JE"
+              exit 1
+            fi
+          done

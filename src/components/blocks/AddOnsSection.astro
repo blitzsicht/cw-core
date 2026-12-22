@@ -193,6 +193,10 @@ const priceModelLabels: Record<AddOnPriceModel, string> = {
     gap: 0.5rem;
     margin-bottom: 2.5rem;
   }
+  /* Ohne JavaScript filtert nichts. Dann lieber keine Knöpfe als tote; die Karten sind alle da. */
+  @media (scripting: none) {
+    .category-tabs { display: none; }
+  }
   .category-tab {
     background: var(--color-surface, #f9fafb);
     border: 1px solid #e5e7eb;

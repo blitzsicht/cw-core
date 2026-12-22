@@ -34,12 +34,14 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 - **FAQHonest** nutzte bisher `interpolate-size`. Das kann nur Chromium, in Safari und Firefox sprang die Antwort weiter.
 - **AddOnsSection**: Die Knöpfe gaben sich als Reiter aus und meldeten Screenreadern nicht, welches Thema aktiv ist. Jetzt
   sind es Filterknöpfe mit `aria-pressed` und einem Knopf „Alle“. Bei zwei Sektionen auf einer Seite filtert jede nur ihre
-  eigenen Karten. Neue Prop `id` (Standard `addons`), damit `/pakete#addons` ankommt.
-- **Tests**: `tests/blocks/addons-filter.test.js` (5) und `e2e/faq-filter.spec.ts` (9, je in Chromium und WebKit).
+  eigenen Karten. Ohne JavaScript erscheinen keine Knöpfe. Neue Prop `id` (Standard `addons`), damit `/pakete#addons`
+  ankommt.
+- **Tests**: `tests/blocks/addons-filter.test.js` (5) und `e2e/faq-filter.spec.ts` (11, je in Chromium, WebKit und
+  Firefox).
 
 **Migrations-Hinweis:** Wer `.category-tab.active` überschreibt, nimmt `.category-tab[aria-pressed='true']`. Wer
-`.faq-item > .faq-answer` schreibt, lässt das `>` weg, dazwischen steht jetzt der Rahmen. In der Flotte tut das am
-22.12.2026 keine Seite.
+`.faq-item > .faq-answer` schreibt, lässt das `>` weg, dazwischen steht jetzt der Rahmen. Zwei `AddOnsSection` auf einer
+Seite: der zweiten eine eigene `id` geben. In der Flotte trifft am 23.12.2026 nichts davon zu.
 
 ## v0.204.0 (2026-12-22)
 

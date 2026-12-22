@@ -1,17 +1,25 @@
 /**
  * Weiches Aufklappen (`src/styles/aufklappen.css`) und der Kategorie-Filter von AddOnsSection.
  *
- * Läuft in Chromium UND WebKit: Die Vorgängerregel in FAQHonest (`interpolate-size`) war nur in
- * Chromium weich, auf jedem iPhone sprang die Antwort auf. In Chromium allein fällt das nicht auf.
+ * Läuft in Chromium, WebKit UND Firefox: Die Vorgängerregel in FAQHonest (`interpolate-size`) war nur
+ * in Chromium weich, auf jedem iPhone sprang die Antwort auf. In Chromium allein fällt das nicht auf.
  *
  * Gemessen wird die Höhe je Bild, nicht das Stylesheet: Eine Zwischenstufe ist eine Höhe, die weder
  * Anfang noch Ende ist. Springt die Antwort, gibt es keine.
+ *
+ * Dafür läuft der Übergang hier langsam (1 s, gleichmäßig). Mit den echten 0,25 s war der Test in der
+ * CI rot, obwohl die Regel stimmte: Frisch gestartet lieferte WebKit die erste neue Höhe nach 126 ms
+ * und die nächste nach 345 ms (23.12.2026). Die echte Dauer prüft ein eigener Test.
  */
 import { test, expect, type Page } from '@playwright/test';
 
-/** Klickt und zeichnet 700 ms lang je Bild die Höhe des Aufklappers auf. */
-async function hoehenNachKlick(page: Page, details: string): Promise<{ stufen: number; ende: number; start: number }> {
-  return page.evaluate(async (sel) => {
+const LANGSAM = ':root { --motion-duration-fast: 1s; --motion-ease-press: linear; }';
+
+type Messung = { stufen: number; bilder: number; ende: number; start: number };
+
+/** Klickt und zeichnet je Bild die Höhe des Aufklappers auf, bis `ms` vorbei sind. */
+async function hoehenNachKlick(page: Page, details: string, ms = 700): Promise<Messung> {
+  return page.evaluate(async ({ sel, dauer }) => {
     const d = document.querySelector<HTMLDetailsElement>(sel);
     const kopf = d?.querySelector('summary');
     if (!d || !kopf) throw new Error(`Aufklapper nicht gefunden: ${sel}`);
@@ -19,15 +27,15 @@ async function hoehenNachKlick(page: Page, details: string): Promise<{ stufen: n
     const start = hoehe();
     const werte: number[] = [];
     kopf.click();
-    const bis = performance.now() + 700;
+    const bis = performance.now() + dauer;
     while (performance.now() < bis) {
       await new Promise(requestAnimationFrame);
       werte.push(hoehe());
     }
     const ende = werte[werte.length - 1];
     const zwischen = new Set(werte.filter((h) => h > Math.min(start, ende) + 1 && h < Math.max(start, ende) - 1));
-    return { stufen: zwischen.size, ende, start };
-  }, details);
+    return { stufen: zwischen.size, bilder: werte.length, ende, start };
+  }, { sel: details, dauer: ms });
 }
 
 const AUFKLAPPER = [
@@ -38,30 +46,46 @@ const AUFKLAPPER = [
 for (const { name, erste, antwort } of AUFKLAPPER) {
   test(`${name}: Antwort klappt weich auf, ganz auf und wieder ganz zu`, async ({ page }) => {
     await page.goto('/faq/');
-    const auf = await hoehenNachKlick(page, erste);
-    expect(auf.stufen, 'Zwischenstufen beim Öffnen').toBeGreaterThanOrEqual(2);
+    await page.addStyleTag({ content: LANGSAM });
+    const auf = await hoehenNachKlick(page, erste, 1500);
+    expect(auf.stufen, `Zwischenstufen beim Öffnen, ${auf.bilder} Bilder aufgezeichnet`).toBeGreaterThanOrEqual(3);
     const inhalt = await page.locator(`${erste} ${antwort}`).evaluate((e) => Math.round(e.getBoundingClientRect().height));
     expect(inhalt).toBeGreaterThan(40);
     expect(Math.abs(auf.ende - auf.start - inhalt), 'Antwort ist abgeschnitten').toBeLessThanOrEqual(2);
 
-    const zu = await hoehenNachKlick(page, erste);
+    const zu = await hoehenNachKlick(page, erste, 1500);
     expect(zu.ende, 'nach dem Zuklappen bleibt ein Rest stehen').toBe(auf.start);
   });
 }
 
 test('Gegenprobe: ohne Übergang misst dieselbe Messung 0 Zwischenstufen', async ({ page }) => {
   await page.goto('/faq/');
-  await page.addStyleTag({ content: 'details::details-content { transition: none !important; }' });
+  await page.addStyleTag({ content: `${LANGSAM} details::details-content { transition: none !important; }` });
   for (const { erste } of AUFKLAPPER) {
-    const auf = await hoehenNachKlick(page, erste);
+    const auf = await hoehenNachKlick(page, erste, 1500);
+    expect(auf.bilder, 'zu wenige Bilder, die Messung sagt nichts').toBeGreaterThan(5);
     expect(auf.stufen).toBe(0);
     expect(auf.ende).toBeGreaterThan(auf.start + 40);
+  }
+});
+
+test('Echte Dauer: 0,25 s, auch auf Seiten ohne tokens-base.css', async ({ page }) => {
+  await page.goto('/faq/');
+  for (const { erste } of AUFKLAPPER) {
+    const stil = await page.locator(erste).evaluate((d) => {
+      const s = getComputedStyle(d, '::details-content');
+      return { token: getComputedStyle(d).getPropertyValue('--motion-duration-fast'), dauer: s.transitionDuration, was: s.transitionProperty };
+    });
+    expect(stil.token, 'Die Beispielseite lädt den Token, der Rückfallwert bleibt ungeprüft').toBe('');
+    expect(stil.was).toContain('grid-template-rows');
+    expect(stil.dauer.split(',')[0].trim()).toBe('0.25s');
   }
 });
 
 test('Bewegung reduzieren: Antwort ist sofort da, ohne Zwischenstufen', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/faq/');
+  await page.addStyleTag({ content: LANGSAM });
   for (const { erste } of AUFKLAPPER) {
     const auf = await hoehenNachKlick(page, erste);
     expect(auf.stufen).toBe(0);
@@ -142,4 +166,14 @@ test('Zwei Sektionen auf einer Seite: der Filter der ersten lässt die zweite in
   await expect(karten(page, '#sektion-1')).toHaveCount(2);
   await expect(karten(page, '#sektion-2')).toHaveCount(2);
   await expect(page.locator('#sektion-2 [aria-pressed="true"]')).toHaveText(['Alle']);
+});
+
+test.describe('ohne JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+  test('keine toten Filterknöpfe, alle Karten da', async ({ page }) => {
+    await page.goto('/addons-filter/');
+    await expect(page.locator('.category-tab').first()).toBeAttached();
+    await expect(page.locator('.category-tab:visible')).toHaveCount(0);
+    await expect(karten(page, '#sektion-1')).toHaveCount(4);
+  });
 });

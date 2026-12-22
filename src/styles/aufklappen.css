@@ -16,7 +16,9 @@
  *
  * Warum der Rahmen: Die Zeile kann nur auf 0 schrumpfen, wenn ihr Kind es darf. Ein Innenabstand
  * direkt am Kind bleibt stehen, in Safari als leerer Streifen beim Zuklappen. Deshalb trägt der
- * Rahmen selbst keinen Abstand, der gehört an das Element darin.
+ * Rahmen selbst keinen Abstand, der gehört an das Element darin. Der Rahmen schneidet auch im offenen
+ * Zustand ab: Stehen Links in der Antwort, braucht das Element darin seitlich ein paar Pixel Abstand,
+ * sonst fehlt links ein Stück vom Fokusrahmen.
  *
  * `content-visibility` läuft mit `allow-discrete` mit, sonst ist der Inhalt beim Zuklappen sofort weg.
  * Safari klappt trotzdem sofort zu; das ist der Stand von vorher.
