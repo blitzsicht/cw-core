@@ -19,6 +19,7 @@
     "check:slop": "node check-slop.mjs",
     "test:slop": "node --test check-slop.test.mjs",
     "test:formular": "node --test formular-kontrast.test.mjs",
+    "test:kontrast": "node --test kontrast-unentscheidbar.test.mjs",
     "test:badges": "node --test badge.test.mjs"
   },
   "devDependencies": {

@@ -11,6 +11,7 @@ import AxeBuilder from '@axe-core/playwright';
 // dieselbe Lücke wie beim mobile-audit. Siehe tests/seiten.ts.
 import { seitenAusBuild } from './seiten';
 import { formularKontrastBefunde, unterSchwelle, WEISS_AUF_WEISS, LESBAR } from './formular-kontrast.mjs';
+import { unentscheidbareKontraste, kurzfassung, PSEUDO_BLASS, ECHT_BLASS } from './kontrast-unentscheidbar.mjs';
 
 const PAGES = seitenAusBuild();
 
@@ -93,6 +94,18 @@ for (const route of PAGES) {
       }
     }
 
+    // Unentscheidbare Kontraste (blitzsicht-ops#1475): Kann axe den Kontrast nicht entscheiden (Verlauf, Emoji,
+    // Hintergrund aus ::before), steht der Knoten in `incomplete` statt in `violations`, und das Gate sah ihn nie.
+    // Gezählt je Grund, als Annotation und im Log, nie rot (Entscheidung 22.12.2026: Emojis bleiben für axe immer
+    // unentscheidbar). Steht VOR den expect-Zeilen, damit die Zahl auch auf einer roten Seite erscheint.
+    // Zähllogik, Gründe und Fixtures: kontrast-unentscheidbar.mjs; Gegenprobe am Ende dieser Datei.
+    const unentscheidbar = unentscheidbareKontraste(results);
+    if (unentscheidbar.anzahl > 0) {
+      console.log(`\n[${route}] ${unentscheidbar.anzahl} Kontraststellen für axe unentscheidbar:`);
+      for (const e of unentscheidbar.jeGrund) console.log(`  ${e.grund} ${e.anzahl}: ${e.beispiele.join(' | ')}`);
+      test.info().annotations.push({ type: 'kontrast-unentscheidbar', description: `${route}: ${kurzfassung(unentscheidbar)}` });
+    }
+
     expect(critical, `${route}: ${critical.length} critical a11y violations: ${critical.map(v => v.id).join(', ')}`).toHaveLength(0);
     expect(serious, `${route}: ${serious.length} serious a11y violations: ${serious.map(v => v.id).join(', ')}`).toHaveLength(0);
     // moderate + minor logged but not failing
@@ -162,4 +175,23 @@ test('formular-kontrast: Fixture weiß-auf-weiß meldet, Fixture lesbar nicht', 
   await page.setContent(LESBAR);
   const heil = unterSchwelle(await page.evaluate(formularKontrastBefunde));
   expect(heil, 'Fix darf nichts melden').toHaveLength(0);
+});
+
+// Gegenprobe zu den unentscheidbaren Kontrasten (blitzsicht-ops#1475): derselbe blasse Text, einmal auf einem
+// Hintergrund aus ::before (axe kann nicht entscheiden → Warnung), einmal auf dem Element selbst (Verstoß wie
+// bisher). Kippt der erste Fall, hat sich axe geändert und das Gate muss neu kalibriert werden; zählt die
+// Messung nichts, wäre die Warnung oben stumm, ohne dass es jemand merkt.
+// Gemessen 22.12.2026 mit axe-core 4.13.0: ::before 0 Verstöße und 5 × pseudoContent, echtes Element 5 Verstöße.
+test('kontrast-unentscheidbar: ::before-Hintergrund warnt, echtes Element ist Verstoß', async ({ page }) => {
+  const messen = async (html: string) => {
+    await page.setContent(html);
+    const r = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
+    return { verstoesse: r.violations.flatMap((v) => v.nodes).length, befund: unentscheidbareKontraste(r) };
+  };
+  const pseudo = await messen(PSEUDO_BLASS);
+  expect(pseudo.verstoesse, '::before-Hintergrund: axe meldet keinen Verstoß, das ist die Lücke').toBe(0);
+  expect(kurzfassung(pseudo.befund), '::before-Hintergrund: fünf unentscheidbare Stellen mit Grund').toBe('5 (pseudoContent 5)');
+  const echt = await messen(ECHT_BLASS);
+  expect(echt.verstoesse, 'Hintergrund am Element: fünf Verstöße wie bisher').toBe(5);
+  expect(echt.befund.anzahl, 'Hintergrund am Element: nichts unentscheidbar').toBe(0);
 });

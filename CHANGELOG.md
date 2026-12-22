@@ -22,6 +22,28 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 
 ---
 
+## [Unreleased]
+
+**Fix:** a11y-Gate zählt Kontraste, die axe nicht entscheiden kann (blitzsicht-ops#1475)
+
+Kontext: Das Gate wertete nur `violations` aus. Kann axe den Kontrast eines Textes nicht entscheiden (Farbverlauf,
+Emoji, Hintergrund aus `::before`), steht der Knoten in `incomplete`, und das Gate blieb grün. Laborprobe: fünf zu
+blasse Absätze auf einem Hintergrund aus `::before` ergaben 0 Verstöße, auf einem echten Element 5. Auf 17 von 19
+Live-Startseiten gab es solche Stellen.
+
+- `checks/kontrast-unentscheidbar.mjs` (neu): zählt `incomplete` der Regel `color-contrast` je Grund
+  (`messageKey`, z. B. `bgGradient`, `nonBmp`, `pseudoContent`), dazu zwei Fixtures.
+- `checks/a11y-audit.spec.ts`: je Seite Annotation `kontrast-unentscheidbar` und Log mit Anzahl, Grund und zwei
+  Beispielen. Nie rot, auch kein Schalter dafür: Emojis bleiben für axe immer unentscheidbar. Neue Gegenprobe im
+  selben Lauf: `::before` → 0 Verstöße und 5 × `pseudoContent`, echtes Element → 5 Verstöße.
+- `checks/kontrast-unentscheidbar.test.mjs` (neu, `pnpm test:kontrast`): 6 Fälle zur Zähllogik, läuft im
+  node:test-Schritt von `tests.yml`.
+- `tests.yml`: Playwright-Zählwert 30 → 32 (Gegenprobe je in mobile und tablet).
+
+**Migrations-Hinweis:** Keiner. Kundenläufe werden nicht röter; neu ist nur die Warnung im Log.
+
+---
+
 ## v0.203.1 (2026-12-22)
 
 - [kunde] Das Kontaktformular lässt sich nach einer Fehlermeldung erneut absenden, und die Bestätigung ist am Handy sofort zu sehen.
