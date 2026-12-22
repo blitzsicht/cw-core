@@ -583,6 +583,7 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
             var s = document.createElement('script');
             s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
             s.async = true;
+            s.onerror = function () { load.gescheitert = true; };
             document.head.appendChild(s);
           });
         var el = document.querySelector('.cf-turnstile');
@@ -696,10 +697,18 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
       // gemeldet wird er als `Form Bot`, nicht als Conversion (blitzsicht-ops#968).
       const bot = honeypotGefuellt(new FormData(form));
 
+      let gesendeterToken = '';
+      // Von den Inline-Ladern (hier und TurnstilePreClearance) und von api.js gesetzt.
+      const ts = window as unknown as {
+        __cwTsLoad?: { gescheitert?: boolean };
+        turnstile?: { reset(w: Element): void };
+      };
+
       try {
         // Erst danach die Felder lesen: der Token steht in einem Feld, das Turnstile befüllt.
-        await aufTokenWarten(form);
+        await aufTokenWarten(form, { gescheitert: () => ts.__cwTsLoad?.gescheitert === true });
         const data = new FormData(form);
+        gesendeterToken = String(data.get('cf-turnstile-response') ?? '');
         const submitUrl = form.dataset.submitUrl ?? 'https://api.web3forms.com/submit';
         const isCustomEndpoint = !!form.dataset.submitUrl && !submitUrl.includes('web3forms.com');
 
@@ -746,7 +755,7 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
           error.hidden = false;
           insBildHolen(error, window.innerHeight);
         }
-        tokenErneuern(form, (window as unknown as { turnstile?: { reset(w: Element): void } }).turnstile);
+        tokenErneuern(form, ts.turnstile, gesendeterToken);
         delete form.dataset.submitting;
         const m = submitMeldung(false, bot);
         track(m.event, { type: formType, status: m.status });

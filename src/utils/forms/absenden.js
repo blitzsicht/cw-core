@@ -11,36 +11,37 @@
  */
 
 /** @param {ParentNode} form */
-const tokenDa = (form) => {
-  const feld = /** @type {HTMLInputElement | null} */ (form.querySelector('[name="cf-turnstile-response"]'));
-  return !!feld && feld.value !== '';
-};
+const token = (form) =>
+  /** @type {HTMLInputElement | null} */ (form.querySelector('[name="cf-turnstile-response"]'))?.value ?? '';
 
 /**
  * Wartet, bis Turnstile einen Token geliefert hat. Ohne Widget sofort `true`. Nach
- * `maxMs` `false`: Dann wird trotzdem gesendet, und der Server entscheidet.
+ * `maxMs` `false`: Dann wird trotzdem gesendet, und der Server entscheidet. Dasselbe
+ * sofort, wenn api.js nicht laden konnte (Werbeblocker, CSP): Dann kommt kein Token mehr.
  * @param {ParentNode} form
- * @param {{ maxMs?: number, schrittMs?: number }} [optionen]
+ * @param {{ maxMs?: number, schrittMs?: number, gescheitert?: () => boolean }} [optionen]
  * @returns {Promise<boolean>}
  */
-export async function aufTokenWarten(form, { maxMs = 8000, schrittMs = 100 } = {}) {
+export async function aufTokenWarten(form, { maxMs = 8000, schrittMs = 100, gescheitert = () => false } = {}) {
   if (!form.querySelector('.cf-turnstile')) return true;
-  for (let gewartet = 0; !tokenDa(form); gewartet += schrittMs) {
-    if (gewartet >= maxMs) return false;
+  for (let gewartet = 0; !token(form); gewartet += schrittMs) {
+    if (gewartet >= maxMs || gescheitert()) return false;
     await new Promise((fertig) => setTimeout(fertig, schrittMs));
   }
   return true;
 }
 
 /**
- * Fordert nach einem Fehlversuch einen frischen Token an.
+ * Fordert nach einem Fehlversuch einen frischen Token an, aber nur, wenn der im Feld
+ * mitgeschickt wurde. Eine erst danach gelöste Prüfung ist unverbraucht und bleibt.
  * @param {ParentNode} form
  * @param {{ reset(widget: Element): void } | undefined} turnstile  `window.turnstile`
+ * @param {string} gesendet  mitgeschickter Token, leer wenn ohne gesendet wurde
  * @returns {boolean} ob erneuert wurde
  */
-export function tokenErneuern(form, turnstile) {
+export function tokenErneuern(form, turnstile, gesendet) {
   const widget = form.querySelector('.cf-turnstile');
-  if (!widget || !turnstile) return false;
+  if (!widget || !turnstile || !gesendet || token(form) !== gesendet) return false;
   try {
     turnstile.reset(widget);
     return true;

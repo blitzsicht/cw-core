@@ -28,13 +28,38 @@ test('gibt nach maxMs auf, statt den Besucher hängen zu lassen', async () => {
   assert.equal(await aufTokenWarten(formular({}), { maxMs: 20, schrittMs: 5 }), false);
 });
 
+test('wartet nicht, wenn Turnstile nicht laden konnte (Werbeblocker, CSP)', async () => {
+  const start = Date.now();
+  assert.equal(await aufTokenWarten(formular({}), { maxMs: 5000, schrittMs: 5, gescheitert: () => true }), false);
+  assert.ok(Date.now() - start < 1000);
+});
+
+test('hört auf zu warten, sobald das Laden scheitert', async () => {
+  let kaputt = false;
+  setTimeout(() => { kaputt = true; }, 30);
+  const start = Date.now();
+  assert.equal(await aufTokenWarten(formular({}), { maxMs: 5000, schrittMs: 5, gescheitert: () => kaputt }), false);
+  assert.ok(Date.now() - start < 1000);
+});
+
+test('behält eine Prüfung, die nicht mitgeschickt wurde', () => {
+  let resets = 0;
+  const turnstile = { reset: () => { resets += 1; } };
+  // Ohne Token gesendet, der Besucher hakt erst während der Anfrage an.
+  assert.equal(tokenErneuern(formular({ feld: { value: 'neu' } }), turnstile, ''), false);
+  // Turnstile hat während der Anfrage von selbst erneuert.
+  assert.equal(tokenErneuern(formular({ feld: { value: 'neu' } }), turnstile, 'alt'), false);
+  assert.equal(resets, 0);
+});
+
 test('erneuert genau das Widget dieses Formulars', () => {
   const widget = {};
+  const feld = { value: 'tok' };
   /** @type {unknown[]} */ const gerufen = [];
-  assert.equal(tokenErneuern(formular({ widget }), { reset: (w) => { gerufen.push(w); } }), true);
+  assert.equal(tokenErneuern(formular({ widget, feld }), { reset: (w) => { gerufen.push(w); } }, 'tok'), true);
   assert.deepEqual(gerufen, [widget]);
-  assert.equal(tokenErneuern(formular({ widget }), undefined), false);
-  assert.equal(tokenErneuern(formular({ widget }), { reset() { throw new Error('nicht gerendert'); } }), false);
+  assert.equal(tokenErneuern(formular({ widget, feld }), undefined, 'tok'), false);
+  assert.equal(tokenErneuern(formular({ widget, feld }), { reset() { throw new Error('nicht gerendert'); } }, 'tok'), false);
 });
 
 test('scrollt nur, wenn die Meldung nicht ganz im Bild ist', () => {
@@ -50,8 +75,29 @@ test('scrollt nur, wenn die Meldung nicht ganz im Bild ist', () => {
 test('ContactForm verdrahtet: warten vor dem Lesen der Felder, erneuern im Fehlerzweig', () => {
   const src = readFileSync(resolve(import.meta.dirname, '../../src/components/forms/ContactForm.astro'), 'utf-8');
   const absenden = src.slice(src.indexOf("form.addEventListener('submit'"));
-  const warten = absenden.indexOf('await aufTokenWarten(form)');
+  const warten = absenden.indexOf('await aufTokenWarten(form,');
   assert.ok(warten > -1 && warten < absenden.indexOf('const data = new FormData(form)'));
   assert.ok(absenden.indexOf('tokenErneuern(form') > absenden.indexOf('} catch (err)'));
   assert.match(absenden, /insBildHolen\(success/);
+  assert.match(absenden, /gesendeterToken = String\(data\.get\('cf-turnstile-response'\)/);
+});
+
+test('beide Lader merken sich am gemeinsamen __cwTsLoad, dass api.js nicht kam', () => {
+  for (const datei of ['ContactForm', 'TurnstilePreClearance']) {
+    const src = readFileSync(resolve(import.meta.dirname, `../../src/components/forms/${datei}.astro`), 'utf-8');
+    const inline = /<script is:inline>([\s\S]*?)<\/script>/.exec(src)?.[1] ?? '';
+    /** @type {any} */ let skript;
+    /** @type {any} */ const w = { addEventListener() {}, IntersectionObserver: class { observe() {} } };
+    const document = {
+      readyState: 'loading',
+      createElement: () => (skript = {}),
+      head: { appendChild() {} },
+      querySelector: () => ({ closest: () => null }),
+    };
+    new Function('window', 'document', 'IntersectionObserver', inline)(w, document, w.IntersectionObserver);
+    w.__cwTsLoad();
+    assert.ok(!w.__cwTsLoad.gescheitert, datei);
+    skript.onerror();
+    assert.equal(w.__cwTsLoad.gescheitert, true, datei);
+  }
 });
