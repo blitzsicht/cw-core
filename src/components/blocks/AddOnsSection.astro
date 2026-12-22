@@ -8,7 +8,10 @@
  * Pattern aus Plan-Phase 2 (Blitzsicht Pricing-Pakete Refresh, 2026-05-22):
  * - Add-Ons sind paket-unabhängig buchbar (Cal-Booking-Upgrade, GMB-Aktivierung,
  *   Quartals-Case-Study, AI-Citation-Audit, Blog-Artikel, Stadt-LP, Foto-Shooting etc.)
- * - Optional Kategorie-Filter via Tabs (booking/content/seo/legal/support)
+ * - Kategorie-Filter (booking/content/seo/legal/support), sobald mehr als eine Kategorie vorkommt.
+ *   Es sind Filterknöpfe, keine Reiter: Alle Karten gehören zu EINER Liste, die Knöpfe blenden nur
+ *   aus. Deshalb `aria-pressed` in einer benannten Gruppe statt `role="tab"`. Reiter brauchen
+ *   zusätzlich `aria-selected`, ein zugeordnetes Feld je Reiter und Pfeiltasten.
  * - Default-CTA: /kontakt?anfrage=<slug>
  *
  * @example
@@ -29,7 +32,7 @@ export interface AddOnItem {
   price: string;
   /** Preis-Modell. */
   priceModel: AddOnPriceModel;
-  /** Kategorie für Filter-Tabs. */
+  /** Kategorie für den Filter. */
   category: AddOnCategory;
   /** Optional: Anfrage-Link. Default: `/kontakt?anfrage=<slug>` */
   ctaHref?: string;
@@ -40,19 +43,25 @@ export interface AddOnItem {
 }
 
 interface Props {
+  /**
+   * Sprungziel der Sektion (`/pakete#addons`). Bei zwei Sektionen auf einer Seite der zweiten eine
+   * eigene id geben, sonst steht dieselbe zweimal im Dokument.
+   */
+  id?: string;
   /** Add-On-Items. */
   items?: readonly AddOnItem[];
   /** Sektion-Überschrift. */
   heading?: string;
   /** Sub-Headline. */
   subheading?: string;
-  /** Wenn gesetzt: nur diese Kategorie zeigen (kein Tab-Switch). */
+  /** Wenn gesetzt: nur diese Kategorie zeigen (kein Filter). */
   filterCategory?: AddOnCategory;
   /** Footnote unter dem Grid. */
   note?: string;
 }
 
 const {
+  id = 'addons',
   items = [],
   heading = 'Add-Ons & Zusatzleistungen',
   subheading = 'Paket-unabhängig buchbar — wenn das Standard-Bundle erweitert werden soll.',
@@ -84,7 +93,7 @@ const priceModelLabels: Record<AddOnPriceModel, string> = {
   tiered: 'gestaffelt',
 };
 ---
-<section class="addons-section">
+<section class="addons-section" id={id}>
   <div class="container">
     <div class="section-header">
       <h2 class="section-heading">{heading}</h2>
@@ -92,9 +101,10 @@ const priceModelLabels: Record<AddOnPriceModel, string> = {
     </div>
 
     {visibleCategories.length > 1 && (
-      <div class="category-tabs" role="tablist">
+      <div class="category-tabs" role="group" aria-label="Nach Thema filtern">
+        <button type="button" class="category-tab" data-category="alle" aria-pressed="true">Alle</button>
         {visibleCategories.map((cat) => (
-          <button class="category-tab" data-category={cat} role="tab">
+          <button type="button" class="category-tab" data-category={cat} aria-pressed="false">
             {categoryLabels[cat]}
           </button>
         ))}
@@ -131,26 +141,25 @@ const priceModelLabels: Record<AddOnPriceModel, string> = {
 <script>
   import { track } from '../../utils/analytics/track';
 
-  // Kategorie-Tab-Filter
-  const tabs = document.querySelectorAll<HTMLButtonElement>('.category-tab');
-  const cards = document.querySelectorAll<HTMLElement>('.addon-card');
-  let activeFilter: string | null = null;
+  // Kategorie-Filter. `aria-pressed` ist der einzige Zustand: Aussehen, Ansage und Logik lesen dasselbe.
+  // Je Sektion getrennt, sonst blendet der Filter der einen die Karten der anderen aus.
+  document.querySelectorAll<HTMLElement>('.addons-section').forEach((sektion) => {
+    const knoepfe = sektion.querySelectorAll<HTMLButtonElement>('.category-tab');
+    const karten = sektion.querySelectorAll<HTMLElement>('.addon-card');
 
-  tabs.forEach((tab) => {
-    tab.addEventListener('click', () => {
-      const cat = tab.dataset.category!;
-      if (activeFilter === cat) {
-        // Toggle off
-        activeFilter = null;
-        tabs.forEach((t) => t.classList.remove('active'));
-        cards.forEach((c) => (c.style.display = ''));
-      } else {
-        activeFilter = cat;
-        tabs.forEach((t) => t.classList.toggle('active', t.dataset.category === cat));
-        cards.forEach((c) => {
-          c.style.display = c.dataset.category === cat ? '' : 'none';
-        });
-      }
+    const zeige = (thema: string) => {
+      knoepfe.forEach((k) => k.setAttribute('aria-pressed', String(k.dataset.category === thema)));
+      karten.forEach((k) => {
+        k.style.display = thema === 'alle' || k.dataset.category === thema ? '' : 'none';
+      });
+    };
+
+    knoepfe.forEach((knopf) => {
+      knopf.addEventListener('click', () => {
+        // Zweiter Klick auf das aktive Thema führt zurück zu „Alle“, wie bisher.
+        const schonAktiv = knopf.getAttribute('aria-pressed') === 'true';
+        zeige(schonAktiv ? 'alle' : (knopf.dataset.category ?? 'alle'));
+      });
     });
   });
 
@@ -196,7 +205,7 @@ const priceModelLabels: Record<AddOnPriceModel, string> = {
     transition: background 0.15s, border-color 0.15s, color 0.15s;
   }
   .category-tab:hover { border-color: var(--color-primary); }
-  .category-tab.active {
+  .category-tab[aria-pressed='true'] {
     background: var(--color-primary);
     color: white;
     border-color: var(--color-primary);

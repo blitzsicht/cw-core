@@ -155,10 +155,15 @@ import AddOnsSection from '@cw/core/components/blocks/AddOnsSection.astro';
 
 ### Kategorie-Filter
 
-Wenn mehr als 1 Kategorie vorhanden ist, werden automatisch Tab-Buttons gerendert:
-**Termin-Buchung · Content · SEO & AI · Rechtliches · Support**
+Wenn mehr als 1 Kategorie vorhanden ist, werden automatisch Filterknöpfe gerendert:
+**Alle · Termin-Buchung · Content · SEO & AI · Rechtliches · Support**
 
-Click toggelt den Filter (1x = aktivieren, nochmal = zurücksetzen).
+Am Anfang ist „Alle“ aktiv. Ein Klick auf ein Thema blendet die übrigen Karten aus, „Alle“ oder ein zweiter Klick auf
+dasselbe Thema zeigt wieder alles. Der aktive Knopf trägt `aria-pressed="true"`, daran hängt auch das Aussehen. Jede
+Sektion filtert nur ihre eigenen Karten.
+
+Die Sektion hat die id `addons` (Link `/pakete#addons`). Bei zwei Sektionen auf einer Seite der zweiten per `id="…"` eine
+eigene geben.
 
 Single-Category-Modus via Prop:
 

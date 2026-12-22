@@ -51,7 +51,7 @@ eine Oberfläche voraus, die unsere Seiten nicht haben, **Zier** = Schmuck ohne 
 | hold to confirm | Knopf gedrückt halten, Füllung läuft | Endgültiges wie Löschen · nie zum Absenden einer Anfrage | ? | Bestätigungsdialog als Ersatz · Leertaste halten | App |
 | toggle squash | Schalterknopf staucht sich beim Umlegen | Sofort wirksame Einstellung · nicht für Formularfelder mit Absenden | ? | ohne Stauchen umlegen · `role="switch"` | App |
 | origin-aware menu (auch: origin-aware popover) | Menü wächst aus seinem Auslöser | Dropdowns und Popover · nicht bei Modalfenstern | ✗ in `src/components/layout/Header.astro` (nur Links und Burger) | nur einblenden · Escape schließt, Fokus zurück | Website, sobald es ein Dropdown gibt |
-| tab pill glide (auch: sliding tab indicator) | Markierung gleitet zum gewählten Reiter | 2 bis 5 Reiter · nicht bei umbrechender Reiterzeile | ~ `src/components/blocks/AddOnsSection.astro` hat Reiter, die Markierung springt. `aria-selected` und Pfeiltasten: bei Suche nicht gefunden | Markierung springt · Pfeiltasten | Website |
+| tab pill glide (auch: sliding tab indicator) | Markierung gleitet zum gewählten Reiter | 2 bis 5 Reiter · nicht bei umbrechender Reiterzeile | ✗ Echte Reiter gibt es nicht. `src/components/blocks/AddOnsSection.astro` hat Filterknöpfe (`aria-pressed`); sie brechen am Handy um, deshalb springt die Markierung | Markierung springt · Pfeiltasten | Website |
 | search expand | Lupe klappt zum Suchfeld auf | Seiten mit Suche · ohne Suche sinnlos | ? | Feld sofort offen · Fokus ins Feld | App |
 | magnetic button | Knopf zieht zum Mauszeiger | Genau eine Hauptaktion · nicht an jedem Knopf | ✓ `src/components/motion/MagneticButton.astro` | aus · Tastatur unberührt, nur Maus | Website, sparsam |
 
@@ -151,13 +151,14 @@ Zum Nachschlagen beim Beschreiben. Die Spalte „Sag es so“ ist die Alltagsbes
 | layout thrashing | Skript misst und schreibt im Wechsel, es ruckelt |
 
 Faustregel: Je öfter jemand eine Bewegung sieht, desto kürzer und leiser muss sie sein. Animiert werden `transform`
-und `opacity`, nicht Höhe, Breite oder Position.
+und `opacity`, nicht Höhe, Breite oder Position. Eine Ausnahme: `<details>` aufklappen. Dort ist die Höhe die Aussage,
+der Weg steht einmal in `src/styles/aufklappen.css`.
 
 ## Komponenten
 
 | Name | Bedeutung | Stand |
 |---|---|---|
-| accordion | aufklappbare Fragen | ✓ `src/components/blocks/FAQHonest.astro` (klappt weich auf), `src/components/blocks/FAQ.astro` (springt, nur der Pfeil dreht sich) |
+| accordion | aufklappbare Fragen | ✓ `src/components/blocks/FAQ.astro`, `src/components/blocks/FAQHonest.astro`. Beide klappen in Chrome, Safari und Firefox weich auf; Safari klappt sofort zu |
 | breadcrumbs | Pfad zur aktuellen Seite | ✓ `src/components/blocks/Breadcrumbs.astro` |
 | table of contents | Sprungliste der Abschnitte | ✓ `src/components/blocks/PageTOC.astro` |
 | sticky CTA | Knopf, der beim Scrollen bleibt | ✓ `src/components/blocks/StickyMobileCTA.astro` |

@@ -31,6 +31,8 @@ Port 4322 (Customer-Sites laufen auf 4321 — keine Kollision).
 | `/price-transparency` | PriceTransparency |
 | `/local-proof-map` | LocalProofMap |
 | `/faq-honest` | FAQHonest |
+| `/faq` | FAQ und FAQHonest, weiches Aufklappen |
+| `/addons-filter` | AddOnsSection, zwei Sektionen mit Filter |
 
 ## Konvention
 

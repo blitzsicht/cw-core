@@ -22,7 +22,11 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     trace: 'retain-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    // Nur für das Aufklappen: Dort unterscheiden sich die Browser, und auf iPhones läuft nur WebKit.
+    { name: 'webkit', testMatch: /faq-filter\.spec\.ts$/, use: { ...devices['Desktop Safari'] } },
+  ],
   webServer: {
     command: `pnpm exec serve ../examples/dist -l ${PORT} --no-clipboard`,
     url: `http://localhost:${PORT}/kontakt/`,

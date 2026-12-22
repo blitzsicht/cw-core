@@ -22,6 +22,25 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 
 ---
 
+## [Unreleased]
+
+- [kunde:sichtbar] Antworten in den häufigen Fragen klappen jetzt weich auf, statt aufzuspringen, auch auf iPhones.
+
+**Feature:** FAQ klappt weich auf, der Filter der Zusatzleistungen meldet seinen Zustand
+
+- **Aufklappen**: neue Datei `src/styles/aufklappen.css`, genutzt von `FAQ` und `FAQHonest`. Ohne JavaScript, bei
+  „Bewegung reduzieren“ ohne Übergang. Eigene `<details>` im Kundenrepo: Datei importieren, `data-aufklappen` an das
+  `<details>`, Inhalt in `<div class="aufklappen-rahmen">`.
+- **FAQHonest** nutzte bisher `interpolate-size`. Das kann nur Chromium, in Safari und Firefox sprang die Antwort weiter.
+- **AddOnsSection**: Die Knöpfe gaben sich als Reiter aus und meldeten Screenreadern nicht, welches Thema aktiv ist. Jetzt
+  sind es Filterknöpfe mit `aria-pressed` und einem Knopf „Alle“. Bei zwei Sektionen auf einer Seite filtert jede nur ihre
+  eigenen Karten. Neue Prop `id` (Standard `addons`), damit `/pakete#addons` ankommt.
+- **Tests**: `tests/blocks/addons-filter.test.js` (5) und `e2e/faq-filter.spec.ts` (9, je in Chromium und WebKit).
+
+**Migrations-Hinweis:** Wer `.category-tab.active` überschreibt, nimmt `.category-tab[aria-pressed='true']`. Wer
+`.faq-item > .faq-answer` schreibt, lässt das `>` weg, dazwischen steht jetzt der Rahmen. In der Flotte tut das am
+22.12.2026 keine Seite.
+
 ## v0.204.0 (2026-12-22)
 
 - [kunde] Anfragen über das Kontaktformular kommen auch dann an, wenn ein beteiligter Dienst kurz ausfällt.

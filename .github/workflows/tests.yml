@@ -70,7 +70,7 @@ jobs:
 
       # Die Zaehlzeile ("# tests 665") muss im Log stehen. Ein gruener Haken
       # allein sagt nicht, ob ueberhaupt etwas lief.
-      - name: pnpm test (2036 Fälle erwartet, Stand 22.12.2026)
+      - name: pnpm test (2041 Fälle erwartet, Stand 23.12.2026)
         run: pnpm test
         env:
           # Fehlt segno trotzdem, wird der QR-Test rot statt übersprungen.
@@ -205,20 +205,28 @@ jobs:
       - run: pnpm install --frozen-lockfile
         working-directory: e2e
 
-      - run: pnpm exec playwright install --with-deps chromium
+      # WebKit nur für faq-filter.spec.ts: Das Aufklappen sprang auf iPhones, in Chromium fiel es nicht auf.
+      - run: pnpm exec playwright install --with-deps chromium webkit
         working-directory: e2e
 
       - run: pnpm --dir examples build
 
       # 7 Formular-Tests + 12 Turnstile (cw-core#324, #328) + 4 ScrollProgress (kein scrollHeight beim Laden, Startwert im Rückfall, 09.11.2026)
       # + 11 Selbsttest-Baustein (selbsttest.spec.ts, 22.12.2026, ops#1481)
-      - name: Formulare absenden, ScrollProgress und Selbsttest (34 Tests erwartet)
+      # + 18 Aufklappen und Filter (faq-filter.spec.ts, 9 Tests je in Chromium und WebKit, 23.12.2026)
+      - name: Formulare absenden, ScrollProgress, Selbsttest, Aufklappen und Filter (52 Tests erwartet)
         working-directory: e2e
         run: |
           set -euo pipefail
           pnpm exec playwright test | tee ausgabe.txt
           ANZAHL=$(grep -oE '[0-9]+ passed' ausgabe.txt | grep -oE '[0-9]+' || echo 0)
-          if [ "${ANZAHL:-0}" -ne 34 ]; then
-            echo "::error::Erwartet waren 34 bestandene Tests, gezählt: $ANZAHL"
+          if [ "${ANZAHL:-0}" -ne 52 ]; then
+            echo "::error::Erwartet waren 52 bestandene Tests, gezählt: $ANZAHL"
+            exit 1
+          fi
+          # Die Summe allein sagt nicht, ob WebKit dabei war.
+          WEBKIT=$(grep -c '\[webkit\] › faq-filter' ausgabe.txt || true)
+          if [ "${WEBKIT:-0}" -ne 9 ]; then
+            echo "::error::Erwartet waren 9 Tests in WebKit, gezählt: $WEBKIT"
             exit 1
           fi

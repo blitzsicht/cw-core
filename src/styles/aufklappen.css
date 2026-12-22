@@ -1,0 +1,47 @@
+/**
+ * @cw/core – aufklappen.css
+ *
+ * Weicher Höhenübergang für `<details>`, in Chrome, Safari und Firefox, ohne JavaScript.
+ *
+ *   import '@cw/core/styles/aufklappen.css';
+ *
+ *   <details data-aufklappen>
+ *     <summary>Frage</summary>
+ *     <div class="aufklappen-rahmen"> … Antwort, Innenabstand hier drin … </div>
+ *   </details>
+ *
+ * Warum ein Raster und nicht `interpolate-size`: Das kann nur Chromium. In Safari und Firefox sprang
+ * die Antwort weiter auf (gemessen 22.12.2026: Chromium 151 14 Zwischenstufen, WebKit 26.5 und
+ * Firefox 153 keine). Der Weg von `0fr` nach `1fr` läuft in allen dreien.
+ *
+ * Warum der Rahmen: Die Zeile kann nur auf 0 schrumpfen, wenn ihr Kind es darf. Ein Innenabstand
+ * direkt am Kind bleibt stehen, in Safari als leerer Streifen beim Zuklappen. Deshalb trägt der
+ * Rahmen selbst keinen Abstand, der gehört an das Element darin.
+ *
+ * `content-visibility` läuft mit `allow-discrete` mit, sonst ist der Inhalt beim Zuklappen sofort weg.
+ * Safari klappt trotzdem sofort zu; das ist der Stand von vorher.
+ *
+ * Dauer und Kurve haben Rückfallwerte: Ohne `tokens-base.css` wäre die Variable leer, damit die ganze
+ * `transition` ungültig, und die Antwort spränge wieder.
+ *
+ * Alles steht hinter der Abfrage. Wer weniger Bewegung eingestellt hat oder einen älteren Browser
+ * nutzt, bekommt das gewöhnliche `<details>`.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  @supports selector(::details-content) {
+    details[data-aufklappen]::details-content {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition:
+        grid-template-rows var(--motion-duration-fast, 0.25s) var(--motion-ease-press, cubic-bezier(0.16, 1, 0.3, 1)),
+        content-visibility var(--motion-duration-fast, 0.25s) allow-discrete;
+    }
+    details[data-aufklappen][open]::details-content {
+      grid-template-rows: 1fr;
+    }
+    details[data-aufklappen] > .aufklappen-rahmen {
+      min-height: 0;
+      overflow: hidden;
+    }
+  }
+}

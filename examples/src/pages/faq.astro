@@ -1,0 +1,52 @@
+---
+/**
+ * Beispiel- und Testseite für das weiche Aufklappen (`src/styles/aufklappen.css`).
+ * `e2e/faq-filter.spec.ts` misst hier in Chromium und WebKit. Die Seite lädt bewusst KEIN
+ * `tokens-base.css`: So fällt auf, wenn der Regel die Rückfallwerte für Dauer und Kurve fehlen.
+ */
+import ExampleLayout from '../layouts/ExampleLayout.astro';
+import FAQ from '@cw/core/components/blocks/FAQ.astro';
+import FAQHonest from '@cw/core/components/blocks/FAQHonest.astro';
+
+const lang =
+  'Bei Standardfällen zwei bis vier Stunden vor Ort: Anfahrt, Diagnose, Behebung. Komplexe Fälle brauchen einen zweiten Termin nach der Materialbestellung, in der Regel innerhalb von 48 Stunden. Die voraussichtliche Dauer nennen wir nach dem ersten Termin, bevor Kosten entstehen.';
+---
+<ExampleLayout
+  title="FAQ"
+  description="Akkordeon mit weichem Aufklappen in Chrome, Safari und Firefox. Es ist immer höchstens eine Antwort offen."
+>
+  <div id="faq-einfach">
+    <FAQ
+      items={[
+        { q: 'Wie lange dauert die Reparatur?', a: `${lang} ${lang}` },
+        { q: 'Wie erreiche ich den Notdienst?', a: `Rund um die Uhr unter 0941 1234567. ${lang}` },
+        { q: 'Was kostet die Anfahrt?', a: lang },
+      ]}
+    />
+  </div>
+
+  <div id="faq-ehrlich">
+    <FAQHonest
+      heading="Ehrliche Antworten"
+      items={[
+        { q: 'Kommt ihr auch sonntags?', a: `${lang}\n\n${lang}` },
+        { q: 'Gibt es Festpreise?', a: lang },
+      ]}
+    />
+  </div>
+
+  <div class="example-section">
+    <h2>Code</h2>
+    <pre>{`<FAQ items={siteData.faqs} />
+
+<!-- Eigene Aufklapper: dieselbe Regel, zwei Zutaten -->
+import '@cw/core/styles/aufklappen.css';
+
+<details data-aufklappen>
+  <summary>Frage</summary>
+  <div class="aufklappen-rahmen">
+    <p>Antwort</p>
+  </div>
+</details>`}</pre>
+  </div>
+</ExampleLayout>
