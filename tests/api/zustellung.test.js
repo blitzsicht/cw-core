@@ -234,7 +234,7 @@ test('Rate-Limit-Dienst antwortet mit Fehler → Besucher wird nicht gesperrt', 
   assert.equal((await lauf({ env, upstash: () => antwort(200, [{ result: 99 }, { result: 0 }]) })).status, 429, 'echte Sperre bleibt');
 });
 
-test('alles hängt wirklich: Alarm und Antwort kommen innerhalb von 15 s', { timeout: 20_000 }, async () => {
+test('alles hängt wirklich: Alarm und Antwort kommen innerhalb von 15 s', { timeout: 20_000 }, async (t) => {
   for (const [k, v] of Object.entries({ ...ENV, KV_REST_API_URL: 'https://upstash.test', KV_REST_API_TOKEN: 'k' })) process.env[k] = v;
   /** @type {string[]} */ const ziele = [];
   globalThis.fetch = /** @type {any} */ ((/** @type {any} */ u, /** @type {any} */ i) => {
@@ -245,10 +245,10 @@ test('alles hängt wirklich: Alarm und Antwort kommen innerhalb von 15 s', { tim
   let status = 0;
   const res = { status(/** @type {number} */ c) { status = c; return this; }, json() { return this; }, setHeader() {} };
   const lebendig = setInterval(() => {}, 1000); // AbortSignal.timeout hält Node nicht am Leben
+  t.after(() => clearInterval(lebendig)); // auch im Fehlerfall, sonst hängt der ganze Lauf statt rot zu werden
   const start = Date.now();
   await createContactHandler({ allowedOrigins: [O], fromName: 'K', subject: 'A' })(
     { method: 'POST', url: '/api/contact', body: ANFRAGE, headers: { origin: O, 'x-vercel-forwarded-for': '10.8.0.1' } }, res);
-  clearInterval(lebendig);
   assert.equal(status, 500);
   assert.ok(ziele.includes('api.telegram.org'));
   assert.equal(ziele.filter((z) => z === 'g.de').length, 2, 'Störung und Mailausfall gemeldet');
@@ -360,15 +360,15 @@ test('Resend 409: fragt bis zum Budget weiter, die späte Zusage zählt', async 
   assert.deepEqual([r.status, r.resend.length], [200, 4]);
 });
 
-test('ein hängender Versuch verbraucht nicht das ganze Budget', { timeout: 5000 }, async () => {
+test('ein hängender Versuch verbraucht nicht das ganze Budget', { timeout: 5000 }, async (t) => {
   let n = 0;
   globalThis.fetch = /** @type {any} */ ((/** @type {any} */ _u, /** @type {any} */ i) => {
     n += 1;
     return n > 1 ? Promise.resolve(antwort(200)) : new Promise((_, nein) => i.signal.addEventListener('abort', () => nein(i.signal.reason)));
   });
   const lebendig = setInterval(() => {}, 100);
+  t.after(() => clearInterval(lebendig));
   const r = await sendeMail('k', { a: 1 }, { budgetMs: 2000, versuchMs: 100, pausen: [20] });
-  clearInterval(lebendig);
   assert.deepEqual([r.status, n], [200, 2]);
 });
 
