@@ -7,6 +7,13 @@
  *
  *   - Echte Radio-Gruppen in <fieldset>: Pfeiltasten und Screenreader funktionieren ohne Zutun.
  *   - Ohne JavaScript stehen alle Fragen untereinander, dazu ein Hinweis statt einer Auswertung.
+ *     Das gilt auch, wenn JavaScript an ist, das Skript aber nicht lief: Die Ansicht „eine Frage
+ *     nach der anderen“ hängt an `data-bereit`, das erst das Skript setzt, nicht an
+ *     `@media (scripting)` (Safari < 17 und Firefox < 113 kennen das Merkmal nicht).
+ *   - `method="dialog"` außerhalb eines <dialog>: Das Formular wird nie abgeschickt, auch nicht
+ *     mit Enter auf einer Antwort, bevor das Skript lief. Die Antworten landen in keiner URL.
+ *   - Das Skript steht `is:inline` direkt hinter dem Formular und läuft beim Einlesen, also vor
+ *     dem ersten Bild: Nichts springt, wenn `data-bereit` dazukommt.
  *   - Der Fokus wandert zur ersten Antwort bzw. zum Ergebnis, sonst steht er auf einem
  *     Knopf, der gerade verschwunden ist.
  *   - Unter Reduced Motion fällt die Bewegung weg, die Antwort (Balken, Karte) bleibt.
@@ -34,7 +41,7 @@ const { fragen, ergebnisse, bewegung = true } = Astro.props;
 const sortiert = [...ergebnisse].sort((a, b) => b.ab - a.ab);
 ---
 
-<form class:list={['selbsttest', { 'selbsttest--bewegt': bewegung }]} data-selbsttest novalidate>
+<form class:list={['selbsttest', { 'selbsttest--bewegt': bewegung }]} data-selbsttest method="dialog" novalidate>
   <div class="selbsttest-kopf">
     <p class="selbsttest-stand" data-stand>Frage 1 von {fragen.length}</p>
     <div class="selbsttest-balken" aria-hidden="true">
@@ -68,25 +75,24 @@ const sortiert = [...ergebnisse].sort((a, b) => b.ab - a.ab);
     <button type="button" class="selbsttest-zurueck" data-zurueck disabled>Zurück</button>
     <button type="submit" class="selbsttest-weiter" data-weiter>Weiter</button>
   </div>
-  <noscript><p>Die Auswertung braucht JavaScript. Die Fragen helfen auch ohne sie beim Sortieren.</p></noscript>
+  <p class="selbsttest-ohne-js">Die Auswertung braucht JavaScript. Die Fragen helfen auch ohne sie beim Sortieren.</p>
 </form>
 
-<script>
-  function starte(form: HTMLFormElement): void {
-    if (form.dataset.bereit) return;
-    form.dataset.bereit = '1';
+<script is:inline>
+  (function (form) {
+    if (!form || form.dataset.bereit) return;
 
-    const eins = <T extends HTMLElement>(s: string) => form.querySelector<T>(s)!;
-    const fragen = [...form.querySelectorAll<HTMLElement>('[data-frage]')];
-    const ergebnisse = [...form.querySelectorAll<HTMLElement>('[data-ergebnis]')];
+    const eins = (s) => form.querySelector(s);
+    const fragen = [...form.querySelectorAll('[data-frage]')];
+    const ergebnisse = [...form.querySelectorAll('[data-ergebnis]')];
     const stand = eins('[data-stand]');
     const balken = eins('[data-balken]');
     const hinweis = eins('[data-hinweis]');
-    const zurueck = eins<HTMLButtonElement>('[data-zurueck]');
-    const weiter = eins<HTMLButtonElement>('[data-weiter]');
+    const zurueck = eins('[data-zurueck]');
+    const weiter = eins('[data-weiter]');
     let nr = 0; // nr === fragen.length heißt: Ergebnis
 
-    const wahl = (f: HTMLElement) => f.querySelector<HTMLInputElement>('input:checked');
+    const wahl = (f) => f.querySelector('input:checked');
 
     const zeige = () => {
       form.dataset.gewechselt = '';
@@ -117,9 +123,9 @@ const sortiert = [...ergebnisse].sort((a, b) => b.ab - a.ab);
         zeige();
         return;
       }
-      if (!wahl(fragen[nr]!)) {
+      if (!wahl(fragen[nr])) {
         hinweis.textContent = 'Bitte wählen Sie eine Antwort.';
-        fragen[nr]!.querySelector('input')?.focus();
+        fragen[nr].querySelector('input')?.focus();
         return;
       }
       nr += 1;
@@ -129,9 +135,10 @@ const sortiert = [...ergebnisse].sort((a, b) => b.ab - a.ab);
       nr -= 1;
       zeige();
     });
-  }
 
-  document.querySelectorAll<HTMLFormElement>('[data-selbsttest]').forEach(starte);
+    // Zuletzt: Erst wenn alles verdrahtet ist, schaltet die Ansicht um.
+    form.dataset.bereit = '1';
+  })(document.currentScript?.previousElementSibling);
 </script>
 
 <style>
@@ -215,19 +222,17 @@ const sortiert = [...ergebnisse].sort((a, b) => b.ab - a.ab);
   .selbsttest-knoepfe button:disabled { visibility: hidden; }
   .selbsttest :focus-visible { outline: 3px solid var(--color-accent-dark); outline-offset: 2px; }
 
-  /* Nur wer JavaScript hat, bekommt eine Frage nach der anderen. Alle Karten liegen in derselben
+  /* Nur wo das Skript lief, gibt es eine Frage nach der anderen. Alle Karten liegen in derselben
      Rasterzelle: Die höchste gibt die Höhe vor, beim Wechsel springt nichts, bei keiner Textlänge.
      `visibility: hidden` nimmt die übrigen auch aus Tab-Reihenfolge und Screenreader. */
-  @media (scripting: enabled) {
-    .selbsttest-buehne { display: grid; align-items: start; }
-    .selbsttest-buehne > * { grid-area: 1 / 1; }
-    .selbsttest-frage:not([data-aktiv]) { visibility: hidden; }
-    .selbsttest-ergebnis[hidden] { display: block; visibility: hidden; }
-  }
-  @media (scripting: none) {
-    .selbsttest-kopf,
-    .selbsttest-knoepfe { display: none; }
-  }
+  .selbsttest[data-bereit] .selbsttest-buehne { display: grid; align-items: start; }
+  .selbsttest[data-bereit] .selbsttest-buehne > * { grid-area: 1 / 1; }
+  .selbsttest[data-bereit] .selbsttest-frage:not([data-aktiv]) { visibility: hidden; }
+  .selbsttest[data-bereit] .selbsttest-ergebnis[hidden] { display: block; visibility: hidden; }
+  .selbsttest[data-bereit] .selbsttest-ohne-js,
+  .selbsttest:not([data-bereit]) .selbsttest-kopf,
+  .selbsttest:not([data-bereit]) .selbsttest-knoepfe { display: none; }
+  .selbsttest-ohne-js { margin: 1rem 0 0; color: var(--color-text-muted); }
 
   .selbsttest--bewegt .selbsttest-balken span {
     transition: transform var(--motion-duration-fast) var(--motion-ease-out);

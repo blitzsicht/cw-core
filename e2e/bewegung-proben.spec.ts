@@ -33,6 +33,19 @@ const linie = (page: Page) =>
 const zweiFrames = (page: Page) =>
   page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
+/** Enter auf der ersten Antwort darf nichts abschicken: keine Anfrage, keine neue URL. */
+async function enterSchicktNichts(page: Page) {
+  const url = page.url();
+  const anfragen: string[] = [];
+  page.on('request', (r) => anfragen.push(r.url()));
+  const antwort = page.locator('[data-frage] input').first();
+  await antwort.check();
+  await antwort.press('Enter');
+  await page.waitForTimeout(500);
+  expect(anfragen).toEqual([]);
+  expect(page.url()).toBe(url);
+}
+
 test.describe('Scroll-Geschichte', () => {
   test.use({ viewport: { width: 390, height: 800 } });
 
@@ -87,6 +100,37 @@ test.describe('ohne JavaScript', () => {
     await expect(fragen).toHaveCount(3);
     for (const f of await fragen.all()) await expect(f).toBeVisible();
     await expect(page.locator('[data-weiter]')).toBeHidden();
+    await expect(page.locator('.selbsttest-ohne-js')).toBeVisible();
+  });
+
+  test('Selbsttest: Enter auf einer Antwort schickt nichts ab', async ({ page }) => {
+    // Ohne `method="dialog"` ginge ein GET mit ?frage-0=… raus, die Antworten stünden in der URL.
+    await page.goto(SELBSTTEST);
+    await enterSchicktNichts(page);
+  });
+});
+
+test.describe('Selbsttest, JavaScript an, Skript lief nicht', () => {
+  // Blockiertes oder fehlerhaftes Skript, oder ein Browser ohne `@media (scripting)`: Dann darf die
+  // Ansicht nicht auf „eine Frage“ schalten, sonst sind Frage 2 und 3 unerreichbar.
+  test('alle Fragen sichtbar, keine toten Knöpfe, nichts wird abgeschickt', async ({ page }) => {
+    let entfernt = false;
+    await page.route('**/selbsttest/', async (route) => {
+      const antwort = await route.fetch();
+      const html = await antwort.text();
+      const ohne = html.replace(/<script>(?:(?!<\/script>)[\s\S])*?currentScript[\s\S]*?<\/script>/, '');
+      entfernt = ohne !== html;
+      await route.fulfill({ response: antwort, body: ohne });
+    });
+    await page.goto(SELBSTTEST);
+    expect(entfernt, 'Selbsttest-Skript im HTML gefunden und entfernt').toBe(true);
+
+    const fragen = page.locator('[data-frage]');
+    await expect(fragen).toHaveCount(3);
+    for (const f of await fragen.all()) await expect(f).toBeVisible();
+    await expect(page.locator('[data-weiter]')).toBeHidden();
+    await expect(page.locator('.selbsttest-ohne-js')).toBeVisible();
+    await enterSchicktNichts(page);
   });
 });
 
@@ -98,6 +142,7 @@ test.describe('Selbsttest', () => {
     await page.emulateMedia({ reducedMotion });
     await page.goto(SELBSTTEST);
     await expect(page.locator('[data-frage]:visible')).toHaveCount(1);
+    await expect(page.locator('.selbsttest-ohne-js')).toBeHidden();
 
     // Ohne Antwort geht es nicht weiter, und der Hinweis steht im Status-Bereich.
     await page.locator('[data-weiter]').focus();
