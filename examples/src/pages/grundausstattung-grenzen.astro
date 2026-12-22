@@ -1,0 +1,66 @@
+---
+/**
+ * Laborseite Grundausstattung: Grenzfälle (Review cw-core#331, Befunde 2 und 5).
+ *
+ * - Ein Reveal, der höher als sechs Bildschirme ist, und einer, der ganz im untersten Zehntel
+ *   der Seite liegt, dürfen nicht warten: Der Beobachter (Schwelle 0,15, Rand unten 10 %)
+ *   meldet sie nie, sie blieben für immer unsichtbar.
+ * - Ein gewöhnlicher Reveal darunter wartet weiter (Gegenprobe).
+ * - `spaet` liegt 80 px über dem Seitenende: bei 800 px Bildschirmhöhe erreichbar (er wartet), bei
+ *   1600 px nicht mehr. Wird der Bildschirm nach dem Start höher, muss die Runtime ihn zeigen
+ *   (Review cw-core#331, Runde 2, Befund 1).
+ * - Bewusst OHNE `tokens-base.css`: Die Pause-Taste muss das Laufband trotzdem anhalten.
+ *
+ * Kein Layout, damit nach dem letzten Reveal nichts mehr kommt. Geprüft in
+ * `e2e/grundausstattung.spec.ts`.
+ */
+import ScrollReveal from '@cw/core/components/motion/ScrollReveal.astro';
+import Testimonials from '@cw/core/components/blocks/Testimonials.astro';
+
+const stimmen = [
+  { stars: 5, text: 'Die Seite war nach einer Woche online und lädt schnell.', name: 'Laborstimme A', role: 'Handwerk' },
+  { stars: 5, text: 'Endlich eine Seite, die auf dem Handy gut aussieht.', name: 'Laborstimme B', role: 'Praxis' },
+  { stars: 5, text: 'Anfragen kommen jetzt über das Formular statt per Telefon.', name: 'Laborstimme C', role: 'Dienstleistung' },
+  { stars: 5, text: 'Wir können Texte selbst ändern, ohne jemanden zu fragen.', name: 'Laborstimme D', role: 'Verein' },
+];
+---
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width" />
+  <title>Labor Grundausstattung: Grenzfälle — cw-core Examples</title>
+  <meta name="description" content="Sehr hoher Reveal, Reveal am Seitenende, Pause-Taste ohne tokens-base.css." />
+</head>
+<body>
+  <div class="erster"><h1>Grenzfälle</h1></div>
+  <div data-labor="normal">
+    <ScrollReveal><div class="normal">Gewöhnlicher Reveal: wartet.</div></ScrollReveal>
+  </div>
+  <div data-labor="hoch">
+    <ScrollReveal><div class="hoch">Höher als sechs Bildschirme: darf nicht warten.</div></ScrollReveal>
+  </div>
+  <div data-labor="laufband">
+    <Testimonials items={stimmen} heading="Laufband ohne tokens-base" subheading="Die Taste bringt ihre Regel selbst mit." />
+  </div>
+  <div class="luecke"></div>
+  <div data-labor="spaet">
+    <ScrollReveal><div class="spaet">80 px über dem Ende: wartet, bis der Bildschirm höher wird.</div></ScrollReveal>
+  </div>
+  <div class="spaet-abstand"></div>
+  <div data-labor="ende">
+    <ScrollReveal><div class="ende">Ganz unten: darf nicht warten.</div></ScrollReveal>
+  </div>
+</body>
+</html>
+
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; }
+  .erster { min-height: 100vh; padding: 1rem; }
+  .normal { height: 400px; background: #f1f5f9; }
+  .hoch { height: 700vh; background: #e2e8f0; }
+  .luecke { height: 100vh; }
+  .ende { height: 40px; background: #fef3c7; }
+  .spaet { height: 40px; background: #dcfce7; }
+  .spaet-abstand { height: 40px; }
+</style>

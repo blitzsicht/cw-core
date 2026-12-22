@@ -252,19 +252,36 @@ h1, h2, h3, h4, h5, h6 {
  *
  * Fehlerrichtung: Ein Browser, der `scripting` nicht kennt, verwirft den
  * ganzen Block. Reveals bleiben dann sichtbar. Das ist die richtige Seite,
- * auf der man irren will. */
+ * auf der man irren will.
+ *
+ * UMGEDREHT SEIT blitzsicht-ops#1479 (22.12.2026)
+ * -----------------------------------------------
+ * Der Vorzustand hängt nicht mehr am Element, sondern an `[data-motion-wartet]`,
+ * und das setzt `motion-runtime.ts` beim Start nur an Elemente UNTERHALB des
+ * ersten Bildschirms. Vorher war jeder Reveal ab dem ersten Bild unsichtbar, bis
+ * das Skript lief: gedrosselt ~1 s (cw-core#259), +151 ms LCP für eine einzige
+ * Einblendung oben (Probe 3).
+ *
+ * Bei einem Zustandswechsel gilt der Übergang des NEUEN Zustands. Deshalb steht
+ * die `transition` am Element (Einblenden animiert) und der Wartezustand hat
+ * `transition-property: none`: Das Verstecken beim Start springt, statt unterhalb
+ * des Bildschirms 0,6 s lang auszublenden. `none` statt der Kurzschreibweise,
+ * weil ScrollReveal `transition-duration` inline setzt (`duration`). */
 @media (scripting: enabled) {
   [data-motion-reveal] {
-    opacity: 0;
-    will-change: opacity, transform;
     transition: opacity var(--motion-duration-base) var(--motion-ease-out),
                 transform var(--motion-duration-base) var(--motion-ease-out);
   }
-  [data-motion-reveal="up"]    { transform: translate3d(0, 2rem, 0); }
-  [data-motion-reveal="down"]  { transform: translate3d(0, -2rem, 0); }
-  [data-motion-reveal="left"]  { transform: translate3d(2rem, 0, 0); }
-  [data-motion-reveal="right"] { transform: translate3d(-2rem, 0, 0); }
-  [data-motion-reveal="zoom"]  { transform: scale(0.92); }
+  [data-motion-reveal][data-motion-wartet] {
+    opacity: 0;
+    will-change: opacity, transform;
+    transition-property: none;
+  }
+  [data-motion-reveal="up"][data-motion-wartet]    { transform: translate3d(0, 2rem, 0); }
+  [data-motion-reveal="down"][data-motion-wartet]  { transform: translate3d(0, -2rem, 0); }
+  [data-motion-reveal="left"][data-motion-wartet]  { transform: translate3d(2rem, 0, 0); }
+  [data-motion-reveal="right"][data-motion-wartet] { transform: translate3d(-2rem, 0, 0); }
+  [data-motion-reveal="zoom"][data-motion-wartet]  { transform: scale(0.92); }
 }
 [data-motion-reveal].is-visible {
   opacity: 1;
@@ -289,19 +306,23 @@ h1, h2, h3, h4, h5, h6 {
  * Bedingung blieben die Kinder ohne JavaScript dauerhaft unsichtbar. */
 @media (scripting: enabled) {
   [data-motion-stagger] > * {
-    opacity: 0;
-    will-change: opacity, transform;
     transition: opacity var(--motion-duration-base) var(--motion-ease-out),
                 transform var(--motion-duration-base) var(--motion-ease-out);
     transition-delay: calc(
       var(--stagger-start, 0s) + var(--stagger-i, 0) * var(--stagger-gap, var(--motion-stagger))
     );
   }
-  [data-motion-stagger="up"]    > * { transform: translate3d(0, 2rem, 0); }
-  [data-motion-stagger="down"]  > * { transform: translate3d(0, -2rem, 0); }
-  [data-motion-stagger="left"]  > * { transform: translate3d(2rem, 0, 0); }
-  [data-motion-stagger="right"] > * { transform: translate3d(-2rem, 0, 0); }
-  [data-motion-stagger="zoom"]  > * { transform: scale(0.92); }
+  /* Vorzustand nur unterhalb des ersten Bildschirms, siehe „UMGEDREHT“ oben. */
+  [data-motion-stagger][data-motion-wartet] > * {
+    opacity: 0;
+    will-change: opacity, transform;
+    transition-property: none;
+  }
+  [data-motion-stagger="up"][data-motion-wartet]    > * { transform: translate3d(0, 2rem, 0); }
+  [data-motion-stagger="down"][data-motion-wartet]  > * { transform: translate3d(0, -2rem, 0); }
+  [data-motion-stagger="left"][data-motion-wartet]  > * { transform: translate3d(2rem, 0, 0); }
+  [data-motion-stagger="right"][data-motion-wartet] > * { transform: translate3d(-2rem, 0, 0); }
+  [data-motion-stagger="zoom"][data-motion-wartet]  > * { transform: scale(0.92); }
 
   /* Laufende Nummer je Kind. CSS kann nicht zaehlen, also steht die Leiter
    * hier — gedeckelt bei 24, danach laufen alle weiteren gemeinsam los. Eine
@@ -336,6 +357,27 @@ h1, h2, h3, h4, h5, h6 {
   opacity: 1;
   transform: translate3d(0, 0, 0) scale(1);
   will-change: auto;
+}
+
+/* Sprungmarke: Ziel und wartende Vorfahren ohne Übergang zeigen, sonst landet
+ * der Sprung 32 px daneben (cw-core#259, Punkt 2). Setzt motion-runtime.ts für
+ * zwei Frames. */
+[data-motion-sofort],
+[data-motion-sofort] > *,
+[data-motion-sofort] [data-motion-text-unit] {
+  transition: none !important;
+}
+
+/* Druck: Was beim Drucken noch wartet, käme sonst als leere Seite heraus
+ * (cw-core#259, Punkt 1: /forschung S. 3–4 leer, 321 nicht-weiße Pixel). */
+@media print {
+  [data-motion-reveal],
+  [data-motion-stagger] > *,
+  [data-motion-text-unit] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
 }
 
 /* Scroll progress bar utility used by ScrollProgress. */
@@ -511,8 +553,10 @@ h1, h2, h3, h4, h5, h6 {
 /* Respect user preferences — hard-disable every motion primitive. */
 @media (prefers-reduced-motion: reduce) {
   [data-motion-reveal],
+  [data-motion-reveal][data-motion-wartet],
   [data-motion-reveal].is-visible,
   [data-motion-stagger] > *,
+  [data-motion-stagger][data-motion-wartet] > *,
   [data-motion-stagger].is-visible > * {
     opacity: 1;
     transform: none;

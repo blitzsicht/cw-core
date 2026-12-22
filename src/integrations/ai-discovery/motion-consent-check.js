@@ -74,10 +74,16 @@ export const IMPORT_ONLY_MOTION = Object.freeze(['ScrollReveal', 'CountUp', 'Ful
  * Kunde nicht schon bestellt hätte: sie kommt nur mit, wenn eine echte
  * Motion-Komponente sie rendert.
  *
+ * `BewegungPause.astro` ist das Gegenteil einer Motion-Komponente: eine Taste,
+ * die Bewegung im Abschnitt anhält (WCAG 2.2.2, blitzsicht-ops#1479). Sie kommt
+ * mit den Laufbändern (Testimonials, KundenfeedbackSection), die der Kunde
+ * bestellt hat, und bewegt selbst nichts. Eine Einwilligung für eine Pause-Taste
+ * zu verlangen, hieße, Barrierefreiheit abbestellbar zu machen.
+ *
  * Diese Liste ist bewusst kurz zu halten. Wer hier etwas einträgt, nimmt es
  * dem Consent-Guard aus dem Blick.
  */
-export const NON_VISUAL_MOTION = Object.freeze(['MotionRuntime']);
+export const NON_VISUAL_MOTION = Object.freeze(['MotionRuntime', 'BewegungPause']);
 
 /**
  * Entfernt `<style>`- und `<script>`-Blöcke samt Inhalt.

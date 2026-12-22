@@ -1,0 +1,50 @@
+---
+/**
+ * Laborseite Grundausstattung mit Astros ClientRouter (Review cw-core#331, Befund 1).
+ *
+ * ClientRouter ruft bei jedem Link derselben Seite `preventDefault()` auf und springt per
+ * `pushState` + `location.href`, ohne `hashchange`. Ein Klick-Handler in der Bubble-Phase sähe
+ * den Klick als erledigt an, und das wartende Ziel landete 32 px daneben (cw-core#259).
+ * Kein Kunde nutzt ClientRouter heute (0 von 35 Repos, 22.12.2026), die Runtime unterstützt ihn
+ * aber (`astro:page-load`). Geprüft in `e2e/grundausstattung.spec.ts`.
+ *
+ * Der Link „Seitenwechsel“ lädt dieselbe Seite mit `?zwei` über den Router: Danach darf kein
+ * ausgetauschtes Element mehr beobachtet werden (Review cw-core#331, Runde 2, Befund 3).
+ */
+import { ClientRouter } from 'astro:transitions';
+import ScrollReveal from '@cw/core/components/motion/ScrollReveal.astro';
+import '@cw/core/styles/tokens-base.css';
+---
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width" />
+  <title>Labor Grundausstattung mit ClientRouter — cw-core Examples</title>
+  <meta name="description" content="Sprungmarke auf ein wartendes Ziel, wenn Astros ClientRouter den Klick übernimmt." />
+  <ClientRouter />
+</head>
+<body>
+  <div class="leiste">Labor Grundausstattung · ClientRouter</div>
+  <div class="erster" data-labor="hero">
+    <h1>Sprungmarke mit ClientRouter</h1>
+    <a href="#ziel">Zum Sprungziel</a>
+    <a href="?zwei" data-labor="wechsel">Seitenwechsel (Router tauscht das Markup)</a>
+  </div>
+  <ScrollReveal>
+    <section id="ziel" class="ziel">
+      <h2>Sprungziel</h2>
+      <p>Muss nach dem Sprung genau unter der Leiste stehen, nicht 32 px tiefer.</p>
+    </section>
+  </ScrollReveal>
+  <div class="rest">Ende der Laborseite</div>
+</body>
+</html>
+
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; }
+  .leiste { position: sticky; top: 0; z-index: 10; height: 64px; display: flex; align-items: center; padding-inline: 1rem; background: #1d1e3b; color: #fff; }
+  .erster { min-height: 150vh; padding: 2rem 1rem; }
+  .ziel { scroll-margin-top: 80px; margin: 0 1rem; padding: 1rem; border: 2px dashed #ef7612; }
+  .rest { min-height: 150vh; padding: 2rem 1rem; }
+</style>

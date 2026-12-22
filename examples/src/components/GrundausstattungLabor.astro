@@ -1,0 +1,179 @@
+---
+/**
+ * Laborseite Grundausstattung (blitzsicht-ops#1479) in drei Fassungen mit
+ * gleichem Inhalt:
+ *
+ *   grund   — wie Kunden sie ab v0.205.0 bekommen: Reveal, Staffel, TextReveal,
+ *             Laufband mit Pause-Taste. Der Hero steckt bewusst in einem
+ *             ScrollReveal: Er darf trotzdem nie warten.
+ *   null    — derselbe Inhalt ohne jede Bewegung. Messlatte für LCP/CLS/INP.
+ *   schwer  — Gegenprobe: Hero mit `data-motion-wartet` schon im HTML, also
+ *             das Verhalten bis v0.204.0: unsichtbar, bis das Skript läuft, dann
+ *             0,6 s Einblenden (die Runtime nimmt `wartet` im ersten Bildschirm
+ *             zurück). Jede Messung muss hier schlechter ausfallen, sonst misst
+ *             sie nichts.
+ *
+ * Gemessen wird mit `e2e/grundausstattung.spec.ts` (CI) und mit Lighthouse
+ * mobil, 9 Läufe je Fassung (Messwerte im PR, nicht in der CI).
+ */
+import ScrollReveal from '@cw/core/components/motion/ScrollReveal.astro';
+import StaggerGroup from '@cw/core/components/motion/StaggerGroup.astro';
+import TextReveal from '@cw/core/components/motion/TextReveal.astro';
+import Testimonials from '@cw/core/components/blocks/Testimonials.astro';
+import '@cw/core/styles/tokens-base.css';
+
+interface Props {
+  fassung: 'grund' | 'null' | 'schwer';
+}
+
+const { fassung } = Astro.props;
+const bewegt = fassung !== 'null';
+
+const karten = [
+  ['Druckpunkt', 'Knöpfe geben beim Drücken nach, auch unter Reduced Motion.'],
+  ['Quittung', 'Nach dem Absenden kommt eine sichtbare Bestätigung.'],
+  ['Einblenden', 'Nur unterhalb des ersten Bildschirms, nie oben.'],
+  ['Seitenwechsel', 'View Transitions aus tokens-base.css.'],
+  ['Pause', 'Jede Bewegung über 5 Sekunden lässt sich anhalten.'],
+  ['Messwert', 'LCP, CLS und INP gegen die Nullfassung.'],
+];
+
+const stimmen = [
+  { stars: 5, text: 'Die Seite war nach einer Woche online und lädt schnell.', name: 'Laborstimme A', role: 'Handwerk' },
+  { stars: 5, text: 'Endlich eine Seite, die auf dem Handy gut aussieht.', name: 'Laborstimme B', role: 'Praxis' },
+  { stars: 5, text: 'Anfragen kommen jetzt über das Formular statt per Telefon.', name: 'Laborstimme C', role: 'Dienstleistung' },
+  { stars: 5, text: 'Wir können Texte selbst ändern, ohne jemanden zu fragen.', name: 'Laborstimme D', role: 'Verein' },
+];
+---
+<div class="labor-leiste" data-labor-leiste>
+  Labor Grundausstattung · Fassung <strong data-labor-fassung>{fassung}</strong>
+</div>
+
+<!-- Erster Bildschirm -->
+<div data-labor="hero">
+  {fassung === 'schwer' ? (
+    <div data-motion-reveal="up" data-motion-wartet class="labor-hero">
+      <h2 class="labor-titel">Bewegung, die nie auf das Skript wartet</h2>
+      <p class="labor-text">Alles in diesem Bildschirm steht ab dem ersten Bild da. Eingeblendet wird nur, was weiter unten liegt.</p>
+      <a class="labor-link" href="#ziel">Zum Sprungziel</a>
+    </div>
+  ) : fassung === 'grund' ? (
+    <ScrollReveal class="labor-hero">
+      <TextReveal as="h2" class="labor-titel">Bewegung, die nie auf das Skript wartet</TextReveal>
+      <p class="labor-text">Alles in diesem Bildschirm steht ab dem ersten Bild da. Eingeblendet wird nur, was weiter unten liegt.</p>
+      <a class="labor-link" href="#ziel">Zum Sprungziel</a>
+    </ScrollReveal>
+  ) : (
+    <div class="labor-hero">
+      <h2 class="labor-titel">Bewegung, die nie auf das Skript wartet</h2>
+      <p class="labor-text">Alles in diesem Bildschirm steht ab dem ersten Bild da. Eingeblendet wird nur, was weiter unten liegt.</p>
+      <a class="labor-link" href="#ziel">Zum Sprungziel</a>
+    </div>
+  )}
+</div>
+
+<!-- Unterhalb des ersten Bildschirms -->
+<div class="labor-block" data-labor="unten-1">
+  {bewegt ? (
+    <ScrollReveal>
+      <h2>Einblenden unten</h2>
+      <p>Dieser Block liegt beim Laden unterhalb des Bildschirms und wartet, bis er ins Bild kommt.</p>
+    </ScrollReveal>
+  ) : (
+    <div>
+      <h2>Einblenden unten</h2>
+      <p>Dieser Block liegt beim Laden unterhalb des Bildschirms und wartet, bis er ins Bild kommt.</p>
+    </div>
+  )}
+</div>
+
+<div class="labor-block" data-labor="staffel">
+  {bewegt ? (
+    <StaggerGroup class="labor-karten">
+      {karten.map(([t, x]) => <div class="labor-karte"><strong>{t}</strong><p>{x}</p></div>)}
+    </StaggerGroup>
+  ) : (
+    <div class="labor-karten">
+      {karten.map(([t, x]) => <div class="labor-karte"><strong>{t}</strong><p>{x}</p></div>)}
+    </div>
+  )}
+</div>
+
+<div data-labor="laufband">
+  {bewegt ? (
+    <Testimonials items={stimmen} heading="Laufband mit Pause" subheading="Läuft länger als 5 Sekunden, also mit Taste." />
+  ) : (
+    <section class="labor-block">
+      <h2>Laufband mit Pause</h2>
+      <ul>{stimmen.map((s) => <li>{s.text} ({s.name})</li>)}</ul>
+    </section>
+  )}
+</div>
+
+<div class="labor-block" data-labor="text-unten">
+  {bewegt ? (
+    <TextReveal as="h2">Überschrift, die unten wartet</TextReveal>
+  ) : (
+    <h2>Überschrift, die unten wartet</h2>
+  )}
+</div>
+
+<div class="labor-block" data-labor="sprung">
+  {bewegt ? (
+    <ScrollReveal>
+      <section id="ziel" class="labor-ziel">
+        <h2>Sprungziel</h2>
+        <p>Muss nach dem Sprung genau unter der Leiste stehen, nicht 32 px tiefer.</p>
+      </section>
+    </ScrollReveal>
+  ) : (
+    <div>
+      <section id="ziel" class="labor-ziel">
+        <h2>Sprungziel</h2>
+        <p>Muss nach dem Sprung genau unter der Leiste stehen, nicht 32 px tiefer.</p>
+      </section>
+    </div>
+  )}
+</div>
+
+<div class="labor-ende">Ende der Laborseite</div>
+
+<style>
+  .labor-leiste {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    padding-inline: 1rem;
+    background: var(--color-primary);
+    color: #fff;
+    font-size: 0.875rem;
+  }
+  /* Füllt den ersten Bildschirm, damit „unten“ auf Desktop wie mobil wirklich unten liegt. */
+  [data-labor='hero'] { min-height: 100vh; }
+  .labor-hero { padding: 2rem 0; }
+  .labor-titel {
+    font-size: clamp(2rem, 6vw, 3.25rem);
+    line-height: 1.1;
+    color: var(--color-primary);
+    margin: 0 0 1rem;
+  }
+  .labor-text { font-size: 1.125rem; max-width: 40rem; }
+  .labor-link { color: var(--color-primary); font-weight: 600; }
+  .labor-block { min-height: 80vh; padding: 3rem 0; }
+  .labor-karten {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 1rem;
+  }
+  .labor-karte {
+    border: 1px solid var(--color-border);
+    border-radius: 0.75rem;
+    padding: 1.25rem;
+    background: #fff;
+  }
+  .labor-ziel { scroll-margin-top: 80px; padding: 1rem; border: 2px dashed var(--color-accent); }
+  .labor-ende { min-height: 100vh; padding-top: 2rem; color: var(--color-muted); }
+</style>

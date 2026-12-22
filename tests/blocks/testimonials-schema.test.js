@@ -64,6 +64,23 @@ function ohneLaufbandDauer(html) {
   return html.replace(/ style="--cw-testimonials-dauer-auto:[\d.]+s"/g, '');
 }
 
+/**
+ * Entfernt die Pause-Zeile über dem Band (`BewegungPause`, WCAG 2.2.2, blitzsicht-ops#1479).
+ * v0.159.1 kannte sie nicht. Dass sie standardmäßig im Render steht und mit `pause={false}`
+ * fehlt, belegen die Gegenproben am Ende dieser Datei.
+ * @param {string} html
+ */
+function ohnePauseZeile(html) {
+  return html.replace(
+    // Das Script-Tag des Renderers trägt `<ROOT>` im Pfad (normalize), also kein `[^>]*`.
+    /<div class="container pause-zeile">[\s\S]*?<\/button>\s*(?:<script\b[\s\S]*?<\/script>)?<\/div>/g,
+    '',
+  );
+}
+
+/** Beide Normalisierungen: was v0.159.1 nicht kennen konnte, fällt weg. */
+const vergleichbar = (/** @type {string} */ html) => ohnePauseZeile(ohneLaufbandDauer(html));
+
 /** @param {string} html */
 const zaehle = (html, re) => (html.match(re) ?? []).length;
 
@@ -76,7 +93,7 @@ test('ohne productName: 0 itemprop, 0 itemscope, 0 itemtype', async () => {
 
 test('ohne productName: sichtbares Markup gleich v0.159.1 minus Microdata', async () => {
   const html = await render({});
-  assert.equal(ohneLaufbandDauer(html), ohneMicrodata(FIXTURE.ohneProductName));
+  assert.equal(vergleichbar(html), ohneMicrodata(FIXTURE.ohneProductName));
 });
 
 test('Gegenprobe: das Render trägt die Laufband-Dauer (sonst wäre die Normalisierung blind)', async () => {
@@ -91,17 +108,17 @@ test('Gegenprobe: der Schnappschuss v0.159.1 trug Microdata (sonst wäre der Ver
 });
 
 test('mit productName: Markup Byte für Byte wie v0.159.1', async () => {
-  assert.equal(ohneLaufbandDauer(await render({ productName: 'Testkunde Website-Service' })), FIXTURE.mitProductName);
+  assert.equal(vergleichbar(await render({ productName: 'Testkunde Website-Service' })), FIXTURE.mitProductName);
 });
 
 test('schema={true} ohne productName: Markup wie v0.159.1 (Default-Name)', async () => {
-  assert.equal(ohneLaufbandDauer(await render({ schema: true })), FIXTURE.ohneProductName);
+  assert.equal(vergleichbar(await render({ schema: true })), FIXTURE.ohneProductName);
 });
 
 test('schema={false} mit productName: kein Markup', async () => {
   const html = await render({ productName: 'Testkunde Website-Service', schema: false });
   assert.equal(zaehle(html, /itemprop|itemscope|itemtype/g), 0);
-  assert.equal(ohneLaufbandDauer(html), ohneMicrodata(FIXTURE.mitProductName));
+  assert.equal(vergleichbar(html), ohneMicrodata(FIXTURE.mitProductName));
 });
 
 // ---------------------------------------------------------------------------
@@ -114,7 +131,8 @@ test('Gegenprobe: v0.159.1 renderte bei reviewSource="google" das Google-G in Ma
 });
 
 test('reviewSource="google": kein Logo, keine Google-Farben, Text „Google-Bewertung“ je Karte', async () => {
-  const html = await render({ reviewSource: 'google', ratingValue: 4.8, reviewCount: 24 });
+  // Die Pause-Taste trägt eigene SVG-Symbole; gemeint ist hier das Logo in den Karten.
+  const html = ohnePauseZeile(await render({ reviewSource: 'google', ratingValue: 4.8, reviewCount: 24 }));
   assert.doesNotMatch(html, /<svg\b/);
   assert.doesNotMatch(html, /#(EA4335|4285F4|FBBC05|34A853)/i);
   assert.doesNotMatch(html, /aria-label="Google"/);
@@ -137,4 +155,27 @@ test('reviewSource="google": Prüfhinweis nicht doppelt, wenn subheading ihn sch
 
 test('ohne reviewSource: kein Prüfhinweis', async () => {
   assert.doesNotMatch(await render({}), /Wir prüfen nicht/);
+});
+
+// ---------------------------------------------------------------------------
+// Pause-Taste (WCAG 2.2.2, blitzsicht-ops#1479)
+// ---------------------------------------------------------------------------
+
+test('Pause-Taste steht standardmäßig über dem Band, einmal, nicht gedrückt', async () => {
+  const html = await render({});
+  assert.equal(zaehle(html, /data-bewegung-pause="abschnitt"/g), 1);
+  assert.match(html, /aria-pressed="false"/);
+  assert.match(html, /<span>Laufband anhalten<\/span>/);
+  // Vor der Spur: wer mit der Tastatur kommt, erreicht die Taste vor dem Band.
+  assert.ok(html.indexOf('data-bewegung-pause') < html.indexOf('class="track-wrap"'));
+});
+
+test('pause={false}: keine Taste', async () => {
+  assert.equal(zaehle(await render({ pause: false }), /data-bewegung-pause/g), 0);
+});
+
+test('Gegenprobe: ohnePauseZeile ändert das Standard-Render (sonst wäre die Normalisierung blind)', async () => {
+  const html = await render({});
+  assert.notEqual(ohnePauseZeile(html), html);
+  assert.equal(zaehle(ohnePauseZeile(html), /data-bewegung-pause/g), 0);
 });

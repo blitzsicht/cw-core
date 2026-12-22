@@ -19,6 +19,7 @@
  *   import MagneticButton  from "@cw/core/components/motion/MagneticButton.astro";
  *   import TiltCard        from "@cw/core/components/motion/TiltCard.astro";
  *   import ThresholdBar    from "@cw/core/components/motion/ThresholdBar.astro";  // § 5a UWG: nur mit echter Datenquelle
+ *   import BewegungPause   from "@cw/core/components/motion/BewegungPause.astro"; // hält Bewegung im <section> an (WCAG 2.2.2)
  *
  * Layout primitives (zero runtime):
  *   import BentoGrid       from "@cw/core/components/blocks/BentoGrid.astro";

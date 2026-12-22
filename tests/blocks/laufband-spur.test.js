@@ -129,6 +129,23 @@ for (const bahn of BAHNEN) {
     const html = normalize(await r.render(bahn.datei, bahn.props(0)));
     assert.ok(!html.includes(bahn.variable), 'Dauer-Variable ohne Stimmen im HTML');
     assert.ok(!html.includes(`class="${bahn.klasse}"`), 'Bahn ohne Stimmen im HTML');
+    assert.ok(!html.includes('data-bewegung-pause'), 'Pause-Taste ohne Laufband im HTML');
+  });
+
+  // WCAG 2.2.2: Bewegung über 5 s braucht einen Weg, sie anzuhalten, der nicht an Hover
+  // oder Fokus hängt (blitzsicht-ops#1479; der Guard aus cw-core#329 prüft denselben Vertrag).
+  test(`${bahn.klasse}: Pause-Taste steht vor der Bahn, pause={false} nimmt sie weg`, async () => {
+    const r = await renderer();
+    const html = normalize(await r.render(bahn.datei, bahn.props(4)));
+    assert.equal((html.match(/data-bewegung-pause="abschnitt"/g) ?? []).length, 1, 'genau eine Taste');
+    assert.match(html, /aria-pressed="false"/);
+    assert.ok(
+      html.indexOf('data-bewegung-pause') < html.indexOf(`class="${bahn.klasse}"`),
+      'Taste muss vor der Bahn stehen (Tastatur erreicht sie zuerst)',
+    );
+    const ohne = normalize(await r.render(bahn.datei, { ...bahn.props(4), pause: false }));
+    assert.ok(!ohne.includes('data-bewegung-pause'), 'pause={false} rendert trotzdem eine Taste');
+    assert.ok(ohne.includes(`class="${bahn.klasse}"`), 'Gegenprobe: die Bahn selbst bleibt');
   });
 }
 

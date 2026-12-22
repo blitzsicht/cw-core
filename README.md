@@ -144,7 +144,7 @@ Installiert in der Kundensite mit `pnpm add gsap lenis`.
 
 | Komponente | Zweck |
 |-----------|-------|
-| `motion/ScrollReveal` | Fadet/slidet Slot-Inhalt beim Scrollen ein (up/down/left/right/zoom/fade). |
+| `motion/ScrollReveal` | Fadet/slidet Slot-Inhalt beim Scrollen ein (up/down/left/right/zoom/fade). Wartet nur unterhalb des ersten Bildschirms (`data-motion-wartet`, ops#1479). |
 | `motion/StaggerGroup` | Reveal für Kindelemente mit konfigurierbarem Stagger. |
 | `motion/ParallaxImage` | Y-Parallax auf Bilder beim Scrollen (rAF-basiert, kein GSAP nötig). |
 | `motion/TextReveal` | Splittet Text in Wörter/Zeichen und blendet sie gestaffelt ein. |
@@ -155,6 +155,7 @@ Installiert in der Kundensite mit `pnpm add gsap lenis`.
 | `motion/CustomCursor` | Ersetzt den System-Cursor durch einen Follow-Circle (Desktop). |
 | `motion/MagneticButton` | CTA wird magnetisch zum Cursor gezogen (on-demand rAF, `(hover: hover)`-Check, harter Offset-Cap). |
 | `motion/TiltCard` | Karte bekommt subtiles 3D-Tilt auf Hover (rAF-Lerp während Hover, CSS-Transition nur beim Verlassen). |
+| `motion/BewegungPause` | Taste, die jede Bewegung im eigenen `<section>` anhält (WCAG 2.2.2, `aria-pressed`, ohne Speicher). In Testimonials und KundenfeedbackSection eingebaut. |
 
 ### Hero mit Motion
 
