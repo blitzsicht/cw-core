@@ -102,8 +102,8 @@ export function normalize(html) {
     // Versions-Bump die Schnappschüsse (v0.162.0: release/cw-core war rot, weil
     // die Fixture 0.160.0 enthielt und der Kopf schon auf 0.161.0 stand).
     .replace(/(cwCoreVersion = )"\d+\.\d+\.\d+[^"]*"/g, '$1"<VERSION>"')
-    // Fehlermerker im Turnstile-Lader (cw-core#324), jünger als die Schnappschüsse. Sein
-    // Verhalten prüft tests/utils/formular-absenden.test.js am ausgeführten Lader.
-    .replace(/\n *s\.onerror = function \(\) \{ load\.gescheitert = true; \};/g, '')
+    // Das Lade-Skript für Turnstile ist kein Markup. Sein Verhalten prüfen e2e/turnstile.spec.ts im
+    // Browser und tests/utils/formular-absenden.test.js; in den Schnappschüssen steht derselbe Platzhalter.
+    .replace(/<script>(?:(?!<\/script>)[\s\S])*?__cwTsLoad[\s\S]*?<\/script>/g, '<script><TURNSTILE-LADER></script>')
     .split(ROOT).join('<ROOT>');
 }

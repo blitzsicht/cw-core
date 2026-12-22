@@ -22,6 +22,40 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 
 ---
 
+## v0.204.0 (2026-12-22)
+
+- [kunde] Anfragen über das Kontaktformular kommen auch dann an, wenn ein beteiligter Dienst kurz ausfällt.
+
+**Feature:** Formulare überstehen Ausfälle fremder Dienste, und ein Defekt fällt auf
+
+Kontext: Verlustprobe am echten `contact-handler` am 22.12.2026 mit nachgestellten Diensten.
+
+- **Resend** (Kontakt und Briefing): bis zu drei Versuche bei Netzfehler, 409, 429 und 5xx, mit gleichem
+  `Idempotency-Key`, also ohne doppelte Mail. Eine spätere gleichlautende Anfrage kommt an.
+  Vorher ging nach einem einzelnen 503 ein Fehler an den Besucher.
+- **Turnstile**: Antwortet Cloudflare nicht oder ist das Secret falsch, läuft die Anfrage weiter und GlitchTip
+  meldet `contact-turnstile-gestoert`. Vorher ging sie verloren, ohne Meldung. Ein ungültiges Token bleibt draußen.
+- **Telegram**: Die Rettungsmeldung bei Mailausfall enthält die Nachricht bis 3000 Zeichen und scheitert nicht mehr an
+  einem zerschnittenen Escape-Zeichen. Lehnt Telegram die Formatierung ab, geht sie ohne hinaus.
+- **Browser**: Nach 30 s ohne Antwort kommt eine Fehlermeldung. Ein Klick vor dem Laden des Skripts wird nachgeholt.
+  Lädt es nie, sendet das Formular nach 10 s ohne es, die Eingaben bleiben stehen. Ganz ohne JavaScript kommt
+  eine lesbare Seite statt JSON.
+- **Rate-Limit**: Eine Fehlerantwort von Upstash sperrte jeden Besucher mit 429. Jetzt zählt der Handler dann selbst.
+  Zählen und Ablauf laufen in einem Aufruf: Scheiterte vorher der zweite, blieb die IP dauerhaft gesperrt.
+- **Wiederholtes Absenden**: Das Formular schickt `cw_vorgang` mit. Ein neuer Versuch nach einem Fehler löst weder eine
+  zweite Mail noch eine zweite Bestätigung aus. Eigene Formulare sollten das Feld ebenfalls senden.
+- **Bot-Schutz**: War `api.js` einmal nicht erreichbar, lädt der nächste Versuch es neu. Bei zwei Formularen auf einer
+  Seite lädt es auch für das zweite. Solange Turnstile gestört ist, gehen keine Bestätigungsmails hinaus.
+- **Briefing**: Ein gescheiterter Versand oder ein fehlender Schlüssel geht an Telegram und GlitchTip, vorher nirgends hin.
+- **Selbsttest** `/api/contact?selbsttest` (GET oder POST): meldet je Teil `ok`, `fehlt` oder `ungueltig`, 200 oder 503.
+  Sendet nichts und nennt keine Werte. cw-uptime fragt ihn alle 5 Minuten ab.
+
+`emitLead` liefert jetzt `Promise<boolean>` statt `Promise<void>`.
+
+**Migrations-Hinweis:** Keiner.
+
+---
+
 ## v0.203.1 (2026-12-22)
 
 - [kunde] Das Kontaktformular lässt sich nach einer Fehlermeldung erneut absenden, und die Bestätigung ist am Handy sofort zu sehen.

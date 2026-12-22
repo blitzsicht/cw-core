@@ -2,6 +2,9 @@
 import { buildBriefingEmail } from '../utils/forms/build-briefing-email.js';
 import { getClientIp } from '../utils/net/get-client-ip.js';
 import { emitLead } from './lead-sink.js';
+import { captureError } from './error-sink.js';
+import { erstelleRateLimit } from './rate-limit.js';
+import { ohneAdressen, sendeMail } from './zustellung.js';
 
 /**
  * @cw/core – createBriefingHandler
@@ -18,7 +21,7 @@ import { emitLead } from './lead-sink.js';
  *   6. Required-Field-Validation — derived from `sections`
  *   7. (Optional) Email-Regex-Check — wenn email_kontakt-Feld gesetzt
  *   8. Mail-Versand         — internal AWAITED, customer-confirmation AWAITED (MAJ-7)
- *   9. emitLead(briefing-form) — DETACHED nach 200-Response (MAJ-7)
+ *   9. emitLead(briefing-form) — AWAITED vor 200, bei Versandfehler mit Warnkopf
  *
  * Erforderliche Vercel Env-Vars (Production):
  *   - RESEND_API_KEY
@@ -73,44 +76,7 @@ import { emitLead } from './lead-sink.js';
 const MAX_PAYLOAD_BYTES = 256 * 1024; // 256 KB (MAJ-10)
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/; // m13 — server-side check
 
-/** @type {Map<string, number[]>} */
-const inMemoryRateLimit = new Map();
-
-/**
- * @param {string} ip
- * @param {number} max
- * @param {number} windowMs
- * @returns {Promise<boolean>}
- */
-async function checkRateLimit(ip, max, windowMs) {
-  const upstashUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-  const upstashToken = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-
-  if (upstashUrl && upstashToken) {
-    const key = `rl:briefing:${ip}`;
-    try {
-      const incrRes = await fetch(`${upstashUrl}/incr/${encodeURIComponent(key)}`, {
-        headers: { Authorization: `Bearer ${upstashToken}` },
-      });
-      const incrData = /** @type {{ result: number }} */ (await incrRes.json());
-      if (incrData.result === 1) {
-        await fetch(`${upstashUrl}/expire/${encodeURIComponent(key)}/${Math.floor(windowMs / 1000)}`, {
-          headers: { Authorization: `Bearer ${upstashToken}` },
-        });
-      }
-      return incrData.result <= max;
-    } catch (err) {
-      console.error('[briefing-handler] Upstash error, fallback to in-memory:', err);
-    }
-  }
-
-  const now = Date.now();
-  const hits = (inMemoryRateLimit.get(ip) || []).filter((t) => now - t < windowMs);
-  if (hits.length >= max) return false;
-  hits.push(now);
-  inMemoryRateLimit.set(ip, hits);
-  return true;
-}
+const checkRateLimit = erstelleRateLimit('briefing');
 
 /**
  * @param {string} url
@@ -158,34 +124,28 @@ function findFieldLabel(sections, id) {
  * @param {string} opts.subject
  * @param {string} opts.html
  * @param {string} opts.text
+ * @param {Parameters<typeof sendeMail>[2]} [opts.versand]
  * @returns {Promise<{ ok: boolean, error?: string }>}
  */
 async function sendResendMail(opts) {
   try {
-    const r = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${opts.apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from: opts.from,
-        to: opts.to,
-        reply_to: opts.replyTo,
-        subject: opts.subject,
-        html: opts.html,
-        text: opts.text,
-      }),
-    });
+    const r = await sendeMail(opts.apiKey, {
+      from: opts.from,
+      to: opts.to,
+      reply_to: opts.replyTo,
+      subject: opts.subject,
+      html: opts.html,
+      text: opts.text,
+    }, opts.versand);
     if (!r.ok) {
-      const errText = await r.text().catch(() => 'unknown');
+      const errText = ohneAdressen(await r.text().catch(() => 'unknown'));
       console.error('[briefing-handler] Resend error', r.status, errText);
-      return { ok: false, error: `Resend ${r.status}` };
+      return { ok: false, error: r.status === 409 ? 'Zustellung unklar (Resend HTTP 409), zuerst im Postfach nachsehen' : `Resend ${r.status}: ${errText.slice(0, 200)}` };
     }
     return { ok: true };
   } catch (err) {
     console.error('[briefing-handler] Resend fetch error:', err);
-    return { ok: false, error: 'fetch failed' };
+    return { ok: false, error: 'Resend nicht erreichbar' };
   }
 }
 
@@ -210,7 +170,7 @@ export function createBriefingHandler(config) {
   const rateLimitWindowMs = config.rateLimitWindowMs ?? 10 * 60 * 1000;
   const allowVercelPreviewOrigins = config.allowVercelPreviewOrigins !== false; // default true
 
-  return async function handler(req, res) {
+  const inner = async function handleBriefing(/** @type {any} */ req, /** @type {any} */ res) {
     // ---- 1. Method ----
     if (req.method !== 'POST') {
       res.status(405).json({ ok: false, error: 'Method Not Allowed' });
@@ -271,7 +231,8 @@ export function createBriefingHandler(config) {
           res.status(413).json({ ok: false, error: 'Payload zu groß (max 256 KB).' });
           return;
         }
-        body = JSON.parse(req.body);
+        const gelesen = JSON.parse(req.body);
+        body = gelesen && typeof gelesen === 'object' ? gelesen : {};
       } else {
         body = {};
       }
@@ -311,10 +272,51 @@ export function createBriefingHandler(config) {
       return;
     }
 
-    // ---- 8. Env-Vars ----
+    // ---- 8. Build Mails ----
+    const mails = buildBriefingEmail({
+      customerName,
+      payload: body,
+      sections,
+      submissionUrl,
+      requiredFieldIds: requiredIds,
+      brand: config.brand,
+      photoUploadDestination: config.photoUploadDestination,
+      photoUploadServiceLabel: config.photoUploadServiceLabel,
+      photoUploadServiceUrl: config.photoUploadServiceUrl,
+      antwortfrist: config.antwortfrist,
+    });
+
+    /** @type {import('./lead-sink.js').Lead} */
+    const lead = {
+      project: process.env.PROJECT_NAME || process.env.VERCEL_GIT_REPO_SLUG || '',
+      fromName,
+      customerName,
+      email: customerEmailRaw || '',
+      kind: 'briefing-form',
+      requiredFilled: mails.filledRequired,
+      requiredTotal: mails.totalRequired,
+      briefingPayload: body,
+    };
+    const leadCtx = {
+      ip,
+      ua: typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : undefined,
+      origin: sourceUrl,
+    };
+    /**
+     * Das Briefing kam nicht an. Der Browser behält die Eingaben, aber wir müssen davon erfahren.
+     * @param {string} grund
+     */
+    const meldeAusfall = (grund) => Promise.allSettled([
+      emitLead(lead, { ...leadCtx, deliveryError: grund }),
+      captureError(new Error(`briefing-versand: ${grund}`), { project: lead.project, where: 'briefing-handler:versand' }),
+    ]);
+    const vorgang = typeof body.cw_vorgang === 'string' ? body.cw_vorgang.slice(0, 64) : undefined;
+
+    // ---- 9. Env-Vars ----
     const apiKey = process.env.RESEND_API_KEY;
     if (!apiKey) {
       console.error('[briefing-handler] RESEND_API_KEY missing');
+      await meldeAusfall('RESEND_API_KEY nicht in Vercel-Env gesetzt');
       res.status(500).json({
         ok: false,
         error: 'Versand nicht konfiguriert (RESEND_API_KEY).',
@@ -331,20 +333,6 @@ export function createBriefingHandler(config) {
     const confirmationFrom =
       process.env.ONBOARDING_FROM_EMAIL || confirmationFromEmail;
 
-    // ---- 9. Build Mails ----
-    const mails = buildBriefingEmail({
-      customerName,
-      payload: body,
-      sections,
-      submissionUrl,
-      requiredFieldIds: requiredIds,
-      brand: config.brand,
-      photoUploadDestination: config.photoUploadDestination,
-      photoUploadServiceLabel: config.photoUploadServiceLabel,
-      photoUploadServiceUrl: config.photoUploadServiceUrl,
-      antwortfrist: config.antwortfrist,
-    });
-
     // ---- 10. Internal Mail — AWAITED (MAJ-7) ----
     const internalResult = await sendResendMail({
       apiKey,
@@ -354,8 +342,10 @@ export function createBriefingHandler(config) {
       subject: subjectInternal,
       html: mails.internal.html,
       text: mails.internal.text,
+      versand: { vorgang },
     });
     if (!internalResult.ok) {
+      await meldeAusfall(internalResult.error ?? 'unbekannt');
       res.status(500).json({
         ok: false,
         error: 'Versand der Briefing-Mail fehlgeschlagen. Bitte später erneut versuchen.',
@@ -375,6 +365,8 @@ export function createBriefingHandler(config) {
         subject: subjectConfirmation,
         html: mails.confirmation.html,
         text: mails.confirmation.text,
+        // Die interne Mail ist raus. Die Bestätigung darf das Zeitbudget nicht aufbrauchen.
+        versand: { vorgang, budgetMs: 3500, pausen: [300] },
       });
       if (!confResult.ok) {
         console.warn(
@@ -391,27 +383,28 @@ export function createBriefingHandler(config) {
     // 5s-AbortSignal-Timeout, also worst-case 5s zusätzliche Response-Latenz —
     // akzeptabel für Briefing-Forms (low traffic). Outage-tolerant: lead-sink wirft nie,
     // wir wrappen trotzdem in catch falls sich das später ändert.
-    await emitLead(
-      {
-        project: process.env.PROJECT_NAME || process.env.VERCEL_GIT_REPO_SLUG || '',
-        fromName,
-        customerName,
-        email: customerEmailRaw || '',
-        kind: 'briefing-form',
-        requiredFilled: mails.filledRequired,
-        requiredTotal: mails.totalRequired,
-        briefingPayload: body,
-      },
-      {
-        ip,
-        ua: typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : undefined,
-        origin: sourceUrl,
-      },
-    ).catch((err) => {
+    await emitLead(lead, leadCtx).catch((err) => {
       console.warn('[briefing-handler] emitLead failed (non-fatal):', err);
     });
 
     // ---- 13. Antwort raus ----
     res.status(200).json({ ok: true });
+  };
+  // Äußeres Netz wie im contact-handler: Sonst endet ein unerwarteter Fehler als nackter 500 ohne Meldung.
+  return async function handler(req, res) {
+    try {
+      await inner(req, res);
+    } catch (err) {
+      console.error('[briefing-handler] uncaught:', err);
+      await captureError(err, {
+        project: process.env.PROJECT_NAME || process.env.VERCEL_GIT_REPO_SLUG || '',
+        where: 'briefing-handler:uncaught',
+      });
+      try {
+        res.status(500).json({ ok: false, error: 'Interner Fehler.' });
+      } catch {
+        // Antwort war schon raus.
+      }
+    }
   };
 }

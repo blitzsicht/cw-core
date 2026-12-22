@@ -49,7 +49,8 @@ export type BriefingHandler = (req: any, res: any) => Promise<void>;
  * - Required-Field-Validation derived aus `config.sections` (kein magic ID-Mapping).
  * - Internal-Mail wird AWAITED vor 200.
  * - Customer-Confirmation-Mail wird AWAITED vor 200 (war Mika's M1-Bug — siehe Plan).
- * - emitLead/Telegram-Push laeuft DETACHED nach Response (User wartet nicht auf 5s-Timeout).
+ * - emitLead/Telegram-Push wird AWAITED vor der Antwort (danach beendet Vercel die Function).
+ * - Scheitert der Versand, gehen Telegram und GlitchTip raus; der Browser bekommt 500.
  * - Payload-Cap 256 KB.
  * - IP-Extraction via shared `getClientIp` (x-vercel-forwarded-for > XFF LAST > x-real-ip > socket).
  */

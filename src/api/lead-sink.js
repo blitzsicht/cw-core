@@ -32,6 +32,7 @@
  * @property {string} [subject] – nur `ctx.minimal`: Betreff der Anfrage
  * @property {string} [paket]   – nur `ctx.minimal`: Wert des Feldes `paket`
  * @property {'contact-form'|'audit'|'bewerbung'|'briefing-form'|'waitlist'|'rueckruf'|'empfehlung'} [kind]
+ * @property {[string, string][]} [zusatzfelder] – nur bei `ctx.deliveryError`: Label und Wert der `extraFields`.
  * @property {Record<string,string>} [attribution] – gclid + utm_* (Ad-Herkunft), cookielos durchgereicht.
  * @property {string} [customerName]              – Briefing-only: Anzeigename des Kunden.
  * @property {number} [requiredFilled]            – Briefing-only: ausgefuellte Pflichtfelder.
@@ -53,29 +54,60 @@
 /**
  * @param {Lead} lead
  * @param {LeadCtx} ctx
- * @returns {Promise<void>}
+ * @returns {Promise<boolean>} ob Telegram die Meldung angenommen hat
  */
 export async function emitLead(lead, ctx) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chatId = process.env.TELEGRAM_CHAT_ID;
-  if (!token || !chatId) return;
+  if (!token || !chatId) return false;
 
   const text = formatTelegramMessage(lead, ctx);
+  // Lehnt Telegram die Formatierung ab, kommt dieselbe Meldung ohne Formatierung. Vorher las
+  // niemand die Antwort: Ein abgewiesener Text war weg, auch der Rettungsweg bei Mailausfall.
+  // Nur bei 400: Nach einer Zeitüberschreitung kann sie längst im Chat stehen.
+  const status = await sende(token, { chat_id: chatId, text, parse_mode: 'MarkdownV2' });
+  if (status !== 400) return status === 200;
+  return 200 === await sende(token, { chat_id: chatId, text: text.replace(/\\(.)/g, '$1') });
+}
+
+/**
+ * @param {string} token
+ * @param {Record<string, unknown>} nachricht
+ * @returns {Promise<number>} HTTP-Status, 0 wenn nicht erreichbar
+ */
+async function sende(token, nachricht) {
   try {
-    await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text,
-        parse_mode: 'MarkdownV2',
-        disable_web_page_preview: true,
-      }),
-      signal: AbortSignal.timeout(5_000),
+      body: JSON.stringify({ ...nachricht, disable_web_page_preview: true }),
+      signal: AbortSignal.timeout(2_500),
     });
+    if (!r.ok) console.error('[lead-sink] Telegram lehnte ab, status=', r.status);
+    return r.ok ? 200 : r.status;
   } catch {
-    // never block form-response on TG outage
+    console.error('[lead-sink] Telegram nicht erreichbar');
   }
+  return 0; // never block form-response on TG outage
+}
+
+/**
+ * Kürzt fertigen MarkdownV2-Text, ohne ein Escape zu zerschneiden. Ein `\\` am Ende ohne sein
+ * Zeichen lässt Telegram die ganze Nachricht ablehnen.
+ * Auch ein Emoji bleibt ganz: Ein halbes ist kein gültiges Zeichen mehr.
+ * @param {string} s
+ * @param {number} max
+ * @param {boolean} [sichtbar] – Escapes nicht mitzählen, so wie Telegram seine Grenze von 4096 zählt
+ */
+function kuerzen(s, max, sichtbar = false) {
+  let laenge = 0;
+  let ende = 0;
+  for (const zeichen of s.match(/\\[^]|[^]/gu) ?? []) {
+    laenge += zeichen.length - (sichtbar && zeichen.length > 1 && zeichen[0] === '\\' ? 1 : 0);
+    if (laenge > max) break;
+    ende += zeichen.length;
+  }
+  return s.slice(0, ende);
 }
 
 /**
@@ -107,8 +139,8 @@ function formatTelegramMessage(lead, ctx) {
       : `${art} · ${project}`];
     if (lead.subject) min.push(`*Betreff:* ${esc(lead.subject)}`);
     if (lead.paket) min.push(`*Paket:* ${esc(lead.paket.slice(0, 80))}`);
-    min.push('', `_${esc(stamp + ' UTC')} · ${esc(ctx.origin || '')}_`, 'Details im Postfach');
-    return min.join('\n').slice(0, 1024);
+    min.push('', `_${esc(stamp + ' UTC')} · ${esc(ctx.origin || '')}_`, ctx.deliveryError ? 'Ohne Kontaktdaten, Datenschutz\\-Modus' : 'Details im Postfach');
+    return kuerzen(min.join('\n'), 1024);
   }
 
   // Briefing-Form bekommt eine kompakte eigene Darstellung (≤200 Zeichen Pflicht aus CRIT-2).
@@ -133,6 +165,7 @@ function formatTelegramMessage(lead, ctx) {
     }
 
     const lines = [
+      ...(ctx.deliveryError ? [`⚠️ *NICHT ZUGESTELLT:* ${esc(ctx.deliveryError)}`] : []),
       `📋 *Briefing* · ${esc(customer)} · ${filled}/${total} Pflicht`,
     ];
     if (previewItems.length > 0) {
@@ -141,7 +174,7 @@ function formatTelegramMessage(lead, ctx) {
     // Footer-Zeile mit Stamp+Origin (gespiegelt vom Contact-Path)
     lines.push('', `_${esc(stamp + ' UTC')} · ${esc(ctx.origin || '')}_`);
     // Hard-Cap auf 200 Zeichen (inkl. Markdown-Escapes) wie in CRIT-2 spezifiziert
-    return lines.join('\n').slice(0, 200);
+    return kuerzen(lines.join('\n'), 200);
   }
 
   // Default: Contact-Form / audit / bewerbung / waitlist — bisheriger Renderer;
@@ -175,11 +208,14 @@ function formatTelegramMessage(lead, ctx) {
   if (lead.zeitfenster) lines.push(`*Zeitfenster:* ${esc(lead.zeitfenster)}`);
   if (lead.empfohlen) lines.push(`*Empfohlen:* ${esc(lead.empfohlen)}`);
   if (lead.message) {
-    const trimmed = lead.message.length > 400
-      ? lead.message.slice(0, 400) + '…'
+    // Kam die Mail nicht an, ist diese Meldung die einzige Kopie: dann nicht auf 400 kürzen.
+    const max = ctx.deliveryError ? 3000 : 400;
+    const trimmed = lead.message.length > max
+      ? lead.message.slice(0, max).replace(/[\uD800-\uDBFF]$/, '') + '…'
       : lead.message;
     lines.push('', esc(trimmed));
   }
+  if (ctx.deliveryError) for (const [label, wert] of lead.zusatzfelder ?? []) lines.push(`*${esc(label)}:* ${esc(wert)}`);
   // Ad-Herkunft kompakt: macht bezahlte Leads im Telegram sofort erkennbar.
   if (lead.attribution) {
     const a = lead.attribution;
@@ -193,5 +229,5 @@ function formatTelegramMessage(lead, ctx) {
     if (bits.length) lines.push('', `📣 ${bits.join(' · ')}`);
   }
   lines.push('', `_${esc(stamp + ' UTC')} · ${esc(ctx.origin || '')}_`);
-  return lines.join('\n').slice(0, 1024);
+  return ctx.deliveryError ? kuerzen(lines.join('\n'), 4000, true) : kuerzen(lines.join('\n'), 1024);
 }
