@@ -18,6 +18,10 @@
  * emptyValue (customer-websites `docs/bewegung/2027/messwerte/axe-flotte.txt`).
  */
 
+import { createHash } from 'node:crypto';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 /**
  * @typedef {{ grund: string, anzahl: number, beispiele: string[] }} GrundZahl
  * @typedef {{ anzahl: number, jeGrund: GrundZahl[] }} UnentscheidbarBefund
@@ -86,15 +90,50 @@ export function kurzfassung(befund) {
 }
 
 /**
+ * Gründe, die für axe immer unentscheidbar bleiben: Emojis (`nonBmp`). Sie stehen in Annotation und Log, aber nicht
+ * in der Laufzusammenfassung. Sonst trüge eine Seite mit Emoji-Aufzählung auf jeder Seite und in jedem Projekt eine
+ * Zeile, die nie verschwindet, und eine neue echte Lücke (`pseudoContent`, `bgGradient`) ginge darin unter
+ * (Review 2 von #327, Befund 4).
+ */
+export const IMMER_UNENTSCHEIDBAR = new Set(['nonBmp']);
+
+/**
  * Eine Zeile für die Zusammenfassung des CI-Schritts (`GITHUB_STEP_SUMMARY`). Der Reporter `github` zeigt
  * Annotationen nicht an, und der a11y-Schritt ist in den meisten Kundenrepos `continue-on-error`: ohne diese Zeile
  * stünde die Warnung nur im Roh-Log (Review #327). Je Zeile vollständig, weil mehrere Worker parallel anhängen.
+ * Leer, wenn die Seite nur Gründe aus `IMMER_UNENTSCHEIDBAR` hat; sonst stehen diese am Ende als Zusatz.
  * @param {string} projekt Playwright-Projekt (mobile, tablet)
  * @param {string} route
  * @param {UnentscheidbarBefund} befund
  */
 export function zusammenfassungsZeile(projekt, route, befund) {
-  return `- ⚠️ Kontrast für axe unentscheidbar · ${projekt} · \`${route}\`: ${kurzfassung(befund)}\n`;
+  const echt = befund.jeGrund.filter((e) => !IMMER_UNENTSCHEIDBAR.has(e.grund));
+  if (echt.length === 0) return '';
+  const zahlEcht = echt.reduce((summe, e) => summe + e.anzahl, 0);
+  const rest = befund.anzahl - zahlEcht;
+  const zusatz = rest > 0 ? ` · dazu ${rest} Emoji (nonBmp)` : '';
+  return `- ⚠️ Kontrast für axe unentscheidbar · ${projekt} · \`${route}\`: ${kurzfassung({ anzahl: zahlEcht, jeGrund: echt })}${zusatz}\n`;
+}
+
+/**
+ * Wahr nur beim ersten Aufruf je Schlüssel und Ordner, auch über Wiederholungen und parallele Worker hinweg: legt
+ * eine Markerdatei mit `wx` an, das scheitert, wenn es sie schon gibt. Für die Laufzusammenfassung je Projekt und
+ * Seite. `retry === 0` allein ließ eine Seite ganz weg, deren erster Versuch vorher scheiterte, etwa am
+ * goto-Timeout (Review 2 von #327, Befund 1). Der Ordner liegt im Ausgabeordner von Playwright, der zu Beginn
+ * jedes Laufs geleert wird.
+ * @param {string} ordner
+ * @param {string} schluessel
+ */
+export function zumErstenMal(ordner, schluessel) {
+  mkdirSync(ordner, { recursive: true });
+  const datei = join(ordner, createHash('sha256').update(schluessel).digest('hex').slice(0, 32));
+  try {
+    writeFileSync(datei, schluessel, { flag: 'wx' });
+    return true;
+  } catch (fehler) {
+    if (/** @type {NodeJS.ErrnoException} */ (fehler).code === 'EEXIST') return false;
+    throw fehler;
+  }
 }
 
 // Gegenprobe im selben Lauf (a11y-audit.spec.ts): derselbe blasse Text (#3a3b55 auf #1d1e3b, rund 1,5:1),

@@ -6,8 +6,12 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
-  unentscheidbareKontraste, grundVon, kurzfassung, selektor, zusammenfassungsZeile, GRUND_UNBEKANNT, BEISPIELE_JE_GRUND,
+  unentscheidbareKontraste, grundVon, kurzfassung, selektor, zusammenfassungsZeile, zumErstenMal, IMMER_UNENTSCHEIDBAR,
+  GRUND_UNBEKANNT, BEISPIELE_JE_GRUND,
 } from './kontrast-unentscheidbar.mjs';
 
 /** Knoten, wie axe ihn in `incomplete` liefert: Grund im ersten `any`-Check. */
@@ -86,9 +90,32 @@ test('Review #327: Frame-Stufen getrennt, Shadow-DOM im Frame lesbar', () => {
   assert.equal(selektor({}), '');
 });
 
-test('Review #327: Zeile für die Schritt-Zusammenfassung, je Zeile vollständig', () => {
+test('Review #327: Zeile für die Schritt-Zusammenfassung, je Zeile vollständig, Emojis als Zusatz', () => {
   const befund = unentscheidbareKontraste({ incomplete: [{ id: 'color-contrast', nodes: [knoten('nonBmp'), knoten('nonBmp'), knoten('bgGradient')] }] });
   const zeile = zusammenfassungsZeile('mobile', '/leistungen/', befund);
-  assert.equal(zeile, '- ⚠️ Kontrast für axe unentscheidbar · mobile · `/leistungen/`: 3 (nonBmp 2, bgGradient 1)\n');
+  assert.equal(zeile, '- ⚠️ Kontrast für axe unentscheidbar · mobile · `/leistungen/`: 1 (bgGradient 1) · dazu 2 Emoji (nonBmp)\n');
   assert.equal(zeile.split('\n').length, 2, 'genau ein Zeilenende, damit parallele Worker keine Zeilen zerreißen');
+  // Annotation und Log behalten die volle Zahl.
+  assert.equal(kurzfassung(befund), '3 (nonBmp 2, bgGradient 1)');
+});
+
+test('Review 2 von #327, Befund 4: reine Emoji-Seite ergibt keine Zeile, ohne Emojis kein Zusatz', () => {
+  const nurEmoji = unentscheidbareKontraste({ incomplete: [{ id: 'color-contrast', nodes: Array.from({ length: 12 }, () => knoten('nonBmp')) }] });
+  assert.equal(nurEmoji.anzahl, 12, 'Vorbedingung: gezählt wird trotzdem');
+  assert.equal(zusammenfassungsZeile('tablet', '/', nurEmoji), '');
+  const ohneEmoji = unentscheidbareKontraste({ incomplete: [{ id: 'color-contrast', nodes: [knoten('pseudoContent'), knoten('bgOverlap')] }] });
+  assert.equal(zusammenfassungsZeile('tablet', '/', ohneEmoji), '- ⚠️ Kontrast für axe unentscheidbar · tablet · `/`: 2 (bgOverlap 1, pseudoContent 1)\n');
+  assert.deepEqual([...IMMER_UNENTSCHEIDBAR], ['nonBmp']);
+});
+
+test('Review 2 von #327, Befund 1: zumErstenMal ist je Schlüssel genau einmal wahr', () => {
+  const ordner = mkdtempSync(join(tmpdir(), 'kontrast-zusammenfassung-'));
+  try {
+    assert.equal(zumErstenMal(join(ordner, 'neu', 'tief'), 'mobile /galerie/'), true, 'erster Versuch, der ankommt, auch wenn der Ordner fehlt');
+    assert.equal(zumErstenMal(join(ordner, 'neu', 'tief'), 'mobile /galerie/'), false, 'Wiederholung: keine zweite Zeile');
+    assert.equal(zumErstenMal(join(ordner, 'neu', 'tief'), 'tablet /galerie/'), true, 'anderes Projekt zählt für sich');
+    assert.equal(zumErstenMal(join(ordner, 'neu', 'tief'), 'mobile /galerie/2/'), true, 'andere Seite zählt für sich');
+  } finally {
+    rmSync(ordner, { recursive: true, force: true });
+  }
 });

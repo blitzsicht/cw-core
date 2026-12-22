@@ -12,7 +12,8 @@ import AxeBuilder from '@axe-core/playwright';
 import { seitenAusBuild } from './seiten';
 import { formularKontrastBefunde, unterSchwelle, WEISS_AUF_WEISS, LESBAR } from './formular-kontrast.mjs';
 import { appendFileSync } from 'node:fs';
-import { unentscheidbareKontraste, kurzfassung, zusammenfassungsZeile, PSEUDO_BLASS, ECHT_BLASS } from './kontrast-unentscheidbar.mjs';
+import { join } from 'node:path';
+import { unentscheidbareKontraste, kurzfassung, zusammenfassungsZeile, zumErstenMal, PSEUDO_BLASS, ECHT_BLASS } from './kontrast-unentscheidbar.mjs';
 
 const PAGES = seitenAusBuild();
 
@@ -59,23 +60,6 @@ for (const route of PAGES) {
     await page.waitForLoadState('load');
     await page.evaluate(() => document.fonts.ready);
 
-    // Skip-Link-Paarung auf JEDER Seite (Review nach dem Merge von #217, Befunde 1 und 2): Der Link kommt aus
-    // BaseLayout, das Ziel main#inhalt nur aus LandingPage und ContentPage. Seiten mit BaseLayout direkt hatten
-    // mit v0.190.0 einen toten ersten Tab-Stop (live 05.11.2026: blitzsicht /report/, /fix/, /danke/), und die
-    // Probe an PAGES[0] unten sah das nicht. Seit v0.192.0 rendert BaseLayout den Link nur mit Ziel; hier wird
-    // das je Seite gemessen, auch gegen eigene Layouts. Eine Seite OHNE Link ist kein Fehler, nur eine Annotation:
-    // der Paket-Pin kann hinter dem Guard-Pin liegen, und eigene Layouts (gympanzen, href="#main") haben keinen
-    // cw-core-Link.
-    const skip = await page.evaluate(() => ({
-      links: document.querySelectorAll('a.skip-link[href="#inhalt"]').length,
-      ziele: document.querySelectorAll('#inhalt').length,
-    }));
-    if (skip.links === 0) {
-      test.info().annotations.push({ type: 'skip-link', description: `${route}: kein Skip-Link im Build` });
-    } else {
-      expect(skip.ziele, `${route}: ${skip.links} Skip-Link(s) auf #inhalt, aber ${skip.ziele} Ziel(e) im Dokument — toter erster Tab-Stop`).toBe(1);
-    }
-
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
       .analyze();
@@ -98,7 +82,8 @@ for (const route of PAGES) {
     // Unentscheidbare Kontraste (blitzsicht-ops#1475): Kann axe den Kontrast nicht entscheiden (Verlauf, Emoji,
     // Hintergrund aus ::before), steht der Knoten in `incomplete` statt in `violations`, und das Gate sah ihn nie.
     // Gezählt je Grund, als Annotation und im Log, nie rot (Entscheidung 22.12.2026: Emojis bleiben für axe immer
-    // unentscheidbar). Steht VOR den expect-Zeilen, damit die Zahl auch auf einer roten Seite erscheint.
+    // unentscheidbar). Steht VOR den expect-Zeilen, auch vor der Skip-Link-Paarung, damit die Zahl auch auf einer
+    // roten Seite erscheint (Review 2 von #327, Befund 2).
     // Zähllogik, Gründe und Fixtures: kontrast-unentscheidbar.mjs; Gegenprobe am Ende dieser Datei.
     const unentscheidbar = unentscheidbareKontraste(results);
     if (unentscheidbar.anzahl > 0) {
@@ -106,9 +91,31 @@ for (const route of PAGES) {
       for (const e of unentscheidbar.jeGrund) console.log(`  ${e.grund} ${e.anzahl}: ${e.beispiele.join(' | ')}`);
       test.info().annotations.push({ type: 'kontrast-unentscheidbar', description: `${route}: ${kurzfassung(unentscheidbar)}` });
       // Sichtbar auf der Laufseite: der Reporter `github` zeigt Annotationen nicht, der Schritt ist meist
-      // continue-on-error (Review #327). Nur im ersten Versuch, sonst stünde eine Seite mit Wiederholung doppelt da.
+      // continue-on-error (Review #327). Nur im ersten Versuch, der hier ankommt, sonst stünde eine Seite mit
+      // Wiederholung doppelt da (Marker statt `retry === 0`, Review 2 von #327). Reine Emoji-Seiten: keine Zeile.
       const zusammenfassung = process.env.GITHUB_STEP_SUMMARY;
-      if (zusammenfassung && test.info().retry === 0) appendFileSync(zusammenfassung, zusammenfassungsZeile(test.info().project.name, route, unentscheidbar));
+      const zeile = zusammenfassungsZeile(test.info().project.name, route, unentscheidbar);
+      if (zusammenfassung && zeile
+        && zumErstenMal(join(test.info().project.outputDir, '.kontrast-zusammenfassung'), `${test.info().project.name} ${route}`)) {
+        appendFileSync(zusammenfassung, zeile);
+      }
+    }
+
+    // Skip-Link-Paarung auf JEDER Seite (Review nach dem Merge von #217, Befunde 1 und 2): Der Link kommt aus
+    // BaseLayout, das Ziel main#inhalt nur aus LandingPage und ContentPage. Seiten mit BaseLayout direkt hatten
+    // mit v0.190.0 einen toten ersten Tab-Stop (live 05.11.2026: blitzsicht /report/, /fix/, /danke/), und die
+    // Probe an PAGES[0] unten sah das nicht. Seit v0.192.0 rendert BaseLayout den Link nur mit Ziel; hier wird
+    // das je Seite gemessen, auch gegen eigene Layouts. Eine Seite OHNE Link ist kein Fehler, nur eine Annotation:
+    // der Paket-Pin kann hinter dem Guard-Pin liegen, und eigene Layouts (gympanzen, href="#main") haben keinen
+    // cw-core-Link.
+    const skip = await page.evaluate(() => ({
+      links: document.querySelectorAll('a.skip-link[href="#inhalt"]').length,
+      ziele: document.querySelectorAll('#inhalt').length,
+    }));
+    if (skip.links === 0) {
+      test.info().annotations.push({ type: 'skip-link', description: `${route}: kein Skip-Link im Build` });
+    } else {
+      expect(skip.ziele, `${route}: ${skip.links} Skip-Link(s) auf #inhalt, aber ${skip.ziele} Ziel(e) im Dokument — toter erster Tab-Stop`).toBe(1);
     }
 
     expect(critical, `${route}: ${critical.length} critical a11y violations: ${critical.map(v => v.id).join(', ')}`).toHaveLength(0);
@@ -188,7 +195,8 @@ test('formular-kontrast: Fixture weiß-auf-weiß meldet, Fixture lesbar nicht', 
 // Messung nichts, wäre die Warnung oben stumm, ohne dass es jemand merkt.
 // Gemessen 22.12.2026 mit axe-core 4.13.0: ::before 0 Verstöße und 5 × pseudoContent, echtes Element 5 Verstöße.
 // Die Probe läuft auch in den Kundenläufen mit (wie die formular-kontrast-Fixture oben). Sie hängt nur am axe aus
-// checks/pnpm-lock.yaml, den cw-core-CI und Kundenläufe gleich mit --frozen-lockfile installieren: ist sie im
+// checks/pnpm-lock.yaml, den cw-core-CI und Kundenläufe gleich mit --frozen-lockfile installieren (Chromium kommt per
+// `playwright install` in der Revision, die das dort exakt gepinnte @playwright/test 1.62.1 festlegt): ist sie im
 // cw-core-CI vor dem Tag grün, ist sie es beim Kunden auch. Rot wird sie erst mit einem neuen axe-Stand in cw-core.
 test('kontrast-unentscheidbar: ::before-Hintergrund warnt, echtes Element ist Verstoß', async ({ page }) => {
   const messen = async (html: string) => {
