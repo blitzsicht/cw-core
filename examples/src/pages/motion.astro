@@ -411,12 +411,22 @@ const revealRichtungen = ['up', 'down', 'left', 'right', 'fade', 'zoom'] as cons
         const ziele = block.querySelectorAll(
           '[data-motion-reveal], [data-motion-stagger], [data-motion-text-reveal]',
         );
-        ziele.forEach((el) => el.classList.remove('is-visible'));
-        // Reflow erzwingen, sonst fasst der Browser Entfernen und Setzen
+        // Seit ops#1479 haengt der Vorzustand an `data-motion-wartet`, nicht mehr
+        // am fehlenden `.is-visible`: ohne das Attribut steht alles sofort da.
+        ziele.forEach((el) => {
+          el.classList.remove('is-visible');
+          el.setAttribute('data-motion-wartet', '');
+        });
+        // Reflow erzwingen, sonst fasst der Browser Setzen und Entfernen
         // zu einem Schritt zusammen und man sieht gar nichts.
         void (block as HTMLElement).offsetWidth;
         requestAnimationFrame(() =>
-          requestAnimationFrame(() => ziele.forEach((el) => el.classList.add('is-visible'))),
+          requestAnimationFrame(() =>
+            ziele.forEach((el) => {
+              el.removeAttribute('data-motion-wartet');
+              el.classList.add('is-visible');
+            }),
+          ),
         );
       });
     });

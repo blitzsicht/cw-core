@@ -1,4 +1,6 @@
 ---
+import BewegungPause from '../motion/BewegungPause.astro';
+
 /**
  * KundenfeedbackSection — Marquee-Karussell für anonymisierte Stimmen
  * OHNE Schema.org Review-Markup.
@@ -30,6 +32,12 @@ interface Props {
   subheading?: string;
   /** Disclaimer note shown below the grid. */
   note?: string;
+  /**
+   * Taste „Laufband anhalten“ über dem Band (WCAG 2.2.2, blitzsicht-ops#1479).
+   * Anhalten bei Hover oder Fokus reicht nicht. Nur abschalten, wenn die Seite
+   * im selben `<section>` eine eigene Pause-Steuerung setzt.
+   */
+  pause?: boolean;
 }
 
 const {
@@ -37,6 +45,7 @@ const {
   heading = 'Was Kunden sagen',
   subheading,
   note,
+  pause = true,
 } = Astro.props;
 
 const loop = [...items, ...items];
@@ -58,6 +67,12 @@ const laufbandDauer = `--cw-feedback-dauer-auto:${items.length * SEKUNDEN_JE_KAR
       {subheading && <p>{subheading}</p>}
     </div>
   </div>
+
+  {pause && (
+    <div class="container pause-zeile">
+      <BewegungPause label="Laufband anhalten" />
+    </div>
+  )}
 
   <div class="feedback-track-wrap" role="region" aria-label="Kundenstimmen (scrollend)">
     <div class="feedback-track" style={laufbandDauer}>
@@ -103,6 +118,8 @@ const laufbandDauer = `--cw-feedback-dauer-auto:${items.length * SEKUNDEN_JE_KAR
     font-size: 1rem;
     line-height: 1.55;
   }
+
+  .pause-zeile { display: flex; justify-content: flex-end; }
 
   .feedback-track-wrap {
     overflow: hidden;

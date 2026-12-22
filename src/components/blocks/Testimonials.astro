@@ -1,5 +1,6 @@
 ---
 import { PRUEFHINWEIS_GOOGLE, hatPruefhinweis } from '../../utils/pruefhinweis.js';
+import BewegungPause from '../motion/BewegungPause.astro';
 /**
  * @cw/core – Testimonials.astro
  *
@@ -84,6 +85,12 @@ interface Props {
    * ausweist. Immer zusammen mit `ratingValue` setzen.
    */
   reviewCount?: number;
+  /**
+   * Taste „Laufband anhalten“ über dem Band (WCAG 2.2.2, blitzsicht-ops#1479).
+   * Anhalten bei Hover oder Fokus reicht nicht. Nur abschalten, wenn die Seite
+   * im selben `<section>` eine eigene Pause-Steuerung setzt.
+   */
+  pause?: boolean;
 }
 
 const {
@@ -96,6 +103,7 @@ const {
   reviewSource,
   ratingValue,
   reviewCount,
+  pause = true,
 } = Astro.props;
 
 const itempropName = productName ?? `${siteName} Website-Service`;
@@ -150,6 +158,12 @@ const zeigePruefhinweis = reviewSource === 'google' && !hatPruefhinweis(subheadi
       <p class="section-subheading">{subheading}</p>
     </div>
   </div>
+
+  {pause && (
+    <div class="container pause-zeile">
+      <BewegungPause label="Laufband anhalten" />
+    </div>
+  )}
 
   <div class="track-wrap" role="region" aria-label="Kundenbewertungen (scrollend)">
     <div class="track" style={laufbandDauer}>
@@ -213,6 +227,8 @@ const zeigePruefhinweis = reviewSource === 'google' && !hatPruefhinweis(subheadi
     color: var(--color-muted, #6b7280);
     margin: 0;
   }
+
+  .pause-zeile { display: flex; justify-content: flex-end; }
 
   .track-wrap {
     overflow: hidden;

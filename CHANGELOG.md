@@ -22,6 +22,40 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 
 ---
 
+## [Unreleased]
+
+- [kunde:sichtbar] Überschriften und Inhalte oben auf der Seite stehen sofort da, statt erst einzublenden. Eingeblendet wird nur noch, was beim Scrollen ins Bild kommt.
+- [kunde:sichtbar] Laufbänder mit Kundenstimmen haben eine Taste „Laufband anhalten“.
+- [kunde] Ausdrucke zeigen alle Abschnitte, und Sprunglinks landen genau unter der Kopfleiste.
+
+**Feature:** Grundausstattung Bewegung: Reveal umgedreht, Pause-Baustein, Druck und Sprungmarke (blitzsicht-ops#1479, Fixes #259)
+
+Kontext: Bis v0.203.1 stand jeder Reveal ab dem ersten Bild auf `opacity: 0`, bis `motion-runtime.ts` lief. Gedrosselt war
+Inhalt im ersten Bildschirm so ~1 s unsichtbar, eine einzige Einblendung oben schob den LCP um 151 ms (Probe 3, ops#1479).
+Jetzt hängt der Vorzustand an `[data-motion-wartet]`, und die Runtime setzt es beim Start nur an Elemente unterhalb des
+ersten Bildschirms (erst alle Positionen lesen, dann schreiben). Ohne `IntersectionObserver` und unter Reduced Motion
+wartet nichts. Ein Sprungziel wartet nie, auch nicht sein Wrapper; ein Klick auf eine Sprungmarke und `hashchange` zeigen
+Ziel und wartende Vorfahren ohne Übergang (vorher 32 px daneben, #259 Punkt 2). `@media print` zeigt alles (#259 Punkt 1).
+Verstecken springt, Einblenden animiert (`transition-property: none` im Wartezustand).
+
+Neu `components/motion/BewegungPause.astro` (+ `scripts/bewegung-pause.ts`): Taste mit `aria-pressed`, gleichbleibender
+Beschriftung und `data-bewegung-pause` (der Vertrag des Guards aus cw-core#329). Sie hält per `data-bewegung-angehalten`
+jede CSS-Animation im `<section>` an, dazu laufende Videos; gespeichert wird nichts. Sichtbar nur per CSS mit JavaScript
+und ohne Reduced Motion, also ohne Layoutsprung. Testimonials und KundenfeedbackSection bringen sie mit (`pause`, Standard
+an). Laborseiten `/grundausstattung`, `-null`, `-schwer` in examples, e2e `grundausstattung.spec.ts` (11 Tests).
+
+**Migrations-Hinweis:**
+- Wer im Hero `TextReveal` oder `motion={{ textReveal: true }}` nutzt, sieht die Überschrift jetzt sofort statt
+  eingeblendet. Betroffen laut Flottenscan vom 22.12.2026: arnold-lang, braustall, blitzsicht, spedition-steller (5 Seiten),
+  platzfrei, haarwerk-neutraubling.
+- Eigenes CSS, das einen Vorzustand an fehlendes `.is-visible` hängt (blitzsicht `ablaufplan.css`), läuft weiter: Im ersten
+  Bildschirm setzt die Runtime `.is-visible` sofort. Besser an `[data-motion-wartet]` hängen, sonst animiert es oben noch.
+- Wer `.is-visible` entfernt, um einen Effekt erneut abzuspielen, versteckt damit nichts mehr: dazu `data-motion-wartet`
+  setzen, Reflow erzwingen, dann entfernen (Muster in `examples/src/pages/motion.astro`).
+- `pause={false}` an Testimonials/KundenfeedbackSection nur, wenn im selben `<section>` eine eigene Pause-Steuerung steht.
+
+---
+
 ## v0.204.0 (2026-12-22)
 
 - [kunde] Anfragen über das Kontaktformular kommen auch dann an, wenn ein beteiligter Dienst kurz ausfällt.

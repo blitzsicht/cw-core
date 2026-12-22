@@ -1,0 +1,85 @@
+---
+/**
+ * BewegungPause — hält jede Bewegung in ihrem Abschnitt an (WCAG 2.2.2).
+ *
+ *   import BewegungPause from "@cw/core/components/motion/BewegungPause.astro";
+ *   <section>
+ *     <BewegungPause label="Laufband anhalten" />
+ *     <div class="mein-laufband">…</div>
+ *   </section>
+ *
+ * Gehört in denselben `<section>` wie die Bewegung, und zwar davor: Wer mit der
+ * Tastatur kommt, erreicht die Taste, bevor er im Laufband steht. Testimonials
+ * und KundenfeedbackSection bringen sie selbst mit (`pause`, Standard an).
+ *
+ * Verhalten und Vertrag: `scripts/bewegung-pause.ts`. Kurz: CSS-Animationen und
+ * laufende Videos des Abschnitts halten an, `aria-pressed` sagt den Zustand,
+ * die Beschriftung bleibt gleich. Gespeichert wird nichts.
+ *
+ * Sichtbar nur mit JavaScript und ohne Reduced Motion, und zwar per CSS
+ * (`scripting: enabled`), nicht per Skript: So entsteht beim Laden kein
+ * Layoutsprung. Unter Reduced Motion halten die cw-core-Laufbänder schon von
+ * selbst still, eine Taste ohne Wirkung wäre nur verwirrend.
+ *
+ * blitzsicht-ops#1479, 22.12.2026.
+ */
+interface Props {
+  /** Beschriftung, bleibt beim Umschalten gleich (der Zustand steht in `aria-pressed`). */
+  label?: string;
+  /** Zusätzliche Klassen an der Taste. */
+  class?: string;
+}
+
+const { label = 'Bewegung anhalten', class: className } = Astro.props;
+---
+<button
+  type="button"
+  class:list={['cw-bewegung-pause', className]}
+  data-bewegung-pause="abschnitt"
+  aria-pressed="false"
+>
+  <svg class="symbol symbol-pause" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+    <rect x="6" y="5" width="4" height="14" rx="1" />
+    <rect x="14" y="5" width="4" height="14" rx="1" />
+  </svg>
+  <svg class="symbol symbol-weiter" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+    <path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z" />
+  </svg>
+  <span>{label}</span>
+</button>
+
+<style>
+  .cw-bewegung-pause {
+    display: none;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.5rem 1rem;
+    margin-block-end: 0.75rem;
+    border: 1px solid var(--color-primary, #1d1e3b);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--color-primary, #1d1e3b);
+    font: inherit;
+    font-size: 0.875rem;
+    line-height: 1.2;
+    cursor: pointer;
+  }
+  @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+    .cw-bewegung-pause { display: inline-flex; }
+  }
+  .cw-bewegung-pause:hover { background: var(--color-surface, #f8fafc); }
+  .cw-bewegung-pause:focus-visible {
+    outline: 3px solid var(--color-accent, #ef7612);
+    outline-offset: 2px;
+  }
+  .symbol { fill: currentColor; flex: none; }
+  .symbol-weiter { display: none; }
+  .cw-bewegung-pause[aria-pressed='true'] .symbol-pause { display: none; }
+  .cw-bewegung-pause[aria-pressed='true'] .symbol-weiter { display: block; }
+</style>
+
+<script>
+  import { initBewegungPause } from '../../scripts/bewegung-pause';
+  initBewegungPause();
+</script>
