@@ -837,7 +837,7 @@ export interface AiDiscoveryOptions<T extends AiDiscoverySiteData = AiDiscoveryS
    * Auslöser (blitzsicht-ops#1477, 21.12.2026): der verbreitete Reduced-Motion-Reset
    * `*{transition-duration:.01ms!important}` gibt jedem Element eine Transition auf
    * `all`, also auch auf `visibility`. Ein `focus()` auf ein Element, das gerade
-   * sichtbar wird, fällt dann auf `<body>` (Firefox 6 von 6, Safari/WebKit 3 von 6 Läufen).
+   * sichtbar wird, fällt dann auf `<body>` (bei 0,001 ms Firefox 12 von 12 Versuchen, Safari/WebKit 13 von 30).
    * Sicherer Reset: `transition: none`.
    *
    * Soft-Warn. Strict erst, wenn die Flotte bei 0 Seiten steht.

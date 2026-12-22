@@ -21,14 +21,15 @@
  * Reset gedacht war. Live am 21.12.2026: gympanzen auf 16 von 16 Seiten
  * (`*,:before,:after{transition-duration:.001ms!important;…}`).
  *
- * Gemessen 22.12.2026 (Playwright 1.62, je 6 Läufe, Fokus gelandet):
+ * Gemessen 22.12.2026 (Playwright 1.62, Läufe à 6 Versuche, Fokus gelandet;
+ * WebKit schwankt von Lauf zu Lauf, deshalb 5 Läufe):
  *
  * | Dauer    | Chromium | WebKit | Firefox |
  * |----------|----------|--------|---------|
- * | 0s       | 6/6      | 6/6    | 6/6     |
- * | 0,001 ms | 6/6      | 3/6    | 0/6     |
- * | 0,01 ms  | 0/6      | 3/6    | 0/6     |
- * | 1 ms     | 0/6      | 2/6    | 0/6     |
+ * | 0s       | 12/12    | 30/30  | 12/12   |
+ * | 0,001 ms | 12/12    | 17/30  | 0/12    |
+ * | 0,01 ms  | 0/12     | 17/30  | 0/12    |
+ * | 1 ms     | 0/12     | 16/30  | 0/12    |
  *
  * Live auf gympanzen.com mit Reduced Motion: Chromium 6/6, WebKit 0/6,
  * Firefox 0/6; ohne Reduced Motion überall 6/6. Deshalb warnt der Guard bei
