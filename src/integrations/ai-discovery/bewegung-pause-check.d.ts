@@ -3,7 +3,8 @@ export const PAUSE_ATTRIBUTE: string[];
 
 export interface Animation {
   dauer: number | null;
-  endlos: boolean;
+  /** `null`: Wiederholung unlesbar (Kurzschreibweise nur aus unaufgelöster Variable). */
+  endlos: boolean | null;
   name: string;
 }
 export interface Subjekt {
@@ -26,6 +27,7 @@ export interface BewegungFund {
 }
 export interface VideoFund {
   src: string | null;
+  quellen: string[];
   preload: string | null;
   autoplay: boolean;
   hero: boolean;
@@ -42,4 +44,5 @@ export function subjektVon(selektor: string): Subjekt | null;
 export function endlosRegeln(cssTexte: string[], grenze?: number): EndlosRegel[];
 export function bewegungOhnePause(html: string, cssTexte: string[]): BewegungFund[];
 export function videosAusHtml(html: string): VideoFund[];
-export function lokaleStylesheets(html: string): string[];
+export function lokaleStylesheets(html: string, seitenPfad?: string): string[];
+export function nurReduziert(kopf: string): boolean;

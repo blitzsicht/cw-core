@@ -23,13 +23,18 @@ const aus = (body, groessen = {}) =>
     ...v,
     seite: 'index.html',
     sizeBytes: v.src && v.src in groessen ? groessen[v.src] : null,
+    quellen: (v.quellen ?? []).map((q) => ({ src: q, sizeBytes: q in groessen ? groessen[q] : null })),
   }));
 
-test('AC: Autoplay mit preload="metadata" (soleno, 21.12.2026) warnt', () => {
-  const v = aus('<video autoplay muted loop playsinline preload="metadata"><source src="/videos/hero.mp4"></video>', { '/videos/hero.mp4': 1.2 * MB });
-  const issues = checkHeroVideoBudget(v);
-  assert.deepEqual(issues.map((i) => i.type), ['hero_video_preload']);
-  assert.match(issues[0].details, /preload="metadata"/);
+test('AC (seit Review 2 cw-core#329): Autoplay mit preload="metadata" (soleno, 21.12.2026) zählt nur nach Größe', () => {
+  // `autoplay` überstimmt `preload` (HTML-Standard): Die Datei lädt beim Seitenaufruf, egal was dort steht.
+  // Der frühere Rat „auf none setzen“ half also nicht. Ab 2 MB warnt es, mit dem richtigen Rat.
+  const klein = aus('<video autoplay muted loop playsinline preload="metadata"><source src="/videos/hero.mp4"></video>', { '/videos/hero.mp4': 1.2 * MB });
+  assert.deepEqual(checkHeroVideoBudget(klein), []);
+  const gross = aus('<video autoplay muted loop playsinline preload="metadata"><source src="/videos/hero.mp4"></video>', { '/videos/hero.mp4': 2.1 * MB });
+  const issues = checkHeroVideoBudget(gross);
+  assert.deepEqual(issues.map((i) => i.type), ['hero_video_over_budget']);
+  assert.match(issues[0].details, /autoplay lädt die Datei beim Seitenaufruf/);
 });
 
 test('AC: Klick-Video 4,25 MB (donau-profi) warnt hier nicht, und auch nicht im alten 5-MB-Budget', () => {
@@ -48,11 +53,12 @@ test('HeroVideo aus cw-core#320 mit 1 MB und preload="none" ist sauber', () => {
   assert.deepEqual(checkHeroVideoBudget(v), []);
 });
 
-test('Autoplay ohne preload-Attribut zählt wie ein falscher Wert', () => {
-  const v = aus('<video autoplay muted src="/a.mp4"></video>', { '/a.mp4': 0.5 * MB });
+test('HeroVideo ohne preload-Attribut zählt wie ein falscher Wert; bei Autoplay ist preload bedeutungslos', () => {
+  const v = aus('<section data-hero-video><video muted loop src="/a.mp4"></video></section>', { '/a.mp4': 0.5 * MB });
   const issues = checkHeroVideoBudget(v);
   assert.deepEqual(issues.map((i) => i.type), ['hero_video_preload']);
   assert.match(issues[0].details, /\(fehlt\)/);
+  assert.deepEqual(checkHeroVideoBudget(aus('<video autoplay muted src="/a.mp4"></video>', { '/a.mp4': 0.5 * MB })), []);
 });
 
 test('Externe Quelle: Größe unbekannt, nur preload wird geprüft; genau 2 MB ist noch erlaubt', () => {
@@ -63,7 +69,30 @@ test('Externe Quelle: Größe unbekannt, nur preload wird geprüft; genau 2 MB i
 });
 
 test('Beides falsch ergibt zwei Befunde; leere Eingabe keinen', () => {
-  const v = aus('<video autoplay loop src="/c.mp4"></video>', { '/c.mp4': 3 * MB });
+  const v = aus('<section data-hero-video><video muted loop src="/c.mp4"></video></section>', { '/c.mp4': 3 * MB });
   assert.deepEqual(checkHeroVideoBudget(v).map((i) => i.type), ['hero_video_preload', 'hero_video_over_budget']);
   assert.deepEqual(checkHeroVideoBudget(undefined), []);
+});
+
+// ---- Review 2 cw-core#329 (22.12.2026) ----
+
+test('Review 2/R6: HeroVideo mit WebM vor MP4 misst jede Quelle; die 8-MB-MP4 für Safari/iOS warnt', () => {
+  const html = '<section data-hero-video><video muted loop playsinline preload="none">'
+    + '<source data-src="/videos/hero.webm" type="video/webm"><source data-src="/videos/hero.mp4" type="video/mp4"></video></section>';
+  const issues = checkHeroVideoBudget(aus(html, { '/videos/hero.webm': 1.5 * MB, '/videos/hero.mp4': 8 * MB }));
+  assert.deepEqual(issues.map((i) => i.type), ['hero_video_over_budget']);
+  assert.match(issues[0].details, /HeroVideo \/videos\/hero\.mp4: 8\.0 MB > 2\.0 MB/);
+  // Gegenprobe: beide klein, nichts.
+  assert.deepEqual(checkHeroVideoBudget(aus(html, { '/videos/hero.webm': 1.5 * MB, '/videos/hero.mp4': 1.9 * MB })), []);
+});
+
+test('Review 2/R8: Autoplay mit preload="none" und 1,9 MB ist sauber, 2,5 MB warnt trotz preload="none"', () => {
+  assert.deepEqual(checkHeroVideoBudget(aus('<video autoplay loop muted preload="none" src="/f.mp4"></video>', { '/f.mp4': 1.9 * MB })), []);
+  const issues = checkHeroVideoBudget(aus('<video autoplay loop muted preload="none" src="/f.mp4"></video>', { '/f.mp4': 2.5 * MB }));
+  assert.deepEqual(issues.map((i) => i.type), ['hero_video_over_budget']);
+  assert.match(issues[0].details, /preload` ändert daran nichts/);
+  // Gegenprobe: HeroVideo (startet per Skript) bekommt weiter den preload-Rat, ohne den Autoplay-Satz.
+  const hero = checkHeroVideoBudget(aus('<section data-hero-video><video muted preload="metadata" src="/f.mp4"></video></section>', { '/f.mp4': 2.5 * MB }));
+  assert.deepEqual(hero.map((i) => i.type), ['hero_video_preload', 'hero_video_over_budget']);
+  assert.doesNotMatch(hero[1].details, /autoplay/);
 });

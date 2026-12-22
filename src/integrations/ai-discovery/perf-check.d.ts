@@ -23,7 +23,15 @@ export function checkVideoBudget(
 ): PerfIssue[];
 export function checkHeroVideoBudget(
   videos:
-    | { seite: string; src: string | null; preload: string | null; autoplay: boolean; hero: boolean; sizeBytes: number | null }[]
+    | {
+        seite: string;
+        src: string | null;
+        preload: string | null;
+        autoplay: boolean;
+        hero: boolean;
+        sizeBytes: number | null;
+        quellen?: { src: string; sizeBytes: number | null }[];
+      }[]
     | undefined,
   maxKb?: number,
 ): PerfIssue[];

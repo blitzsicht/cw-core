@@ -14,7 +14,8 @@
  *
  * ## Was als Bewegung zählt
  *
- * - `<video>` mit `autoplay` und `loop`, ohne `controls`.
+ * - `<video>` mit `autoplay`, ohne `controls`. Ohne `loop` steht „Dauer unbekannt“ im Befund: Ob der Clip unter 5 s
+ *   bleibt, verrät das Markup nicht (Review 2 cw-core#329; vorher nur mit `loop`).
  * - `<video>` im cw-core-Baustein HeroVideo (`[data-hero-video]`): Er hat seit cw-core#320 kein `autoplay`
  *   im Markup, das Skript startet ihn. Ein Guard, der nur `autoplay` sucht, sähe ihn nie.
  * - Eine CSS-Animation mit `infinite` und einer Dauer über 5 s, deren Zielelement auf der Seite steht.
@@ -22,8 +23,13 @@
  *   Nicht gezählt: Regeln unter `prefers-reduced-motion: reduce`, Regeln mit `:hover`, `:focus…` oder
  *   `:active` (vom Besucher ausgelöst) und Animationen mit endlicher Wiederholung. Variablen, die erst unter
  *   `reduce` gesetzt werden, gelten nur dort; sie lösen keine normale Regel auf (Review cw-core#329).
+ *   Verneint (`@media not (prefers-reduced-motion: reduce)`) ist das Gegenteil und zählt; `:not(:hover)` läuft
+ *   gerade ohne Hover und zählt ebenfalls (Review 2 cw-core#329).
  * - Eine Dauer, die sich zur Build-Zeit nicht lesen lässt (`calc()`, `min()`, `max()`, `clamp()`, unbekannte
- *   Variable), zählt als „Dauer unlesbar“ und warnt, statt still als 0 s zu gelten.
+ *   Variable), zählt als „Dauer unlesbar“ und warnt, statt still als 0 s zu gelten. Ebenso eine Endlos-Animation
+ *   ohne Dauer im Block: Die Dauer kann aus einem `style`-Attribut oder einer anderen Regel kommen, die der Guard
+ *   nicht liest. Besteht die Kurzschreibweise nur aus einer unaufgelösten Variable, ist auch die Wiederholung
+ *   unbekannt: Befund „Wiederholung unlesbar“ statt still verworfen (Review 2 cw-core#329).
  * - Tailwind-Varianten mit maskiertem Doppelpunkt (`.motion-safe\:animate-marquee`) sind eine Klasse.
  *
  * ## Grenzen (bekannt, bewusst so)
@@ -41,14 +47,15 @@
  * Pausieren bei Fokus oder Hover (`animation-play-state: paused` unter `:focus-within`) ist kein
  * Mechanismus im Sinn von WCAG 2.2.2 und zählt nicht: Touch-Geräte erreichen beides nicht (#1389).
  *
- * @typedef {{ dauer: number | null, endlos: boolean, name: string }} Animation
+ * @typedef {{ dauer: number | null, endlos: boolean | null, name: string }} Animation
  * @typedef {{ selektor: string, subjekt: Subjekt, animation: Animation, kontext: string | null }} EndlosRegel
  * @typedef {{ tag: string | null, klassen: string[], id: string | null, attribute: string[] }} Subjekt
  * @typedef {{ art: 'video' | 'animation', was: string, dauer: number | null, anzahl: number }} BewegungFund
- * @typedef {{ src: string | null, preload: string | null, autoplay: boolean, hero: boolean, controls: boolean, zeile: number }} VideoFund
+ * @typedef {{ src: string | null, quellen: string[], preload: string | null, autoplay: boolean, hero: boolean, controls: boolean, zeile: number }} VideoFund
  */
 
 import { elementeAusHtml } from './html-resources.js';
+import { loesePfad } from './motion-js-budget-check.js';
 
 /** Ab dieser Dauer in Sekunden braucht eine Endlos-Bewegung eine Pause (WCAG 2.2.2). */
 export const GRENZE_SEKUNDEN = 5;
@@ -60,8 +67,8 @@ export const PAUSE_ATTRIBUTE = ['data-bewegung-pause', 'data-hero-video-pause'];
  * `@media (hover:hover)` enthält `:hover`, bindet aber nichts an eine Handlung. */
 const VOM_BESUCHER = /:(?:hover|focus|focus-within|focus-visible|active|checked|target)\b/i;
 
-/** Kontext unter Reduced Motion. */
-const REDUZIERT = /prefers-reduced-motion\s*:\s*reduce/i;
+/** Reduced-Motion-Merkmal: `(prefers-reduced-motion: reduce)` oder die boolesche Form `(prefers-reduced-motion)`. */
+const REDUZIERT = /prefers-reduced-motion\s*(?::\s*reduce\s*)?\)/i;
 
 /** Zeitwerte, die erst der Browser ausrechnet. */
 const ZEIT_FUNKTION = /^(?:calc|min|max|clamp)\(/i;
@@ -99,6 +106,35 @@ function teileOben(text, trenner) {
   }
   teile.push(text.slice(start));
   return teile.map((t) => t.trim()).filter(Boolean);
+}
+
+/**
+ * Gilt eine Regel unter diesem Kontext nur bei Reduced Motion? Nur `@media`, und nur wenn JEDE Abfrage der Liste
+ * das Merkmal verlangt und es nicht verneint. `@media not (prefers-reduced-motion: reduce)` ist das Gegenteil
+ * (Review 2 cw-core#329). Fehlerrichtung: ein `not` irgendwo vor dem Merkmal gilt als Verneinung, im Zweifel wird
+ * also geprüft und eher gewarnt.
+ * @param {string} kopf
+ */
+export function nurReduziert(kopf) {
+  const m = /^@media\b([\s\S]*)$/i.exec(String(kopf ?? '').trim());
+  if (!m) return false;
+  const abfragen = teileOben(m[1], ',');
+  return abfragen.length > 0 && abfragen.every((q) => {
+    const stelle = q.search(REDUZIERT);
+    return stelle >= 0 && !/(?:^|[\s(])not\b/i.test(q.slice(0, stelle));
+  });
+}
+
+/**
+ * Bindet ein Selektor die Animation an eine Handlung des Besuchers? Maskierte Zeichen gehören zum Namen
+ * (`.lg\:active-slide`), und `:not(:hover)` läuft gerade OHNE Handlung (Review 2 cw-core#329).
+ * @param {string} selektor
+ */
+function vomBesucher(selektor) {
+  const ohne = String(selektor)
+    .replace(/\\./g, '_')
+    .replace(/:not\((?:[^()]|\([^()]*\))*\)/gi, '');
+  return VOM_BESUCHER.test(ohne);
 }
 
 /**
@@ -179,7 +215,7 @@ export function eigeneEigenschaften(cssTexte) {
   for (const css of cssTexte ?? []) {
     jedeRegel(css, (_s, rumpf, kontext) => {
       // Unter `reduce` gesetzte Werte gelten nur dort; sie dürfen die normale Regel nicht entschärfen.
-      if (kontext.some((k) => REDUZIERT.test(k))) return;
+      if (kontext.some(nurReduziert)) return;
       for (const [e, w] of deklarationen(rumpf)) if (e.startsWith('--')) werte.set(e, w);
     });
   }
@@ -236,9 +272,12 @@ export function animationenAusBlock(paare) {
         const name = tokens.find((t) => dauerSekunden(t) === null && !SCHLUESSELWOERTER.has(t.toLowerCase())
           && !/^\d/.test(t) && !/^(?:cubic-bezier|steps|var|calc|min|max|clamp)\(/i.test(t)) ?? '';
         const ohneName = tokens.some((t) => t.toLowerCase() === 'none') && !name;
+        // Nur unaufgelöste Variablen: Die Variable kann die ganze Animation tragen, auch `infinite`.
+        const nurVariable = tokens.length > 0 && tokens.every((t) => /^var\(/i.test(t));
         return {
-          dauer: ohneName ? 0 : (zeit !== undefined ? dauerSekunden(zeit) : (tokens.some((t) => /var\(/i.test(t)) ? null : 0)),
-          endlos: tokens.some((t) => t.toLowerCase() === 'infinite'),
+          // Ohne Zeitwert im Block: unlesbar, nicht 0 s (Dauer aus `style` oder anderer Regel, Review 2).
+          dauer: ohneName ? 0 : (zeit !== undefined ? dauerSekunden(zeit) : null),
+          endlos: tokens.some((t) => t.toLowerCase() === 'infinite') ? true : (nurVariable ? null : false),
           name,
         };
       });
@@ -253,13 +292,17 @@ export function animationenAusBlock(paare) {
   const wiederholungen = lang('animation-iteration-count');
   const anzahl = Math.max(liste.length, namen?.length ?? 0, dauern?.length ?? 0, wiederholungen?.length ?? 0);
   for (let i = 0; i < anzahl; i++) {
-    const a = liste[i] ?? { dauer: 0, endlos: false, name: '' };
+    /** @type {Animation} */
+    const a = liste[i] ?? { dauer: null, endlos: false, name: '' };
     if (namen) a.name = namen[i % namen.length];
     if (dauern) {
       const d = dauerSekunden(dauern[i % dauern.length]);
       a.dauer = d ?? (/(?:var|calc|min|max|clamp)\(/i.test(dauern[i % dauern.length]) ? null : a.dauer);
     }
-    if (wiederholungen) a.endlos = wiederholungen[i % wiederholungen.length].toLowerCase() === 'infinite';
+    if (wiederholungen) {
+      const w = wiederholungen[i % wiederholungen.length];
+      a.endlos = w.toLowerCase() === 'infinite' ? true : (/var\(/i.test(w) ? null : false);
+    }
     liste[i] = a;
   }
   return liste.filter((a) => a.name.toLowerCase() !== 'none');
@@ -295,15 +338,16 @@ export function endlosRegeln(cssTexte, grenze = GRENZE_SEKUNDEN) {
   const regeln = [];
   for (const css of cssTexte ?? []) {
     jedeRegel(css, (selektoren, rumpf, kontext) => {
-      if (kontext.some((k) => REDUZIERT.test(k))) return;
+      if (kontext.some(nurReduziert)) return;
       const paare = deklarationen(rumpf)
         .filter(([e]) => e === 'animation' || e.startsWith('animation-'))
         .map(([e, w]) => /** @type {[string, string]} */ ([e, loeseVariablen(w, werte)]));
       if (paare.length === 0) return;
       for (const animation of animationenAusBlock(paare)) {
-        if (!animation.endlos || (animation.dauer !== null && animation.dauer <= grenze)) continue;
+        // `endlos === null`: Wiederholung unlesbar, zählt wie endlos (Fehlerrichtung „warnen“).
+        if (animation.endlos === false || (animation.dauer !== null && animation.dauer <= grenze)) continue;
         for (const selektor of teileOben(selektoren, ',')) {
-          if (VOM_BESUCHER.test(selektor) || kontext.some((k) => !k.startsWith('@') && VOM_BESUCHER.test(k))) continue;
+          if (vomBesucher(selektor) || kontext.some((k) => !k.startsWith('@') && vomBesucher(k))) continue;
           const subjekt = subjektVon(selektor);
           if (subjekt) regeln.push({ selektor, subjekt, animation, kontext: kontext.length ? kontext.join(' › ') : null });
         }
@@ -337,16 +381,24 @@ function abschnittVon(knoten) {
 }
 
 /**
- * Quelle eines `<video>`: `src`/`data-src` am Video, sonst erste `<source src|data-src>`.
+ * Quellen eines `<video>`: `src`/`data-src` am Video (dann ignoriert der Browser die `<source>`-Kinder), sonst
+ * jede `<source src|data-src>` in Reihenfolge. Alle, nicht nur die erste: HeroVideo (cw-core#320) nennt die WebM
+ * zuerst, Safari und iOS laden die MP4 (Review 2 cw-core#329).
  * @param {{ attrs: Record<string, string>, el: any }} e
- * @returns {string | null}
+ * @returns {string[]}
  */
-function quelleVon(e) {
+function quellenVon(e) {
   const direkt = e.attrs.src ?? e.attrs['data-src'];
-  if (direkt) return direkt;
-  const quelle = (e.el.childNodes ?? []).find((/** @type {any} */ k) => String(k.tagName ?? '').toLowerCase() === 'source');
-  const a = Object.fromEntries((quelle?.attrs ?? []).map((/** @type {any} */ x) => [String(x.name).toLowerCase(), x.value]));
-  return a.src ?? a['data-src'] ?? null;
+  if (direkt) return [direkt];
+  /** @type {string[]} */
+  const quellen = [];
+  for (const k of e.el.childNodes ?? []) {
+    if (String(k.tagName ?? '').toLowerCase() !== 'source') continue;
+    const a = Object.fromEntries((k.attrs ?? []).map((/** @type {any} */ x) => [String(x.name).toLowerCase(), x.value]));
+    const q = a.src ?? a['data-src'];
+    if (q) quellen.push(q);
+  }
+  return quellen;
 }
 
 /**
@@ -374,10 +426,13 @@ export function bewegungOhnePause(html, cssTexte) {
       }
       return false;
     })();
-    if (!(('autoplay' in e.attrs && 'loop' in e.attrs) || imHero)) continue;
+    if (!('autoplay' in e.attrs || imHero)) continue;
     if (ohnePause(e.el)) {
-      const src = quelleVon(e);
-      funde.push({ art: 'video', was: `<video${imHero ? ' (HeroVideo)' : ' autoplay loop'}>${src ? ` ${src}` : ''} (Zeile ${e.zeile})`, dauer: null, anzahl: 1 });
+      const src = quellenVon(e)[0];
+      const schleife = 'loop' in e.attrs;
+      const art = imHero ? ' (HeroVideo)' : (schleife ? ' autoplay loop' : ' autoplay');
+      const wo = imHero || schleife ? `Zeile ${e.zeile}` : `Dauer unbekannt, Zeile ${e.zeile}`;
+      funde.push({ art: 'video', was: `<video${art}>${src ? ` ${src}` : ''} (${wo})`, dauer: null, anzahl: 1 });
     }
   }
   for (const regel of endlosRegeln(cssTexte)) {
@@ -385,9 +440,10 @@ export function bewegungOhnePause(html, cssTexte) {
     const offen = treffer.filter((e) => ohnePause(e.el)).length;
     if (offen > 0) {
       const d = regel.animation.dauer === null ? 'Dauer unlesbar' : `${regel.animation.dauer} s`;
+      const w = regel.animation.endlos === null ? 'Wiederholung unlesbar' : 'infinite';
       funde.push({
         art: 'animation',
-        was: `${regel.selektor} (${regel.animation.name || 'Animation'}, ${d}, infinite)`,
+        was: `${regel.selektor} (${regel.animation.name || 'Animation'}, ${d}, ${w})`,
         dauer: regel.animation.dauer,
         anzahl: offen,
       });
@@ -399,7 +455,7 @@ export function bewegungOhnePause(html, cssTexte) {
 
 /**
  * Alle `<video>` einer Seite mit den Angaben für den Hero-Video-Guard (blitzsicht-ops#1472).
- * Quelle: `src` am Video, sonst erste `<source src|data-src>`.
+ * `quellen`: alle Dateien, die der Browser wählen kann (`quellenVon`); `src` ist die erste davon, für die Meldung.
  * @param {string} html
  * @returns {VideoFund[]}
  */
@@ -408,13 +464,14 @@ export function videosAusHtml(html) {
   const videos = [];
   for (const e of elementeAusHtml(html)) {
     if (e.tag !== 'video' || e.ohneJs) continue;
-    const src = quelleVon(e);
+    const quellen = quellenVon(e);
     let hero = false;
     for (let k = e.el.parentNode; k && !hero; k = k.parentNode) {
       hero = (k.attrs ?? []).some((/** @type {any} */ a) => a.name === 'data-hero-video');
     }
     videos.push({
-      src,
+      src: quellen[0] ?? null,
+      quellen,
       preload: 'preload' in e.attrs ? String(e.attrs.preload).toLowerCase() : null,
       autoplay: 'autoplay' in e.attrs,
       hero,
@@ -426,18 +483,22 @@ export function videosAusHtml(html) {
 }
 
 /**
- * Hrefs der lokal verlinkten Stylesheets einer Seite. (Gleiche Aufgabe wie `verlinkteStylesheets` aus
- * cw-core#322; nach beiden Merges zusammenlegen.)
+ * Pfade (ab Web-Root) der lokal verlinkten Stylesheets einer Seite. Relative `href` löst der Browser gegen die
+ * Seite auf, hier ebenso (Review 2 cw-core#329; vorher verworfen). Fremde Hosts bleiben draußen. (Gleiche Aufgabe
+ * wie `verlinkteStylesheets` aus cw-core#322; nach beiden Merges zusammenlegen.)
  * @param {string} html
+ * @param {string} [seitenPfad='/index.html']  Pfad der Seite ab Web-Root
  * @returns {string[]}
  */
-export function lokaleStylesheets(html) {
+export function lokaleStylesheets(html, seitenPfad = '/index.html') {
   /** @type {string[]} */
   const hrefs = [];
   for (const e of elementeAusHtml(html)) {
     if (e.tag !== 'link' || !/\bstylesheet\b/i.test(e.attrs.rel ?? '')) continue;
-    const href = e.attrs.href ?? '';
-    if (href.startsWith('/') && !href.startsWith('//')) hrefs.push(href.split(/[?#]/)[0]);
+    const href = (e.attrs.href ?? '').trim();
+    if (!href || /^(?:[a-z][\w+.-]*:|\/\/)/i.test(href)) continue;
+    const pfad = loesePfad(href.startsWith('/') ? href : `./${href}`, seitenPfad);
+    if (pfad) hrefs.push(pfad);
   }
   return hrefs;
 }

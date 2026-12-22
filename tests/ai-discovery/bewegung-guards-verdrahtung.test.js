@@ -136,9 +136,10 @@ test('soleno-Muster: Pause-Guard und Hero-Video-Guard melden mit Zählwert, Buil
   assert.match(e.pause[0] ?? '', /^Bewegung ohne Pause: 2 von 3 Seite\(n\)/);
   assert.ok(e.pause.some((z) => /leistungen\/index\.html: <video autoplay loop> \/videos\/hero\.mp4/.test(z)), e.pause.join(' | '));
   assert.ok(!e.pause.some((z) => z.includes('impressum')));
-  assert.match(e.hero[0] ?? '', /^Hero-Video: 4 Befund\(e\) auf 2 Seite\(n\)/);
-  assert.ok(e.hero.some((z) => /\[hero_video_over_budget\] index\.html: Autoplay-Video \/videos\/hero\.mp4: 2\.1 MB/.test(z)), e.hero.join(' | '));
-  assert.ok(e.hero.some((z) => z.includes('[hero_video_preload]') && z.includes('preload="metadata"')));
+  // Seit Review 2: `autoplay` überstimmt `preload`, deshalb kein preload-Befund mehr, nur die Größe (je Seite einer).
+  assert.match(e.hero[0] ?? '', /^Hero-Video: 2 Befund\(e\) auf 2 Seite\(n\)/);
+  assert.ok(e.hero.some((z) => /\[hero_video_over_budget\] index\.html: Autoplay-Video \/videos\/hero\.mp4: 2\.1 MB.*autoplay lädt die Datei/.test(z)), e.hero.join(' | '));
+  assert.ok(!e.hero.some((z) => z.includes('[hero_video_preload]')), e.hero.join(' | '));
 });
 
 test('Laufband aus verlinktem Stylesheet wird gelesen; Pause im selben Abschnitt spricht frei', async () => {
@@ -212,4 +213,30 @@ test('Review 5: lokales Skript, das im dist/ fehlt, wird genannt statt still als
   const e = await lauf({ seiten: { 'index.html': seite('<script type="module" src="/_astro/weg.js"></script>', '<p>x</p>') } });
   assert.equal(e.fehler, null);
   assert.ok(e.infos.some((z) => z.startsWith('Motion-JS-Budget: 1 lokale(s) Skript(e) nicht im dist/') && z.includes('/_astro/weg.js')), e.infos.join(' | '));
+});
+
+// ---- Review 2 cw-core#329 (22.12.2026) ----
+
+test('Review 2/R9: relatives Stylesheet einer Unterseite wird aus dist/ gelesen, Laufband meldet', async () => {
+  const e = await lauf({
+    seiten: { 'angebot/index.html': seite('<link rel="stylesheet" href="marquee.css">', LAUFBAND) },
+    dateien: { 'angebot/marquee.css': LAUFBAND_CSS },
+  });
+  assert.equal(e.fehler, null);
+  assert.match(e.pause[0] ?? '', /^Bewegung ohne Pause: 1 von 1 Seite\(n\)/);
+  assert.ok(e.pause.some((z) => z.trim() === 'angebot/index.html: .track (marquee, 40 s, infinite)'), e.pause.join(' | '));
+});
+
+test('Review 2/R6: HeroVideo mit WebM vor MP4 — die MP4 wird aus dist/ gemessen und gemeldet, fehlende Quelle genannt', async () => {
+  const hero = (mp4) => '<section data-hero-video><video muted loop playsinline preload="none">'
+    + `<source data-src="/videos/hero.webm" type="video/webm"><source data-src="${mp4}" type="video/mp4"></video>`
+    + '<button type="button" data-hero-video-pause aria-pressed="false">Pause</button></section>';
+  const e = await lauf({
+    seiten: { 'index.html': seite('', hero('/videos/hero.mp4')), 'kontakt/index.html': seite('', hero('/videos/fehlt.mp4')) },
+    dateien: { 'videos/hero.webm': Buffer.alloc(Math.round(1.5 * MB)), 'videos/hero.mp4': Buffer.alloc(8 * MB) },
+  });
+  assert.equal(e.fehler, null);
+  assert.match(e.hero[0] ?? '', /^Hero-Video: 1 Befund\(e\) auf 1 Seite\(n\)/);
+  assert.ok(e.hero.some((z) => /\[hero_video_over_budget\] index\.html: HeroVideo \/videos\/hero\.mp4: 8\.0 MB/.test(z)), e.hero.join(' | '));
+  assert.ok(e.infos.some((z) => z.includes('nicht gemessen') && z.includes('/videos/fehlt.mp4')), e.infos.join(' | '));
 });

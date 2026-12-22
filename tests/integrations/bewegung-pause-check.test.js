@@ -96,8 +96,8 @@ test('Langformen und vom Besucher ausgelöste Animation', () => {
   assert.deepEqual(funde.map((f) => f.was), ['.blob (wobble, 8 s, infinite)']);
 });
 
-test('Video mit controls oder ohne loop ist keine Endlos-Bewegung ohne Steuerung', () => {
-  const html = seite('<section><video autoplay loop controls src="/a.mp4"></video><video autoplay muted src="/b.mp4"></video></section>');
+test('Video mit controls oder ohne autoplay ist keine Bewegung ohne Steuerung (ohne loop seit Review 2: siehe R7)', () => {
+  const html = seite('<section><video autoplay loop controls src="/a.mp4"></video><video loop muted src="/b.mp4"></video></section>');
   assert.deepEqual(bewegungOhnePause(html, []), []);
 });
 
@@ -121,9 +121,9 @@ test('videosAusHtml: Quelle aus <source>, preload, HeroVideo erkannt', () => {
   const html = seite(`${SOLENO}<section data-hero-video><video loop muted preload="none"><source data-src="/v/h.mp4"></video></section>`
     + '<video controls src="/v/erklaer.mp4"></video>');
   assert.deepEqual(videosAusHtml(html).map(({ zeile, ...v }) => v), [
-    { src: '/videos/hero.mp4', preload: 'metadata', autoplay: true, hero: false, controls: false },
-    { src: '/v/h.mp4', preload: 'none', autoplay: false, hero: true, controls: false },
-    { src: '/v/erklaer.mp4', preload: null, autoplay: false, hero: false, controls: true },
+    { src: '/videos/hero.mp4', quellen: ['/videos/hero.mp4'], preload: 'metadata', autoplay: true, hero: false, controls: false },
+    { src: '/v/h.mp4', quellen: ['/v/h.mp4'], preload: 'none', autoplay: false, hero: true, controls: false },
+    { src: '/v/erklaer.mp4', quellen: ['/v/erklaer.mp4'], preload: null, autoplay: false, hero: false, controls: true },
   ]);
 });
 
@@ -173,4 +173,98 @@ test('Review 6: @media (hover:hover) ist kein Besucher-Auslöser, :hover am Sele
   assert.equal(bewegungOhnePause(html, ['@media (hover:hover){.ticker{animation:tick 30s linear infinite}}']).length, 1);
   assert.equal(bewegungOhnePause(html, ['@media (any-hover:hover){.ticker{animation:tick 30s linear infinite}}']).length, 1);
   assert.deepEqual(bewegungOhnePause(html, ['@media (hover:hover){.ticker:hover{animation:tick 30s linear infinite}}']), []);
+});
+
+// ---- Review 2 cw-core#329 (22.12.2026): weitere Fälle, in denen der Guard still blieb ----
+
+test('Review 2/R2: @media not (prefers-reduced-motion: reduce) ist normale Bewegung, auch für Variablen', () => {
+  const html = seite('<section><div class="marquee">x</div></section>');
+  const css = '@media not (prefers-reduced-motion: reduce){.marquee{animation:scroll 40s linear infinite}}';
+  const funde = bewegungOhnePause(html, [css]);
+  assert.equal(funde.length, 1, 'verneinte Abfrage darf nicht als reduce gelten');
+  assert.match(funde[0].was, /\(scroll, 40 s, infinite\)$/);
+  // Level-4-Form und `not all and …` meinen dasselbe.
+  assert.equal(bewegungOhnePause(html, ['@media (not (prefers-reduced-motion: reduce)){.marquee{animation:scroll 40s linear infinite}}']).length, 1);
+  assert.equal(bewegungOhnePause(html, ['@media not all and (prefers-reduced-motion: reduce){.marquee{animation:scroll 40s linear infinite}}']).length, 1);
+  // Variable aus dem verneinten Block löst die normale Regel auf.
+  const varCss = '@media not (prefers-reduced-motion: reduce){:root{--dur:40s}}.marquee{animation:scroll var(--dur) linear infinite}';
+  assert.match(bewegungOhnePause(html, [varCss])[0]?.was ?? '', /\(scroll, 40 s, infinite\)$/);
+  // Gegenprobe: echte reduce-Abfragen (auch mit Medientyp und boolescher Form) bleiben still.
+  for (const q of ['(prefers-reduced-motion: reduce)', 'screen and (prefers-reduced-motion:reduce)', '(prefers-reduced-motion)']) {
+    assert.deepEqual(bewegungOhnePause(html, [`@media ${q}{.marquee{animation:scroll 40s linear infinite}}`]), [], q);
+  }
+  // Liste mit einer Abfrage, die auch ohne reduce greift: normale Bewegung.
+  assert.equal(bewegungOhnePause(html, ['@media (prefers-reduced-motion: reduce), screen{.marquee{animation:scroll 40s linear infinite}}']).length, 1);
+});
+
+test('Review 2/R3: :not(:hover) und maskierte Doppelpunkte im Klassennamen sind kein Besucher-Auslöser', () => {
+  const ticker = seite('<section><div class="ticker">x</div></section>');
+  const funde = bewegungOhnePause(ticker, ['.ticker:not(:hover){animation:run 30s linear infinite}']);
+  assert.equal(funde.length, 1, ':not(:hover) läuft gerade ohne Hover');
+  const slide = seite('<section><div class="lg:active-slide">x</div></section>');
+  assert.equal(bewegungOhnePause(slide, ['.lg\\:active-slide{animation:run 30s linear infinite}']).length, 1);
+  // Gegenprobe: echter Hover-Auslöser bleibt still, auch neben einem :not().
+  assert.deepEqual(bewegungOhnePause(ticker, ['.ticker:hover{animation:run 30s linear infinite}']), []);
+  assert.deepEqual(bewegungOhnePause(ticker, ['.ticker:hover:not(.aus){animation:run 30s linear infinite}']), []);
+});
+
+test('Review 2/R4: Kurzschreibweise nur aus unaufgelöster Variable meldet „unlesbar“, ohne „infinite“ zu behaupten', () => {
+  const html = seite('<section><div class="marquee">x</div></section>');
+  const funde = bewegungOhnePause(html, ['.marquee{animation:var(--animate-marquee)}']);
+  assert.equal(funde.length, 1);
+  assert.equal(funde[0].dauer, null);
+  assert.match(funde[0].was, /^\.marquee \(Animation, Dauer unlesbar, Wiederholung unlesbar\)$/);
+  // Langform: Wiederholung aus unaufgelöster Variable, Dauer lesbar über der Grenze.
+  const lang = bewegungOhnePause(html, ['.marquee{animation-name:scroll;animation-duration:40s;animation-iteration-count:var(--n)}']);
+  assert.match(lang[0]?.was ?? '', /\(scroll, 40 s, Wiederholung unlesbar\)$/);
+  // Gegenprobe: aufgelöste Variable mit endlicher Animation bleibt still; Name plus Variable ist eine Komponente.
+  assert.deepEqual(bewegungOhnePause(html, [':root{--animate-marquee:fade 1s ease}.marquee{animation:var(--animate-marquee)}']), []);
+  assert.deepEqual(bewegungOhnePause(html, ['.marquee{animation:fade var(--dur) ease}']), []);
+  assert.deepEqual(bewegungOhnePause(html, ['.marquee{animation-name:scroll;animation-duration:2s;animation-iteration-count:var(--n)}']), []);
+});
+
+test('Review 2/R5: Endlos-Animation ohne Dauer im Block gilt als „Dauer unlesbar“ statt 0 s', () => {
+  // Muster aus dem Review: Dauer im style-Attribut, das der Guard nicht liest.
+  const html = seite('<section><div class="marquee" style="animation-duration:45s">x</div></section>');
+  const funde = bewegungOhnePause(html, ['.marquee{animation:scroll linear infinite}']);
+  assert.equal(funde.length, 1);
+  assert.match(funde[0].was, /^\.marquee \(scroll, Dauer unlesbar, infinite\)$/);
+  const lang = bewegungOhnePause(html, ['.marquee{animation-name:scroll;animation-iteration-count:infinite}']);
+  assert.match(lang[0]?.was ?? '', /\(scroll, Dauer unlesbar, infinite\)$/);
+  // Gegenprobe: ohne infinite, mit kurzer Dauer oder mit `none` bleibt es still.
+  assert.deepEqual(bewegungOhnePause(html, ['.marquee{animation:scroll linear}']), []);
+  assert.deepEqual(bewegungOhnePause(html, ['.marquee{animation:scroll 2s linear infinite}']), []);
+  assert.deepEqual(bewegungOhnePause(html, ['.marquee{animation:none}']), []);
+});
+
+test('Review 2/R7: <video autoplay> ohne loop und ohne controls meldet mit „Dauer unbekannt“', () => {
+  const funde = bewegungOhnePause(seite('<section><video autoplay muted playsinline src="/img/film.mp4"></video></section>'), []);
+  assert.equal(funde.length, 1);
+  assert.equal(funde[0].art, 'video');
+  assert.match(funde[0].was, /^<video autoplay> \/img\/film\.mp4 \(Dauer unbekannt, Zeile \d+\)$/);
+  // Gegenprobe: mit controls, ohne autoplay oder mit Pause-Knopf still.
+  assert.deepEqual(bewegungOhnePause(seite('<section><video autoplay muted controls src="/a.mp4"></video></section>'), []), []);
+  assert.deepEqual(bewegungOhnePause(seite('<section><video muted src="/a.mp4"></video></section>'), []), []);
+  assert.deepEqual(bewegungOhnePause(seite('<section><video autoplay muted src="/a.mp4"></video><button data-bewegung-pause>Pause</button></section>'), []), []);
+});
+
+test('Review 2/R6: videosAusHtml liefert alle Quellen; src am Video schlägt die <source>-Kinder', () => {
+  const [v] = videosAusHtml(seite('<section data-hero-video><video muted loop preload="none">'
+    + '<source data-src="/videos/hero.webm" type="video/webm"><source data-src="/videos/hero.mp4" type="video/mp4"></video></section>'));
+  assert.deepEqual(v.quellen, ['/videos/hero.webm', '/videos/hero.mp4']);
+  assert.equal(v.src, '/videos/hero.webm');
+  const [d] = videosAusHtml(seite('<video autoplay src="/a.mp4"><source src="/b.mp4"></video>'));
+  assert.deepEqual(d.quellen, ['/a.mp4']);
+  const [leer] = videosAusHtml(seite('<video autoplay></video>'));
+  assert.deepEqual(leer.quellen, []);
+  assert.equal(leer.src, null);
+});
+
+test('Review 2/R9: relative Stylesheets werden gegen die Seite aufgelöst, fremde Hosts nicht', () => {
+  const html = seite('<link rel="stylesheet" href="marquee.css"><link rel="stylesheet" href="../basis.css?v=2">'
+    + '<link rel="stylesheet" href="https://cdn.example.com/x.css"><link rel="stylesheet" href="//cdn.example.com/y.css">'
+    + '<link rel="stylesheet" href="/_astro/a.css">');
+  assert.deepEqual(lokaleStylesheets(html, '/angebot/index.html'), ['/angebot/marquee.css', '/basis.css', '/_astro/a.css']);
+  // Ohne Seitenpfad gilt die Wurzel.
+  assert.deepEqual(lokaleStylesheets(seite('<link rel="stylesheet" href="marquee.css">')), ['/marquee.css']);
 });

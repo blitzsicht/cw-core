@@ -24,6 +24,12 @@
  *   `speculationrules`, `text/template` …).
  * - Lokale `<script src>` (auch `type="module"`) und alles, was sie statisch importieren, rekursiv und je
  *   Datei einmal. Dynamische `import()` laden später und zählen nicht.
+ * - Astro-Inseln (`<astro-island>`): `component-url`, `renderer-url` und `before-hydration-url` als eigene
+ *   Einstiegsmodule samt statischer Importe, gleich welche `client:`-Direktive. Der Insel-Lader holt sie per
+ *   `import()`, kein `<script>` nennt sie; ohne diese Zeile blieb GSAP in einer React-Insel unsichtbar (Review 2
+ *   cw-core#329). `client:visible` lädt erst beim Scrollen und zählt trotzdem: im Zweifel zu viel gemessen.
+ * - `<link rel="modulepreload">`: lädt beim Seitenaufruf mit, also gezählt (je Datei einmal, auch wenn ein
+ *   Skript sie ebenfalls nennt).
  * - Gemessen wird so, wie übertragen wird: alle Inline-Skripte einer Seite zusammen als **ein** gzip-Strom
  *   (sie reisen im HTML-Dokument mit), jede externe Datei als eigener Strom (eigene Antwort). Leicht über
  *   der echten Übertragung (Brotli statt gzip, ohne HTML-Kontext), also auf der sicheren Seite.
@@ -152,24 +158,42 @@ export function seitenJs(html, lies, seitenPfad = '/index.html') {
     }
   };
 
+  /** Ein Einstiegsmodul aus dem HTML (`<script src>`, Insel, modulepreload). @param {string} src */
+  const einstieg = (src) => {
+    const ausnahme = ausnahmeFuer(src);
+    if (ausnahme) {
+      ausgenommen.push(`${ausnahme}: ${src}`);
+      return;
+    }
+    if (/^(?:[a-z][\w+.-]*:|\/\/)/i.test(src)) {
+      extern.push(src);
+      return;
+    }
+    const pfad = loesePfad(src.startsWith('/') ? src : `./${src}`, seitenPfad);
+    if (pfad) datei(pfad);
+  };
+
   /** @type {string[]} */
   const inline = [];
   for (const e of elementeAusHtml(html)) {
-    if (e.tag !== 'script' || e.ohneJs) continue;
+    if (e.ohneJs) continue;
+    if (e.tag === 'astro-island') {
+      for (const a of ['component-url', 'renderer-url', 'before-hydration-url']) {
+        const url = (e.attrs[a] ?? '').trim();
+        if (url) einstieg(url);
+      }
+      continue;
+    }
+    if (e.tag === 'link') {
+      const href = (e.attrs.href ?? '').trim();
+      if (href && /\bmodulepreload\b/i.test(e.attrs.rel ?? '')) einstieg(href);
+      continue;
+    }
+    if (e.tag !== 'script') continue;
     if (KEIN_JS.test((e.attrs.type ?? '').trim())) continue;
     const src = e.attrs.src;
     if (src) {
-      const ausnahme = ausnahmeFuer(src);
-      if (ausnahme) {
-        ausgenommen.push(`${ausnahme}: ${src}`);
-        continue;
-      }
-      if (/^(?:[a-z][\w+.-]*:|\/\/)/i.test(src)) {
-        extern.push(src);
-        continue;
-      }
-      const pfad = loesePfad(src.startsWith('/') ? src : `./${src}`, seitenPfad);
-      if (pfad) datei(pfad);
+      einstieg(src);
       continue;
     }
     const code = textVon(e.el);

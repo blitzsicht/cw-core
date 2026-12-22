@@ -4820,7 +4820,7 @@ export default function aiDiscovery<T extends AiDiscoverySiteData>(
             const rel = file.slice(distDir.length).replace(/^\//, '') || 'index.html';
             if (options.checkBewegungPause !== false) {
               const css = [...extractInlineStyles(html)];
-              for (const href of lokaleStylesheets(html)) {
+              for (const href of lokaleStylesheets(html, `/${rel}`)) {
                 const text = lies(href);
                 if (text !== null) css.push(text);
               }
@@ -4830,7 +4830,15 @@ export default function aiDiscovery<T extends AiDiscoverySiteData>(
             if (options.checkHeroVideo !== false) {
               for (const v of videosAusHtml(html)) {
                 videosGesamt++;
-                heroVideos.push({ seite: rel, src: v.src, preload: v.preload, autoplay: v.autoplay, hero: v.hero, sizeBytes: groesse(v.src, rel) });
+                heroVideos.push({
+                  seite: rel,
+                  src: v.src,
+                  preload: v.preload,
+                  autoplay: v.autoplay,
+                  hero: v.hero,
+                  sizeBytes: groesse(v.src, rel),
+                  quellen: v.quellen.map((q) => ({ src: q, sizeBytes: groesse(q, rel) })),
+                });
               }
             }
             if (options.checkMotionJsBudget !== false) jsSeiten.push({ seite: rel, messung: seitenJs(html, lies, `/${rel}`) });
@@ -4855,14 +4863,22 @@ export default function aiDiscovery<T extends AiDiscoverySiteData>(
             const heroIssues = checkHeroVideoBudget(heroVideos);
             if (heroIssues.length > 0) {
               const betroffen = new Set(heroIssues.map((i) => i.details.split(':')[0]));
-              logger.warn(`Hero-Video: ${heroIssues.length} Befund(e) auf ${betroffen.size} Seite(n) (Autoplay/Hero höchstens 2 MB, preload="none"):`);
+              logger.warn(`Hero-Video: ${heroIssues.length} Befund(e) auf ${betroffen.size} Seite(n) (Autoplay/Hero höchstens 2 MB je Datei, HeroVideo mit preload="none"):`);
               for (const hi of heroIssues.slice(0, 8)) logger.warn(`  [${hi.type}] ${hi.details}`);
               if (heroIssues.length > 8) logger.warn(`  … und ${heroIssues.length - 8} weitere.`);
             } else if (videosGesamt > 0) {
-              logger.info(`Hero-Video: ✓ ${videosGesamt} Video-Vorkommen geprüft, Autoplay/Hero ≤ 2 MB mit preload="none".`);
+              logger.info(`Hero-Video: ✓ ${videosGesamt} Video-Vorkommen geprüft, Autoplay/Hero ≤ 2 MB je Datei, HeroVideo mit preload="none".`);
             }
             // Größe nicht messbar (fremder Host, Datei fehlt): nennen statt still durchwinken.
-            const ungemessen = [...new Set(heroVideos.filter((v) => (v.autoplay || v.hero) && v.src && v.sizeBytes === null).map((v) => v.src as string))];
+            const ungemessen = [
+              ...new Set(
+                heroVideos
+                  .filter((v) => v.autoplay || v.hero)
+                  .flatMap((v) => v.quellen ?? [])
+                  .filter((q) => q.src && q.sizeBytes === null)
+                  .map((q) => q.src),
+              ),
+            ];
             if (ungemessen.length > 0) {
               logger.info(
                 `Hero-Video: Größe von ${ungemessen.length} Autoplay-/Hero-Video(s) nicht gemessen (fremder Host oder nicht im dist/): ${ungemessen.slice(0, 3).join(', ')}${ungemessen.length > 3 ? ' …' : ''}`,

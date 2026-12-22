@@ -159,3 +159,27 @@ test('Review 8: Ausnahmen an Host und Pfad verankert; eigene Chunks mit „turns
   assert.equal(ausnahmeFuer('/js/script.outbound-links.js'), 'Plausible');
   assert.equal(ausnahmeFuer('https://plausible.io/js/pa-abc.js'), 'Plausible');
 });
+
+// ---- Review 2 cw-core#329 (22.12.2026) ----
+
+test('Review 2/R1: Insel-JavaScript (astro-island component-url/renderer-url) zählt mit', () => {
+  // Muster aus dem Review: React-Insel mit GSAP, im HTML nur der kleine Insel-Lader.
+  const html = seite('<script>(()=>{var a=1;})();</script>',
+    '<astro-island uid="x" component-url="/_astro/Laufband.abc.js" renderer-url="/_astro/client.def.js" client="load"></astro-island>');
+  const dateien = { '/_astro/Laufband.abc.js': 'import"./gsap.js";', '/_astro/gsap.js': code(41000, 3), '/_astro/client.def.js': code(500, 9) };
+  const messung = seitenJs(html, leser(dateien));
+  const quellen = messung.teile.map((t) => t.quelle);
+  assert.ok(quellen.includes('/_astro/Laufband.abc.js') && quellen.includes('/_astro/gsap.js') && quellen.includes('/_astro/client.def.js'), quellen.join(','));
+  assert.equal(ueberJsBudget([{ seite: 'index.html', messung }]).length, 1);
+});
+
+test('Review 2/R1: modulepreload zählt, andere preloads nicht; Insel von fremdem Host landet in extern', () => {
+  const html = seite('<link rel="modulepreload" href="/_astro/chunk.js"><link rel="preload" as="image" href="/bild.webp">',
+    '<astro-island component-url="https://esm.example.com/c.js" renderer-url="/_astro/client.js"></astro-island>');
+  const messung = seitenJs(html, leser({ '/_astro/chunk.js': code(800, 4), '/_astro/client.js': code(300, 6), '/bild.webp': 'x' }));
+  assert.deepEqual(messung.teile.map((t) => t.quelle).sort(), ['/_astro/chunk.js', '/_astro/client.js']);
+  assert.deepEqual(messung.extern, ['https://esm.example.com/c.js']);
+  // Gegenprobe: dieselbe Datei als Skript und als modulepreload zählt einmal.
+  const doppelt = seitenJs(seite('<link rel="modulepreload" href="/_astro/chunk.js"><script type="module" src="/_astro/chunk.js"></script>'), leser({ '/_astro/chunk.js': code(800, 4) }));
+  assert.equal(doppelt.teile.length, 1);
+});
