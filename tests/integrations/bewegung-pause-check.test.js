@@ -10,7 +10,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  bewegungOhnePause, endlosRegeln, dauerSekunden, subjektVon, videosAusHtml, lokaleStylesheets, loeseVariablen,
+  bewegungOhnePause, endlosRegeln, dauerSekunden, subjektVon, videosAusHtml, lokaleStylesheets, loeseVariablen, bereinige,
 } from '../../src/integrations/ai-discovery/bewegung-pause-check.js';
 
 /** @param {string} body */
@@ -267,4 +267,21 @@ test('Review 2/R9: relative Stylesheets werden gegen die Seite aufgelöst, fremd
   assert.deepEqual(lokaleStylesheets(html, '/angebot/index.html'), ['/angebot/marquee.css', '/basis.css', '/_astro/a.css']);
   // Ohne Seitenpfad gilt die Wurzel.
   assert.deepEqual(lokaleStylesheets(seite('<link rel="stylesheet" href="marquee.css">')), ['/marquee.css']);
+});
+
+test('Review 2/R11: "/*" in einer Zeichenkette frisst keine Regel; echte Kommentare bleiben entfernt', () => {
+  // Fehlerbild aus dem Review von #322: Kommentare wurden VOR dem Maskieren der Zeichenketten entfernt, die
+  // Kommentar-Regex lief vom "/*" im content bis zum nächsten "*/" und verschluckte das Laufband.
+  const css = '.a::before{content:"/*"} .marquee{animation:scroll 40s linear infinite} /* x */';
+  const html = seite('<section><span class="a"></span><div class="marquee"></div></section>');
+  assert.deepEqual(bewegungOhnePause(html, [css]).map((f) => f.was), ['.marquee (scroll, 40 s, infinite)']);
+  assert.equal(bereinige(css), '.a::before{content:""} .marquee{animation:scroll 40s linear infinite} ');
+  // Auch in einfachen Anführungszeichen und mit maskiertem Anführungszeichen davor.
+  assert.equal(bereinige(".b{content:'\\'/*'}.c{x:1}/*y*/"), '.b{content:""}.c{x:1}');
+  // Negativfall: Ein echter Kommentar um das Laufband schaltet es weiter ab, "*/" in einer Zeichenkette beendet ihn nicht.
+  const auskommentiert = '/* .marquee{animation:scroll 40s linear infinite} */ .a::before{content:"*/"}';
+  assert.deepEqual(bewegungOhnePause(html, [auskommentiert]), []);
+  // Gegenrichtung: ein Apostroph im Kommentar öffnet keine Zeichenkette (Reihenfolge „erst Zeichenketten“ bräche hier).
+  const apostroph = "/* don't */ .marquee{animation:scroll 40s linear infinite} .a::before{content:'x'}";
+  assert.deepEqual(bewegungOhnePause(html, [apostroph]).map((f) => f.was), ['.marquee (scroll, 40 s, infinite)']);
 });

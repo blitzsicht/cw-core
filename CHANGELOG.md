@@ -60,18 +60,19 @@ auf. Flotte am Live-HTML (483 Seiten, 22 Sites, 22.12.2026): Bewegung ohne Pause
   Hero-Video-Quellen werden dekodiert (`%20`) und relativ zur Seite gemessen; nicht messbare Videos und fehlende
   lokale Skripte nennt das Log. Der Abhilfe-Hinweis nennt `BewegungPause` (cw-core#331) und HeroVideo ab cw-core#320.
   Bewusst nicht gebaut: Auswertung von `animation-play-state: paused` und ein JS-Parser für Importe (Grenzen im Modulkopf).
-- Review 2 (`/code-review medium` des Fix-Stands, 22.12.2026), zehn Befunde: HeroVideo misst jede `<source>` (WebM vorn,
+- Review 2 (`/code-review medium` des Fix-Stands, 22.12.2026), elf Befunde: HeroVideo misst jede `<source>` (WebM vorn,
   Safari lädt die MP4); `@media not (prefers-reduced-motion: reduce)` zählt als normale Bewegung, auch für Variablen;
   `:not(:hover)` und maskierte Klassen (`.lg\:active-slide`) sind kein Besucher-Auslöser; eine Kurzschreibweise nur aus
   unaufgelöster Variable meldet „Wiederholung unlesbar“, eine Endlos-Animation ohne Dauer im Block „Dauer unlesbar“;
   `<video autoplay>` ohne `loop` meldet („Dauer unbekannt“); relative Stylesheets werden gegen die Seite aufgelöst;
-  Module von Astro-Inseln und `modulepreload` zählen ins JS-Budget. **AC-Änderung gegenüber #1472:** Autoplay mit
+  Module von Astro-Inseln und `modulepreload` zählen ins JS-Budget; `content:"/*"` verschluckt keine Regel mehr
+  (Zeichenketten und Kommentare in einem Durchgang, Befund aus dem Review von #322). **AC-Änderung gegenüber #1472:** Autoplay mit
   `preload="metadata"` warnt nicht mehr, weil `autoplay` `preload` überstimmt; Autoplay zählt nur nach Größe.
   Flotte alter gegen neuer Code (483 Seiten, 22 Sites, dieselben Abrufe): Pause 32 Seiten / 8 Sites unverändert; Hero
   9 Seiten / 3 Sites → 0 (alle neun waren preload-Befunde an Autoplay-Videos, keine Quelle über 2 MB); JS über 15 KB
   0 → 3 Seiten auf siluri (React-Inseln: Renderer 56,9 KB plus Formular oder Rechner, 70,7–84,6 KB gzip). Das ist echtes
   JavaScript, aber keine Bewegungsbibliothek; die AC „Flotte heute 0 Treffer“ aus #1474 gilt damit nur ohne Inseln.
-- Tests: 27 + 9 + 14 Logikfälle, 9 Verdrahtungsfälle im echten Hook. `tests.yml`: Zählwert 2095 (Stand nach Review 2;
+- Tests: 28 + 9 + 14 Logikfälle, 9 Verdrahtungsfälle im echten Hook. `tests.yml`: Zählwert 2096 (Stand nach Review 2;
   der frühere Eintrag „1999 → 2045“ war veraltet, `tests.yml` erwartete schon 2082).
 
 **Migrations-Hinweis:** Keiner. Nur Warnungen im Build-Log, nie Abbruch. Abschalten je Site über die Optionen.

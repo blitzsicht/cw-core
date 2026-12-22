@@ -75,14 +75,17 @@ const ZEIT_FUNKTION = /^(?:calc|min|max|clamp)\(/i;
 
 /**
  * Entfernt Kommentare und ersetzt Zeichenketten durch `""`, damit `{`, `}` oder `;` in `content: "…"` den
- * Block-Parser nicht aus dem Tritt bringen. (Gleiche Aufgabe wie `bereinige` in transition-stern-check.js
- * aus cw-core#322; nach beiden Merges zusammenlegen.)
+ * Block-Parser nicht aus dem Tritt bringen. Ein Durchgang von links nach rechts: Was zuerst beginnt, gewinnt.
+ * Getrennte Durchgänge brechen in einer der beiden Reihenfolgen: erst Kommentare, dann frisst `content:"/*"` alles
+ * bis zum nächsten `*\/` (Review 2 cw-core#329, R11); erst Zeichenketten, dann öffnet `/* don't *\/` eine.
+ * (Gleiche Aufgabe wie `bereinige` in transition-stern-check.js aus cw-core#322; nach beiden Merges zusammenlegen.)
  * @param {string} css
  */
 export function bereinige(css) {
-  return String(css ?? '')
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '""');
+  return String(css ?? '').replace(
+    /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\/\*[\s\S]*?\*\//g,
+    (_treffer, zeichenkette) => (zeichenkette ? '""' : ''),
+  );
 }
 
 /**
