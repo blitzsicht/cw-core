@@ -1,5 +1,5 @@
 // @ts-check
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 /**
  * @cw/core – Zustellung einer Anfrage: Mailversand mit Wiederholung, Bot-Prüfung mit
@@ -12,8 +12,9 @@ import { createHash } from 'node:crypto';
  * - Fehlte RESEND_API_KEY, blieb die Probe `POST {}` von cw-uptime grün: Sie endet bei
  *   Turnstile mit 400, bevor die Mail-Konfiguration an der Reihe ist.
  *
- * Zeitbudget: Alles zusammen (Turnstile 3 s, Versand 7 s, Telegram höchstens 4 s) bleibt
- * unter 15 s. Danach kann Vercel die Function beenden, und dann ginge auch der Alarm verloren.
+ * Zeitbudget, wenn alles hängt: Rate-Limit 1,5 s, Turnstile 2,5 s, Versand 6 s, danach Telegram,
+ * GlitchTip und Bestätigung gleichzeitig (höchstens 5 s), zusammen 15 s. Danach kann Vercel die
+ * Function beenden, und dann ginge auch der Alarm verloren. Neue Aufrufe nie dahinterhängen.
  */
 
 const RESEND = 'https://api.resend.com';
@@ -26,17 +27,18 @@ const voruebergehend = (status) => status === 409 || status === 429 || status >=
 
 /**
  * Sendet eine Mail über Resend und versucht es bei Netzfehlern, 409, 429 und 5xx erneut.
- * Der Idempotency-Key ist die Prüfsumme des Inhalts: Ein zweiter Versuch (hier oder durch
- * den Besucher) stellt innerhalb von 24 h keine zweite Mail zu.
+ * Der Idempotency-Key besteht aus Inhalt und Vorgang. Den Vorgang vergibt der Browser je
+ * Absendung und behält ihn nach einem Fehler: Ein neuer Versuch stellt keine zweite Mail zu,
+ * eine spätere gleichlautende Anfrage schon. Ohne Vorgang gilt der Schutz nur in diesem Aufruf.
  * Liefert die letzte Antwort oder wirft den letzten Netzfehler.
  * @param {string} apiKey
  * @param {Record<string, unknown>} mail
- * @param {{ budgetMs?: number, versuchMs?: number, pausen?: number[] }} [optionen]
+ * @param {{ vorgang?: string, budgetMs?: number, versuchMs?: number, pausen?: number[] }} [optionen]
  * @returns {Promise<Response>}
  */
-export async function sendeMail(apiKey, mail, { budgetMs = 7000, versuchMs = 4000, pausen = [300, 900] } = {}) {
+export async function sendeMail(apiKey, mail, { vorgang, budgetMs = 6000, versuchMs = 3500, pausen = [300, 900] } = {}) {
   const body = JSON.stringify(mail);
-  const schluessel = createHash('sha256').update(body).digest('hex');
+  const schluessel = createHash('sha256').update(`${vorgang || randomUUID()}\n${body}`).digest('hex');
   const ende = Date.now() + budgetMs;
   for (let versuch = 0; ; versuch += 1) {
     /** @type {Response | undefined} */
@@ -78,15 +80,20 @@ export async function sendeMail(apiKey, mail, { budgetMs = 7000, versuchMs = 400
  * @returns {Promise<{ urteil: 'gueltig' | 'ungueltig' | 'gestoert', grund: string }>}
  */
 export async function pruefeTurnstile(secret, token, ip) {
+  // Cloudflare vergibt höchstens 2048 Zeichen. Ein längeres Token könnte sonst eine Antwort
+  // provozieren, die wie eine Störung aussieht, und die Prüfung umgehen.
+  if (token.length > 2048) return { urteil: 'ungueltig', grund: 'token-zu-lang' };
   try {
     const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ secret, response: token, ...(ip ? { remoteip: ip } : {}) }),
-      signal: AbortSignal.timeout(3000),
+      signal: AbortSignal.timeout(2500),
     });
-    /** @type {{ success?: boolean, 'error-codes'?: string[] }} */
-    const daten = await r.json();
+    /** @type {{ success?: boolean, 'error-codes'?: string[] } | null} */
+    const daten = await r.json().catch(() => null);
+    // Ohne JSON: Ein 4xx liegt an der Anfrage, alles andere an Cloudflare.
+    if (!daten) return { urteil: r.status >= 400 && r.status < 500 && r.status !== 429 ? 'ungueltig' : 'gestoert', grund: `http-${r.status}` };
     if (daten.success === true) return { urteil: 'gueltig', grund: '' };
     const codes = daten['error-codes'] ?? [];
     const eigenerFehler = codes.find((c) => c === 'invalid-input-secret' || c === 'missing-input-secret' || c === 'internal-error');
@@ -139,7 +146,7 @@ async function pruefeMail(apiKey, fromEmail) {
  * @returns {Promise<Selbsttest>}
  */
 export async function selbsttest({ empfaengerDa, fromEmail, telegram }) {
-  const secret = process.env.TURNSTILE_SECRET_KEY;
+  const { TURNSTILE_SECRET_KEY: secret, TELEGRAM_BOT_TOKEN: tgToken, TELEGRAM_CHAT_ID: tgChat } = process.env;
   const [mail, bot] = await Promise.all([
     pruefeMail(process.env.RESEND_API_KEY, fromEmail),
     secret ? pruefeTurnstile(secret, 'selbsttest') : undefined,
@@ -153,8 +160,8 @@ export async function selbsttest({ empfaengerDa, fromEmail, telegram }) {
     empfaenger: /** @type {Befund} */ (empfaengerDa ? 'ok' : 'fehlt'),
     mail,
     botschutz,
-    meldeweg: /** @type {Befund} */ (!telegram ? 'aus'
-      : process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID ? 'ok' : 'fehlt'),
+    // Telegram ist optional: Fehlen beide Variablen, ist es nicht eingerichtet. Eine allein ist ein Fehler.
+    meldeweg: /** @type {Befund} */ (!telegram || (!tgToken && !tgChat) ? 'aus' : tgToken && tgChat ? 'ok' : 'fehlt'),
   };
   const ok = Object.values(pruefungen).every((b) => b === 'ok' || b === 'aus' || b === 'nicht-pruefbar');
   return { ok, pruefungen };

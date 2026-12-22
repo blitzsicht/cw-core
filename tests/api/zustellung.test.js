@@ -25,7 +25,7 @@ beforeEach(() => { console.error = console.warn = console.log = () => {}; });
 afterEach(() => {
   globalThis.fetch = echt.fetch;
   Object.assign(console, { error: echt.error, warn: echt.warn, log: echt.log });
-  for (const k of [...Object.keys(ENV), 'KV_REST_API_URL', 'UPSTASH_REDIS_REST_URL']) {
+  for (const k of [...Object.keys(ENV), 'KV_REST_API_TOKEN', 'KV_REST_API_URL', 'UPSTASH_REDIS_REST_URL']) {
     if (echt.env[k] === undefined) delete process.env[k]; else process.env[k] = echt.env[k];
   }
 });
@@ -33,16 +33,17 @@ afterEach(() => {
 let ip = 0;
 /**
  * @param {{ env?: Record<string, string | undefined>, config?: object, req?: object, body?: object,
- *   siteverify?: () => Response, resend?: (n: number) => Response, domains?: () => Response,
+ *   upstash?: () => Response, siteverify?: () => Response, resend?: (n: number) => Response, domains?: () => Response,
  *   telegram?: (n: number, b: any) => Response }} [o]
  */
 async function lauf(o = {}) {
-  for (const k of ['KV_REST_API_URL', 'UPSTASH_REDIS_REST_URL']) delete process.env[k];
+  for (const k of ['KV_REST_API_URL', 'UPSTASH_REDIS_REST_URL', 'KV_REST_API_TOKEN']) delete process.env[k];
   for (const [k, v] of Object.entries({ ...ENV, ...o.env })) if (v === undefined) delete process.env[k]; else process.env[k] = v;
   /** @type {{ resend: any[], schluessel: string[], telegram: any[], glitchtip: string[] }} */
   const z = { resend: [], schluessel: [], telegram: [], glitchtip: [] };
   globalThis.fetch = /** @type {any} */ (async (/** @type {any} */ u, /** @type {any} */ init) => {
     const url = String(u);
+    if (url.includes('upstash')) return (o.upstash ?? (() => antwort(200, { result: 1 })))();
     if (url.includes('siteverify')) return (o.siteverify ?? (() => antwort(200, { success: true })))();
     if (url.endsWith('/domains')) return (o.domains ?? (() => antwort(401, { name: 'restricted_api_key' })))();
     const b = JSON.parse(init.body);
@@ -192,4 +193,61 @@ test('ohne Skript abgeschickt → lesbare Seite statt JSON, Name maskiert', asyn
   const ohneToken = await lauf({ req: { headers }, body: { 'cf-turnstile-response': '' } });
   assert.equal(ohneToken.status, 400);
   assert.match(ohneToken.html, /Bitte zurückgehen/);
+});
+
+test('Selbsttest: Telegram gar nicht eingerichtet → kein Defekt', async () => {
+  const r = await probe({ env: { TELEGRAM_BOT_TOKEN: undefined, TELEGRAM_CHAT_ID: undefined } });
+  assert.deepEqual([r.status, r.json.pruefungen.meldeweg], [200, 'aus']);
+});
+
+test('gleiche Anfrage später noch einmal → zweite Mail; neuer Versuch derselben → keine', async () => {
+  const a = await lauf({ body: { cw_vorgang: 'v1' } });
+  const wiederholt = await lauf({ body: { cw_vorgang: 'v1' } });
+  const spaeter = await lauf({ body: { cw_vorgang: 'v2' } });
+  assert.equal(a.schluessel[0], wiederholt.schluessel[0]);
+  assert.notEqual(a.schluessel[0], spaeter.schluessel[0]);
+  assert.notEqual((await lauf()).schluessel[0], (await lauf()).schluessel[0], 'ohne Vorgang nie gleich');
+});
+
+test('Telegram antwortet zu spät oder mit 429 → keine doppelte Meldung', async () => {
+  for (const telegram of [netzfehler, () => antwort(429)]) assert.equal((await lauf({ telegram })).telegram.length, 1);
+});
+
+test('Turnstile lässt sich nicht mit einem kaputten Token umgehen', async () => {
+  const html = (/** @type {number} */ s) => () => new Response('<html>', { status: s });
+  const lang = await lauf({ body: { 'cf-turnstile-response': 'x'.repeat(2049) }, siteverify: netzfehler });
+  assert.deepEqual([lang.status, lang.resend.length], [400, 0]);
+  assert.deepEqual([(await lauf({ siteverify: html(413) })).status, (await lauf({ siteverify: html(502) })).status], [400, 200]);
+});
+
+test('Resend 409 bis zuletzt → Meldung sagt „unklar“, nicht „nicht zugestellt“', async () => {
+  const r = await lauf({ resend: () => antwort(409) });
+  assert.equal(r.status, 400);
+  assert.match(r.telegram[0].text, /Zustellung unklar/);
+});
+
+test('Rate-Limit-Dienst antwortet mit Fehler → Besucher wird nicht gesperrt', async () => {
+  const env = { KV_REST_API_URL: 'https://upstash.test', KV_REST_API_TOKEN: 'k' };
+  assert.equal((await lauf({ env, upstash: () => antwort(401, { error: 'WRONGPASS' }) })).status, 200);
+  assert.equal((await lauf({ env, upstash: () => antwort(200, { result: 99 }) })).status, 429, 'echte Sperre bleibt');
+});
+
+test('alles hängt wirklich: Alarm und Antwort kommen innerhalb von 15 s', async () => {
+  for (const [k, v] of Object.entries({ ...ENV, KV_REST_API_URL: 'https://upstash.test', KV_REST_API_TOKEN: 'k' })) process.env[k] = v;
+  /** @type {string[]} */ const ziele = [];
+  globalThis.fetch = /** @type {any} */ ((/** @type {any} */ u, /** @type {any} */ i) => {
+    ziele.push(new URL(String(u)).hostname);
+    return new Promise((_, nein) => i.signal.addEventListener('abort', () => nein(i.signal.reason)));
+  });
+  let status = 0;
+  const res = { status(/** @type {number} */ c) { status = c; return this; }, json() { return this; }, setHeader() {} };
+  const lebendig = setInterval(() => {}, 1000); // AbortSignal.timeout hält Node nicht am Leben
+  const start = Date.now();
+  await createContactHandler({ allowedOrigins: [O], fromName: 'K', subject: 'A' })(
+    { method: 'POST', url: '/api/contact', body: ANFRAGE, headers: { origin: O, 'x-vercel-forwarded-for': '10.8.0.1' } }, res);
+  clearInterval(lebendig);
+  assert.equal(status, 500);
+  assert.ok(ziele.includes('api.telegram.org'));
+  assert.equal(ziele.filter((z) => z === 'g.de').length, 2, 'Störung und Mailausfall gemeldet');
+  assert.ok(Date.now() - start < 15_000, `${Date.now() - start} ms`);
 });

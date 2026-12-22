@@ -5,9 +5,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { aufTokenWarten, insBildHolen, tokenErneuern } from '../../src/utils/forms/absenden.js';
+import { aufTokenWarten, insBildHolen, tokenErneuern, sendenMitFrist } from '../../src/utils/forms/absenden.js';
 
 /** Formular-Attrappe: nur die zwei Selektoren, die das Modul abfragt. */
 const formular = (/** @type {{ widget?: object | null, feld?: { value: string } | null }} */ { widget = {}, feld = null }) =>
@@ -101,4 +102,13 @@ test('beide Lader merken sich am gemeinsamen __cwTsLoad, dass api.js nicht kam',
     skript.onerror();
     assert.equal(w.__cwTsLoad.gescheitert, true, datei);
   }
+});
+
+test('Verbindung stockt mitten in der Antwort: die Frist greift trotzdem', async () => {
+  const server = createServer((_req, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.write('{"ok":'); });
+  await new Promise((ja) => { server.listen(0, '127.0.0.1', () => ja(undefined)); });
+  const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
+  try {
+    await assert.rejects(sendenMitFrist(`http://127.0.0.1:${port}/`, { method: 'POST' }, 200));
+  } finally { server.closeAllConnections(); server.close(); }
 });

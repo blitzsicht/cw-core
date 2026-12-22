@@ -56,13 +56,14 @@ export function tokenErneuern(form, turnstile, gesendet) {
  * @param {string} url
  * @param {RequestInit} init
  * @param {number} [ms]
- * @returns {Promise<Response>}
+ * @returns {Promise<{ status: number, json: any }>} gelesen, die Frist gilt also auch für den Inhalt
  */
 export async function sendenMitFrist(url, init, ms = 30_000) {
   const abbruch = new AbortController();
   const uhr = setTimeout(() => abbruch.abort(), ms);
   try {
-    return await fetch(url, { ...init, signal: abbruch.signal });
+    const r = await fetch(url, { ...init, signal: abbruch.signal });
+    return { status: r.status, json: await r.json() };
   } finally {
     clearTimeout(uhr);
   }

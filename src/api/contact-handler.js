@@ -350,14 +350,17 @@ async function checkRateLimit(ip, max, windowMs) {
 
   if (upstashUrl && upstashToken) {
     const key = `rl:contact:${ip}`;
+    const signal = AbortSignal.timeout(1500);
     try {
       const incrRes = await fetch(`${upstashUrl}/incr/${encodeURIComponent(key)}`, {
-        headers: { Authorization: `Bearer ${upstashToken}` },
+        headers: { Authorization: `Bearer ${upstashToken}` }, signal,
       });
       const incrData = /** @type {{ result: number }} */ (await incrRes.json());
+      // Fehlerantwort (Token falsch, Datenbank weg): Sonst hieße es für jeden „zu viele Anfragen“.
+      if (typeof incrData.result !== 'number') throw new Error(`Upstash HTTP ${incrRes.status}`);
       if (incrData.result === 1) {
         await fetch(`${upstashUrl}/expire/${encodeURIComponent(key)}/${Math.floor(windowMs / 1000)}`, {
-          headers: { Authorization: `Bearer ${upstashToken}` },
+          headers: { Authorization: `Bearer ${upstashToken}` }, signal,
         });
       }
       return incrData.result <= max;
@@ -407,6 +410,7 @@ async function sendConfirmation(p) {
         subject: p.confirmation.subject.replace(/[\r\n]+/g, ' '),
         text,
       }),
+      signal: AbortSignal.timeout(4000),
     });
     if (!r.ok) {
       console.error('[contact-handler] confirmation mail failed, status=', r.status);
@@ -558,6 +562,8 @@ export function createContactHandler(config) {
     // ohne Code-Änderung. Mit gesetztem Secret ist die Prüfung weiterhin Pflicht.
     const turnstileSecret = process.env.TURNSTILE_SECRET_KEY;
     let turnstileBestanden = false;
+    /** @type {Promise<void> | undefined} */
+    let stoerungsmeldung;
     if (turnstileSecret) {
       const token = typeof body['cf-turnstile-response'] === 'string'
         ? body['cf-turnstile-response'] : '';
@@ -586,7 +592,8 @@ export function createContactHandler(config) {
         // auf einer Seite ohne Turnstile (die übrigen Schichten bleiben aktiv): Ein Spam mehr
         // kostet weniger als jede echte Anfrage, solange die Störung dauert.
         console.error('[contact-handler] Turnstile nicht prüfbar:', stoerung);
-        await captureError(new Error(`contact-turnstile-gestoert:${stoerung}`), {
+        // Läuft neben dem Versand, damit die Meldung kein Zeitbudget kostet.
+        stoerungsmeldung = captureError(new Error(`contact-turnstile-gestoert:${stoerung}`), {
           project: projektSlug(),
           where: 'contact-handler:turnstile-gestoert',
           extra: { grund: stoerung, formular: kind },
@@ -831,7 +838,7 @@ export function createContactHandler(config) {
     });
 
     try {
-      const r = await sendeMail(apiKey, {
+      const versand = sendeMail(apiKey, {
         from: mail.fromHeader,
         to: recipients,
         ...(bccList.length ? { bcc: bccList } : {}),
@@ -840,22 +847,25 @@ export function createContactHandler(config) {
         subject: mail.subject,
         html: mail.html,
         text: mail.text,
-      });
+      }, { vorgang: typeof body.cw_vorgang === 'string' ? body.cw_vorgang.slice(0, 64) : undefined });
+      await Promise.allSettled([versand, stoerungsmeldung]);
+      const r = await versand;
       if (!r.ok) {
         const errText = await r.text().catch(() => 'Unknown');
         console.error('[contact-handler] Resend error', r.status, errText);
         // Bis hierher ging der Lead an dieser Stelle komplett verloren: kein emitLead,
         // kein Alarm — nur eine Fehlermeldung im Browser des Interessenten. Resend lehnt
         // u.a. ungueltige Empfaenger ab, also genau die Faelle, die man mitbekommen muss.
-        const gemeldet = await emit(leadData, {
+        await Promise.all([emit(leadData, {
           ...leadCtx,
-          deliveryError: `Resend lehnte den Versand ab (HTTP ${r.status})`,
-        });
-        await captureError(new Error(`Resend ${r.status}: ${String(errText).slice(0, 300)}`), {
+          // 409: Resend arbeitet noch am ersten Versuch, die Mail kann also trotzdem ankommen.
+          deliveryError: r.status === 409 ? 'Zustellung unklar (Resend HTTP 409), zuerst im Postfach nachsehen'
+            : `Resend lehnte den Versand ab (HTTP ${r.status})`,
+        }), captureError(new Error(`Resend ${r.status}: ${String(errText).slice(0, 300)}`), {
           project: leadData.project,
           where: 'contact-handler:resend-rejected',
-          extra: { status: r.status, recipients: recipients.length, recipientVar, telegramGemeldet: gemeldet },
-        });
+          extra: { status: r.status, recipients: recipients.length, recipientVar },
+        })]);
         res.status(400).json({ ok: false, error: 'Email konnte nicht gesendet werden.' });
         return;
       }
@@ -864,30 +874,28 @@ export function createContactHandler(config) {
       console.log(`[contact-handler] an Resend übergeben, Empfänger aus ${recipientVar}`);
       // emitLead BEFORE res.json — sonst killt Vercel die Function bevor der Telegram-fetch
       // fertig ist. AbortSignal in lead-sink begrenzt das auf max 5s, normal ~200ms.
-      // Beide Side-Channels parallel + gekapselt: Promise.allSettled rejected nie, also
+      // Alle Side-Channels parallel + gekapselt: Promise.allSettled rejected nie, also
       // kann weder ein Telegram- noch ein Store-Fehler die bereits gesendete Mail in ein
       // falsches 500 verwandeln; Worst-Case-Latenz bleibt ~5s statt 2×5s sequenziell.
       // recordConversion ist No-op ohne CW_CONVERSION_STORE_URL oder ohne Consent.
       await Promise.allSettled([
         emit(leadData, leadCtx),
         recordConversion(leadData, { ...leadCtx, marketingConsent, consentVersion }),
-      ]);
-      // Bestätigung erst NACH erfolgreicher Postfach-Mail und nach den Side-Channels, nur mit
-      // Absender-Adresse (Rückruf ohne E-Mail: nichts zu bestätigen). Honeypot/Spam/Turnstile-
-      // Fehler kehren weiter oben zurück und erreichen diese Stelle nie.
-      if (confirmation && email) {
-        await sendConfirmation({
+        // Bestätigung erst NACH erfolgreicher Postfach-Mail, nur mit Absender-Adresse (Rückruf
+        // ohne E-Mail: nichts zu bestätigen). Honeypot/Spam/Turnstile-Fehler kehren weiter oben
+        // zurück und erreichen diese Stelle nie.
+        ...(confirmation && email ? [sendConfirmation({
           confirmation, apiKey, fromName, fromEmail, to: email, defaultReplyTo: recipients[0],
           fields: { name, email, company, phone, message, website, ...Object.fromEntries(extras) },
-        });
-      }
+        })] : []),
+      ]);
       res.status(200).json({ ok: true });
     } catch (err) {
       console.error('[contact-handler] Resend fetch error:', err);
-      const gemeldet = await emit(leadData, { ...leadCtx, deliveryError: 'Resend nicht erreichbar' });
-      await captureError(err, {
-        project: leadData.project, where: 'contact-handler:resend-fetch', extra: { telegramGemeldet: gemeldet },
-      });
+      await Promise.all([
+        emit(leadData, { ...leadCtx, deliveryError: 'Resend nicht erreichbar' }),
+        captureError(err, { project: leadData.project, where: 'contact-handler:resend-fetch' }),
+      ]);
       res.status(500).json({ ok: false, error: 'Email konnte nicht gesendet werden.' });
     }
   };

@@ -63,14 +63,16 @@ export async function emitLead(lead, ctx) {
   const text = formatTelegramMessage(lead, ctx);
   // Lehnt Telegram die Formatierung ab, kommt dieselbe Meldung ohne Formatierung. Vorher las
   // niemand die Antwort: Ein abgewiesener Text war weg, auch der Rettungsweg bei Mailausfall.
-  if (await sende(token, { chat_id: chatId, text, parse_mode: 'MarkdownV2' })) return true;
-  return sende(token, { chat_id: chatId, text: text.replace(/\\(.)/g, '$1') });
+  // Nur bei 400: Nach einer Zeitüberschreitung kann sie längst im Chat stehen.
+  const status = await sende(token, { chat_id: chatId, text, parse_mode: 'MarkdownV2' });
+  if (status !== 400) return status === 200;
+  return 200 === await sende(token, { chat_id: chatId, text: text.replace(/\\(.)/g, '$1') });
 }
 
 /**
  * @param {string} token
  * @param {Record<string, unknown>} nachricht
- * @returns {Promise<boolean>} ob Telegram angenommen hat
+ * @returns {Promise<number>} HTTP-Status, 0 wenn nicht erreichbar
  */
 async function sende(token, nachricht) {
   try {
@@ -78,14 +80,14 @@ async function sende(token, nachricht) {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ ...nachricht, disable_web_page_preview: true }),
-      signal: AbortSignal.timeout(2_000),
+      signal: AbortSignal.timeout(2_500),
     });
-    if (r.ok) return true;
-    console.error('[lead-sink] Telegram lehnte ab, status=', r.status);
+    if (!r.ok) console.error('[lead-sink] Telegram lehnte ab, status=', r.status);
+    return r.ok ? 200 : r.status;
   } catch {
     console.error('[lead-sink] Telegram nicht erreichbar');
   }
-  return false; // never block form-response on TG outage
+  return 0; // never block form-response on TG outage
 }
 
 /**

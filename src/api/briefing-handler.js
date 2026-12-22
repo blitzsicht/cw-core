@@ -89,14 +89,17 @@ async function checkRateLimit(ip, max, windowMs) {
 
   if (upstashUrl && upstashToken) {
     const key = `rl:briefing:${ip}`;
+    const signal = AbortSignal.timeout(1500);
     try {
       const incrRes = await fetch(`${upstashUrl}/incr/${encodeURIComponent(key)}`, {
-        headers: { Authorization: `Bearer ${upstashToken}` },
+        headers: { Authorization: `Bearer ${upstashToken}` }, signal,
       });
       const incrData = /** @type {{ result: number }} */ (await incrRes.json());
+      // Fehlerantwort (Token falsch, Datenbank weg): Sonst hieße es für jeden „zu viele Anfragen“.
+      if (typeof incrData.result !== 'number') throw new Error(`Upstash HTTP ${incrRes.status}`);
       if (incrData.result === 1) {
         await fetch(`${upstashUrl}/expire/${encodeURIComponent(key)}/${Math.floor(windowMs / 1000)}`, {
-          headers: { Authorization: `Bearer ${upstashToken}` },
+          headers: { Authorization: `Bearer ${upstashToken}` }, signal,
         });
       }
       return incrData.result <= max;
@@ -159,6 +162,7 @@ function findFieldLabel(sections, id) {
  * @param {string} opts.subject
  * @param {string} opts.html
  * @param {string} opts.text
+ * @param {Parameters<typeof sendeMail>[2]} [opts.versand]
  * @returns {Promise<{ ok: boolean, error?: string }>}
  */
 async function sendResendMail(opts) {
@@ -170,7 +174,7 @@ async function sendResendMail(opts) {
       subject: opts.subject,
       html: opts.html,
       text: opts.text,
-    });
+    }, opts.versand);
     if (!r.ok) {
       const errText = await r.text().catch(() => 'unknown');
       console.error('[briefing-handler] Resend error', r.status, errText);
@@ -369,6 +373,8 @@ export function createBriefingHandler(config) {
         subject: subjectConfirmation,
         html: mails.confirmation.html,
         text: mails.confirmation.text,
+        // Die interne Mail ist raus. Die Bestätigung darf das Zeitbudget nicht aufbrauchen.
+        versand: { budgetMs: 3500, pausen: [300] },
       });
       if (!confResult.ok) {
         console.warn(

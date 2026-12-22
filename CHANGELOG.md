@@ -31,13 +31,15 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 Kontext: Verlustprobe am echten `contact-handler` am 22.12.2026 mit nachgestellten Diensten.
 
 - **Resend** (Kontakt und Briefing): bis zu drei Versuche bei Netzfehler, 409, 429 und 5xx, mit gleichem
-  `Idempotency-Key`, also ohne doppelte Mail. Vorher ging nach einem einzelnen 503 ein Fehler an den Besucher.
+  `Idempotency-Key`, also ohne doppelte Mail. Eine spätere gleichlautende Anfrage kommt an.
+  Vorher ging nach einem einzelnen 503 ein Fehler an den Besucher.
 - **Turnstile**: Antwortet Cloudflare nicht oder ist das Secret falsch, läuft die Anfrage weiter und GlitchTip
   meldet `contact-turnstile-gestoert`. Vorher ging sie verloren, ohne Meldung. Ein ungültiges Token bleibt draußen.
 - **Telegram**: Die Rettungsmeldung bei Mailausfall enthält die Nachricht bis 3000 Zeichen und scheitert nicht mehr an
   einem zerschnittenen Escape-Zeichen. Lehnt Telegram die Formatierung ab, geht sie ohne hinaus.
 - **Browser**: Nach 30 s ohne Antwort kommt eine Fehlermeldung. Ein Klick vor dem Laden des Skripts wird nachgeholt.
   Ein nativ abgesendetes Formular bekommt eine lesbare Seite statt JSON.
+- **Rate-Limit**: Eine Fehlerantwort von Upstash sperrte jeden Besucher mit 429. Jetzt zählt der Handler dann selbst.
 - **Selbsttest** `/api/contact?selbsttest` (GET oder POST): meldet je Teil `ok`, `fehlt` oder `ungueltig`, 200 oder 503.
   Sendet nichts und nennt keine Werte. cw-uptime fragt ihn alle 5 Minuten ab.
 

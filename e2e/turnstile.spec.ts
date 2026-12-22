@@ -112,3 +112,19 @@ test('hängende Verbindung: nach 30 s kommt die Fehlermeldung, die Eingaben blei
   await expect(page.locator('.form-error')).toBeVisible();
   await expect(page.locator('#cf-message')).toHaveValue('E2E-Nachricht Turnstile');
 });
+
+test('Früher Klick, aber die Prüfung hält das Absenden auf: der Knopf wird wieder frei', async ({ page }) => {
+  await page.route(API, (r) => r.fulfill({ contentType: 'text/javascript', body: ERSATZ(true) }));
+  const token = await antworten(page, [200]);
+  let freigeben = () => {};
+  const frei = new Promise<void>((ja) => { freigeben = ja; });
+  await page.route('**/_astro/*.js', async (r) => { await frei; await r.continue(); });
+  await page.goto('/kontakt-turnstile/', { waitUntil: 'commit' });
+  await ausfuellenUndAbsenden(page);
+  await expect(page.locator('.btn-loading')).toBeVisible();
+  await page.fill('#cf-email', '');
+  freigeben();
+  await expect(page.locator('.btn-label')).toBeVisible();
+  await expect(page.locator('.btn-loading')).toBeHidden();
+  expect(token).toEqual([]);
+});

@@ -686,6 +686,7 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
 
     let formStartTracked = false;
     let formSubmitted = false;
+    let vorgang = '';
     form.addEventListener('input', () => {
       if (!formStartTracked) {
         formStartTracked = true;
@@ -728,13 +729,16 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
         const submitUrl = form.dataset.submitUrl ?? 'https://api.web3forms.com/submit';
         const isCustomEndpoint = !!form.dataset.submitUrl && !submitUrl.includes('web3forms.com');
 
-        let res: Response;
+        let res: Awaited<ReturnType<typeof sendenMitFrist>>;
         if (isCustomEndpoint) {
           // Eigener Endpoint: JSON senden (Vercel parst multipart/form-data nicht automatisch)
           const obj: Record<string, string> = {};
           data.forEach((v, k) => { if (typeof v === 'string') obj[k] = v; });
           // Turnstile konnte nicht laden: dem Server sagen, sonst sieht er nur ein fehlendes Token.
           if (!gesendeterToken && ts.__cwTsLoad?.gescheitert) obj.cw_botschutz = 'blockiert';
+          // Bleibt nach einem Fehler gleich: Der neue Versuch stellt keine zweite Mail zu.
+          vorgang ||= crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
+          obj.cw_vorgang = vorgang;
           res = await sendenMitFrist(submitUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -744,7 +748,7 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
           res = await sendenMitFrist(submitUrl, { method: 'POST', body: data });
         }
 
-        const json = await res.json() as { success?: boolean; ok?: boolean; message?: string; error?: string };
+        const json = res.json as { success?: boolean; ok?: boolean; message?: string; error?: string };
         if (json.success || json.ok) {
           (form as HTMLElement).hidden = true;
           if (success) {
@@ -784,6 +788,9 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
     form.dataset.bereit = '1';
     if (form.dataset.wartet) {
       delete form.dataset.wartet;
+      // Erst zurücksetzen: Hält die Prüfung den zweiten Anlauf auf, stünde sonst ewig „Wird gesendet…“.
+      if (btnLabel) btnLabel.hidden = false;
+      if (btnLoading) btnLoading.hidden = true;
       form.requestSubmit();
     }
   });
