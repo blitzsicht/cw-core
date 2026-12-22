@@ -58,7 +58,7 @@ import {
   VIDEO_EXT,
   extractInlineStyles,
 } from './perf-check.js';
-import { findeTransitionAufStern, verlinkteStylesheets } from './transition-stern-check.js';
+import { cssPfadImDist, findeTransitionAufStern, verlinkteStylesheets } from './transition-stern-check.js';
 import { checkEmbedConsent } from './embed-consent-check.js';
 import { checkReviewClaims } from './review-claims-check.js';
 import { checkAntwortfrist } from './antwortfrist-check.js';
@@ -2708,6 +2708,8 @@ export default function aiDiscovery<T extends AiDiscoverySiteData>(
   let customerSrcDir: string | null = null;
   let customerPublicDir: string | null = null;
   let istBuild = false;
+  // Astros `base` (Default '/'): verlinkte Hrefs tragen das Präfix, dist/ nicht (Transition-Stern, Review 2 von #322).
+  let astroBase = '/';
 
   return {
     name: '@cw/core/integrations/ai-discovery',
@@ -2721,6 +2723,7 @@ export default function aiDiscovery<T extends AiDiscoverySiteData>(
       // dazu, dass canonical/Schema/Sitemap UND die hier generierte llms.txt
       // auf eine falsche/tote Domain verweisen — ein stiller SEO-Killer.
       'astro:config:done': async ({ config, logger }) => {
+        astroBase = typeof config.base === 'string' ? config.base : '/';
         try {
           customerSrcDir = fileURLToPath(config.srcDir);
         } catch {
@@ -4713,15 +4716,21 @@ export default function aiDiscovery<T extends AiDiscoverySiteData>(
         if (options.checkTransitionStern !== false) {
           const sternSeiten = walkHtml(distDir);
           const cssCache = new Map<string, string | null>();
+          // Nicht auflösbare Hrefs werden gezählt und genannt, nicht still verworfen:
+          // sonst stünde ein Häkchen über CSS, das nie gelesen wurde (Review 2 von #322).
+          const unlesbar = new Set<string>();
           const liesCss = (href: string): string | null => {
             if (!cssCache.has(href)) {
-              const datei = join(distDir, href.replace(/^\//, ''));
+              const pfad = cssPfadImDist(href, astroBase);
               let inhalt: string | null = null;
-              try {
-                inhalt = readFileSync(datei, 'utf-8');
-              } catch {
-                inhalt = null;
+              if (pfad !== null) {
+                try {
+                  inhalt = readFileSync(join(distDir, pfad), 'utf-8');
+                } catch {
+                  inhalt = null;
+                }
               }
+              if (inhalt === null) unlesbar.add(href);
               cssCache.set(href, inhalt);
             }
             return cssCache.get(href) ?? null;
@@ -4750,13 +4759,24 @@ export default function aiDiscovery<T extends AiDiscoverySiteData>(
             );
             for (const b of betroffen.slice(0, 5)) logger.warn(`  ${b.seite}`);
             if (betroffen.length > 5) logger.warn(`  … und ${betroffen.length - 5} weitere Seite(n).`);
-          } else if (stylesheets > 0) {
+          } else if (stylesheets > 0 && unlesbar.size === 0) {
             logger.info(
               `Transition-Stern: ✓ keine Transition auf dem Universalselektor (${sternSeiten.length} Seite(n), ${stylesheets} Stylesheet-Vorkommen geprüft).`,
+            );
+          } else if (stylesheets > 0) {
+            // Gelesenes war sauber, aber nicht alles war lesbar (Warnzeile oben): kein Häkchen.
+            logger.info(
+              `Transition-Stern: keine Transition auf dem Universalselektor in ${stylesheets} gelesenen Stylesheet-Vorkommen, ${unlesbar.size} Stylesheet(s) nicht lesbar.`,
             );
           } else {
             // Ohne Stylesheet kann es die Regel nicht geben — übersprungen, kein Häkchen.
             logger.info(`Transition-Stern: übersprungen — ${sternSeiten.length} Seite(n) ohne lesbares Stylesheet.`);
+          }
+          if (unlesbar.size > 0) {
+            const liste = [...unlesbar];
+            logger.warn(
+              `Transition-Stern: ${liste.length} verlinkte(s) Stylesheet(s) nicht im Build gefunden, nicht geprüft: ${liste.slice(0, 3).join(', ')}${liste.length > 3 ? ' …' : ''}`,
+            );
           }
         }
 

@@ -145,3 +145,15 @@ test('ohne Stylesheet: übersprungen statt Häkchen', async () => {
   assert.deepEqual(e.warnungen, []);
   assert.match(e.infos[0] ?? '', /übersprungen/);
 });
+
+test('Review 2 von #322: verlinktes Stylesheet fehlt im Build → genannt, kein Häkchen', async () => {
+  const e = await lauf({
+    seiten: { 'index.html': seite('<style>.x{color:red}</style><link rel=stylesheet href=/_astro/fehlt.css>') },
+    optionen: { strictInlineCss: false },
+  });
+  assert.equal(e.fehler, null);
+  assert.match(e.warnungen[0] ?? '', /^Transition-Stern: 1 verlinkte\(s\) Stylesheet\(s\) nicht im Build gefunden, nicht geprüft: \/_astro\/fehlt\.css/);
+  assert.ok(!e.infos.some((z) => z.includes('✓')), e.infos.join(' | '));
+  assert.match(e.infos[0] ?? '', /1 Stylesheet\(s\) nicht lesbar/);
+});
+
