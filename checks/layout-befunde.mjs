@@ -99,6 +99,12 @@ export function layoutBefunde() {
   const gesehen = new Set();
   for (const el of document.querySelectorAll('body *')) {
     if (el.tagName === 'SOURCE' || !bemalt(el) || !sichtbar(el)) continue;
+    // Durchscheinende Ornamente (Wasserzeichen, Deko-Sterne) zeichnen keine Kante, an der ein
+    // weißer Rand auffiele, und sind oft absichtlich angeschnitten. Ein Vollbreiten-Bild, um das
+    // es dieser Regel geht, ist nie so blass. Anlass: allstargirls `.cta-star` (opacity 0.18),
+    // gemeldet erst, als die Regel mit Reduced Motion unterhalb des sichtbaren Bereichs
+    // zu messen begann (cw-core #202, Flottenmessung 22.12.2026).
+    if (Number(getComputedStyle(el).opacity) <= 0.3) continue;
     let r = el.getBoundingClientRect();
     if (r.width < vw * 0.5 || r.height < 40) continue;
     let sektion = el.parentElement;
@@ -208,6 +214,10 @@ export async function bereiteVor(page) {
  * blitzsicht-ops#798). Sie ist KEIN Fehler und steht deshalb auch in HEIL: meldet die
  * Prüfung dort eine Lücke, misst sie die Box statt des sichtbaren Ausschnitts. 180 % der
  * Wrapper-Breite, damit das Muster in allen drei Projekten auftritt.
+ *
+ * Ebenso KEIN Fehler und deshalb auch in HEIL: ein blasses Ornament, rechts bündig und links
+ * offen (Muster allstargirls `.cta-star`). Meldet die Prüfung es, fehlt die Ausnahme für
+ * durchscheinende Ornamente in Regel 1.
  */
 export const KAPUTT = `<!doctype html><html><head><style>
   body { margin: 0; font-family: sans-serif; }
@@ -223,6 +233,8 @@ export const KAPUTT = `<!doctype html><html><head><style>
   .scroll { overflow-x: auto; }
   .vergleich { width: 180%; background: #fff; border-collapse: collapse; }
   .vergleich td { padding: 16px; font-size: 14px; line-height: 20px; }
+  .band { position: relative; isolation: isolate; overflow: hidden; height: 200px; background: #f5c400; }
+  .ornament { position: absolute; right: 0; top: 20px; width: 70%; height: 120px; z-index: -1; background: #000; opacity: 0.18; }
 </style></head><body>
   <section><div class="hero-wrap"></div></section>
   <section class="grid">
@@ -233,6 +245,7 @@ export const KAPUTT = `<!doctype html><html><head><style>
     <tr><td>Kriterium</td><td>Eins</td><td>Zwei</td><td>Drei</td></tr>
     <tr><td>Ladezeit</td><td>1 s</td><td>3 s</td><td>5 s</td></tr>
   </table></div></div></section>
+  <section class="band"><div class="ornament" aria-hidden="true"></div></section>
 </body></html>`;
 
 /** Dieselbe Seite repariert — Gegenprobe: hier darf die Prüfung NICHT anschlagen. */
