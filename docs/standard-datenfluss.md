@@ -17,7 +17,7 @@ Browser (ContactForm)
        ├─ Resend → CONTACT_EMAIL (Postfach des Kunden), bcc LEAD_BCC_EMAIL*
        │            reply_to = Adresse des Besuchers
        ├─ Telegram* (Lead-Benachrichtigung; bei Zustellfehler mit Hinweis „manuell bearbeiten")
-       ├─ GlitchTip* (Zustellfehler; Spam-Gründe nur mit Turnstile-Secret; keine Inhalte)
+       ├─ GlitchTip* (Zustellfehler, gestörtes Turnstile, fehlende Konfiguration; Spam-Gründe nur mit Turnstile-Secret; keine Inhalte)
        └─ conversion_queue* (Neon) — nur Ads-Sites, nur mit Marketing-Einwilligung und Klick-ID
 ```
 
@@ -45,7 +45,7 @@ ist der Ort der Wahrheit.
 
 ## Zustellfehler
 
-Lehnt Resend ab oder ist nicht erreichbar, bekommt der Besucher die Fehlerbox, und der
+Lehnt Resend ab oder ist nach drei Versuchen nicht erreichbar, bekommt der Besucher die Fehlerbox, und der
 Lead geht mit Hinweis „per Mail nicht zugestellt, bitte manuell bearbeiten" an Telegram
 und als Fehler an GlitchTip. Ohne Telegram-Env ist er dann nur noch in GlitchTip als
 Fehler sichtbar, **ohne Inhalt** — und damit für den Kunden verloren.
@@ -53,6 +53,16 @@ Fehler sichtbar, **ohne Inhalt** — und damit für den Kunden verloren.
 Rückruf- oder Empfehlungsformular ohne Freischaltung im Endpoint (`allowRueckruf`/
 `allowEmpfehlung`): Der Besucher bekommt 400, die Anfrage geht als Zustellfehler an Telegram
 und als Fehler (ohne Inhalt) an GlitchTip — ohne Telegram-Env ist der Inhalt verloren.
+
+Prüft Cloudflare das Turnstile-Token gerade nicht (Ausfall, falsches Secret), läuft die Anfrage
+weiter und GlitchTip meldet die Störung. Eine verlorene Anfrage wiegt schwerer als Spam.
+
+## Selbsttest
+
+`/api/contact?selbsttest` (GET oder POST, ab v0.204.0) prüft Empfänger, Resend-Schlüssel und
+Absender-Domain, Turnstile-Secret und Telegram-Konfiguration. 200 = gesund, 503 = Defekt, je Teil ein Befund.
+Sendet nichts und nennt keine Werte. cw-uptime fragt ihn alle 5 Minuten ab.
+**Nicht** abgedeckt: ob die Mail im Postfach des Kunden landet.
 
 ## Für die PROJEKT.md
 

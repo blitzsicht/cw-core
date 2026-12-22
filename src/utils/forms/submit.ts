@@ -37,7 +37,7 @@ export interface SubmitOptions {
    * don't parse multipart natively.
    */
   forceJson?: boolean;
-  /** Request timeout in ms. Defaults to 15000 (15s). */
+  /** Request timeout in ms. Defaults to 30000 (30s): der contact-handler darf bis 15 s brauchen. */
   timeoutMs?: number;
 }
 
@@ -66,7 +66,7 @@ export async function submitForm(
   form: HTMLFormElement,
   options: SubmitOptions = {},
 ): Promise<SubmitResult> {
-  const { actionUrl, forceJson = false, timeoutMs = 15_000 } = options;
+  const { actionUrl, forceJson = false, timeoutMs = 30_000 } = options;
   const submitUrl = actionUrl ?? WEB3FORMS_URL;
   const isWeb3Forms = submitUrl.includes('web3forms.com');
   const asJson = forceJson || !isWeb3Forms;
@@ -83,6 +83,9 @@ export async function submitForm(
       data.forEach((v, k) => {
         if (typeof v === 'string') obj[k] = v;
       });
+      // Bleibt je Formular gleich: Ein neuer Versuch stellt keine zweite Mail zu (contact-handler).
+      form.dataset.vorgang ||= crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
+      obj.cw_vorgang = form.dataset.vorgang;
       res = await fetch(submitUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -99,12 +102,12 @@ export async function submitForm(
 
     const json = (await res
       .json()
-      .catch(() => ({}))) as { success?: boolean; ok?: boolean; message?: string };
+      .catch(() => ({}))) as { success?: boolean; ok?: boolean; message?: string; error?: string };
 
     if (json.success || json.ok) {
       return { ok: true, data: json };
     }
-    return { ok: false, data: json, error: json.message ?? `HTTP ${res.status}` };
+    return { ok: false, data: json, error: json.error ?? json.message ?? `HTTP ${res.status}` };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Unknown error';
     return { ok: false, error: msg };
