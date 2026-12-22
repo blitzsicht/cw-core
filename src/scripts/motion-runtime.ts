@@ -201,6 +201,57 @@ function observeReveals(): void {
 }
 
 /**
+ * Prüft `revealErreichbar` für alles, was noch wartet, erneut. Beim Start ist die
+ * Seite oft noch nicht fertig: Bilder und Schriften laden nach, auf dem Handy
+ * blendet die Adressleiste aus und der Bildschirm wird höher. Wird ein wartendes
+ * Element dadurch unerreichbar, meldete der Beobachter es nie, und es bliebe für
+ * immer unsichtbar (Review cw-core#331, Runde 2, Befund 1). Dann jetzt zeigen.
+ */
+function wartendeNachpruefen(): void {
+  const els = Array.from(document.querySelectorAll<HTMLElement>(`[${WARTET}][${READY}]`));
+  if (!els.length) return;
+  const bild = window.innerHeight || document.documentElement.clientHeight;
+  const seite = document.documentElement.scrollHeight;
+  const y = window.scrollY;
+  // Erst alles lesen, dann schreiben (wie in `observeReveals`).
+  const raus = els.filter((el) => {
+    const r = el.getBoundingClientRect();
+    return !revealErreichbar(r.top + y, r.height, seite, bild);
+  });
+  raus.forEach((el) => {
+    zeigen(el);
+    beobachter?.unobserve(el);
+  });
+}
+
+let nachpruefenGeplant = false;
+
+/** Höchstens eine Nachprüfung je Frame, egal wie viele Größenänderungen kommen. */
+function nachpruefenPlanen(): void {
+  if (nachpruefenGeplant) return;
+  nachpruefenGeplant = true;
+  requestAnimationFrame(() => {
+    nachpruefenGeplant = false;
+    wartendeNachpruefen();
+  });
+}
+
+/**
+ * Nach einem Seitenwechsel mit Astros ClientRouter: Der alte Beobachter hielte die
+ * ausgetauschten Elemente fest, der Speicher wüchse mit jedem Wechsel (Review
+ * cw-core#331, Runde 2, Befund 3). Deshalb neu aufsetzen. Was per
+ * `transition:persist` mitkam und noch wartet, trägt schon `data-motion-ready` und
+ * fiele aus `REVEAL_SELECTOR` heraus; es wird hier wieder beobachtet.
+ */
+function nachWechsel(): void {
+  beobachter?.disconnect();
+  beobachter = null;
+  document
+    .querySelectorAll(`[${WARTET}][${READY}]`)
+    .forEach((el) => io().observe(el));
+}
+
+/**
  * Klick auf eine Sprungmarke derselben Seite: Ziel vor dem Sprung zeigen.
  * Läuft in der Capture-Phase (siehe `initMotion`): Astros ClientRouter ruft bei
  * jedem Link derselben Seite `preventDefault()` auf und springt per
@@ -362,8 +413,20 @@ export function initMotion(): void {
     run();
   }
   // Nach einem View-Transition-Wechsel steht neues Markup im Dokument.
+  document.addEventListener('astro:after-swap', nachWechsel);
   document.addEventListener('astro:page-load', run);
   // Capture: vor dem Klick-Handler von Astros ClientRouter, siehe `onKlick`.
   document.addEventListener('click', onKlick, true);
   window.addEventListener('hashchange', onHash);
+  // Seitenhöhe oder Bildschirmhöhe ändern sich nach dem Start: siehe `wartendeNachpruefen`.
+  // Der ResizeObserver am Wurzelelement fängt nachladende Bilder und Schriften, `resize`
+  // die Bildschirmhöhe allein (Adressleiste), die das Wurzelelement nicht ändert.
+  window.addEventListener('resize', nachpruefenPlanen);
+  window.addEventListener('load', nachpruefenPlanen);
+  // `body` dazu, weil manche Resets `html { height: 100% }` setzen; dann wächst nur `body`.
+  if ('ResizeObserver' in window) {
+    const ro = new ResizeObserver(nachpruefenPlanen);
+    ro.observe(document.documentElement);
+    if (document.body) ro.observe(document.body);
+  }
 }

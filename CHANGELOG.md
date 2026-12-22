@@ -35,7 +35,10 @@ Inhalt im ersten Bildschirm so ~1 s unsichtbar, eine einzige Einblendung oben sc
 Jetzt hängt der Vorzustand an `[data-motion-wartet]`, und die Runtime setzt es beim Start nur an Elemente unterhalb des
 ersten Bildschirms (erst alle Positionen lesen, dann schreiben). Ohne `IntersectionObserver` und unter Reduced Motion
 wartet nichts, ebenso wenig, was der Beobachter nie melden könnte (`revealErreichbar`: höher als sechs Bildschirme oder
-ganz im untersten Zehntel der Seite; das blieb bisher für immer unsichtbar, in Chromium gemessen). Ein Sprungziel wartet
+ganz im untersten Zehntel der Seite; das blieb bisher für immer unsichtbar, in Chromium gemessen). Ändern sich Seiten-
+oder Bildschirmhöhe nach dem Start (Bilder, Schriften, Adressleiste), prüft die Runtime das für alles Wartende erneut
+(`resize`, `load`, ResizeObserver an `html` und `body`). Nach einem Wechsel mit ClientRouter setzt sie den Beobachter neu
+auf, damit er keine ausgetauschten Elemente festhält. Ein Sprungziel wartet
 nie, auch nicht sein Wrapper; ein Klick auf eine Sprungmarke und `hashchange` zeigen Ziel und wartende Vorfahren ohne
 Übergang (vorher 32 px daneben, #259 Punkt 2). Der Klick-Handler läuft in der Capture-Phase, damit er auch greift, wenn
 Astros ClientRouter den Klick übernimmt (der springt ohne `hashchange`). `@media print` zeigt alles (#259 Punkt 1).
@@ -48,7 +51,7 @@ nichts. Die Regel dafür bringt die Taste selbst mit (`is:global`), sie wirkt al
 per CSS ohne Reduced Motion, versteckt ohne JavaScript (`scripting: none`), also ohne Layoutsprung und auch in Browsern
 ohne `scripting` (Safari vor 17). Testimonials und KundenfeedbackSection bringen sie mit (`pause`, Standard an).
 Laborseiten `/grundausstattung`, `-null`, `-schwer`, `-router` (Astros ClientRouter), `-grenzen` in examples, e2e
-`grundausstattung.spec.ts` (15 Tests).
+`grundausstattung.spec.ts` (17 Tests).
 
 **Migrations-Hinweis:**
 - Wer im Hero `TextReveal` oder `motion={{ textReveal: true }}` nutzt, sieht die Überschrift jetzt sofort statt

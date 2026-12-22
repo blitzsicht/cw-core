@@ -21,6 +21,8 @@
  *     Runtime ohne `revealErreichbar`, Pause-Regel nur in tokens-base statt in der Taste,
  *     Taste ohne die `scripting: none`-Regel (sichtbar ohne JavaScript). Den Safari-Fall (kein
  *     `scripting`, Taste fehlte) kann Chromium nicht nachstellen; er steht nur im Code-Kommentar.
+ *   - Nach Runde 2 des Reviews zusätzlich: Runtime ohne `wartendeNachpruefen` an `resize`/
+ *     ResizeObserver, Runtime ohne `nachWechsel` an `astro:after-swap` (Ergebnis im PR).
  *   - Weitere Seiten: /grundausstattung-router/ (Astros ClientRouter übernimmt den Klick) und
  *     /grundausstattung-grenzen/ (Reveal zu hoch oder zu tief für den Beobachter, ohne tokens-base).
  *   - `use.reducedMotion` wirkt hier nicht (cw-core#202), deshalb `page.emulateMedia`.
@@ -216,6 +218,62 @@ test('ClientRouter übernimmt den Klick (preventDefault, kein hashchange): das w
   expect(Math.abs(oben - (await sollOben(page)))).toBeLessThanOrEqual(2);
 });
 
+/**
+ * Zählt, wie viele Elemente ein noch lebender IntersectionObserver festhält, obwohl sie nicht mehr
+ * im Dokument stehen. Umhüllt dazu observe/unobserve/disconnect, bevor die Seite lädt.
+ */
+function beobachterZaehlen() {
+  const lebend = new Map<IntersectionObserver, Set<Element>>();
+  const p = IntersectionObserver.prototype;
+  const { observe, unobserve, disconnect } = p;
+  p.observe = function (this: IntersectionObserver, el: Element) {
+    if (!lebend.has(this)) lebend.set(this, new Set());
+    lebend.get(this)!.add(el);
+    return observe.call(this, el);
+  };
+  p.unobserve = function (this: IntersectionObserver, el: Element) {
+    lebend.get(this)?.delete(el);
+    return unobserve.call(this, el);
+  };
+  p.disconnect = function (this: IntersectionObserver) {
+    lebend.delete(this);
+    return disconnect.call(this);
+  };
+  const w = window as unknown as { __festgehalten: () => { weg: number; da: number } };
+  w.__festgehalten = () => {
+    let weg = 0;
+    let da = 0;
+    lebend.forEach((s) => s.forEach((el) => (el.isConnected ? da++ : weg++)));
+    return { weg, da };
+  };
+}
+
+test('ClientRouter-Wechsel: kein ausgetauschtes Element bleibt beobachtet, das neue Markup wartet und blendet ein', async ({ page }) => {
+  await page.addInitScript(beobachterZaehlen);
+  await page.goto(ROUTER);
+  await zweiFrames(page);
+  const festgehalten = () =>
+    page.evaluate(() => (window as unknown as { __festgehalten: () => { weg: number; da: number } }).__festgehalten());
+  // Vorbedingung: Das Ziel wartet und wird beobachtet (sonst misst der Zähler nichts).
+  expect(await page.evaluate(() => !!document.getElementById('ziel')!.closest('[data-motion-wartet]'))).toBe(true);
+  expect((await festgehalten()).da, 'Vorbedingung: der Zähler sieht den Beobachter').toBeGreaterThan(0);
+  const altesZiel = await page.evaluateHandle(() => document.getElementById('ziel'));
+
+  await page.locator('[data-labor="wechsel"]').click();
+  await page.waitForURL(/\?zwei$/);
+  await zweiFrames(page);
+  // Vorbedingung: Der Router hat das Markup getauscht, die Seite wurde nicht neu geladen.
+  expect(await altesZiel.evaluate((el) => (el as Element).isConnected), 'Vorbedingung: altes Markup ist weg').toBe(false);
+  expect(await page.evaluate(() => typeof (window as unknown as { __festgehalten?: unknown }).__festgehalten), 'Vorbedingung: kein Neuladen').toBe('function');
+
+  expect((await festgehalten()).weg, 'ausgetauschte Elemente, die noch beobachtet werden').toBe(0);
+  // Das neue Markup wartet wieder und blendet beim Scrollen ein.
+  const wrapper = page.locator('#ziel').locator('xpath=ancestor::*[@data-motion-reveal][1]');
+  await expect(wrapper).toHaveAttribute('data-motion-wartet', '');
+  await page.locator('#ziel').scrollIntoViewIfNeeded();
+  await expect(wrapper).toHaveClass(/is-visible/);
+});
+
 test('Druck: nichts bleibt unsichtbar (cw-core#259, Punkt 1)', async ({ page }) => {
   await page.goto(GRUND);
   await zweiFrames(page);
@@ -314,6 +372,19 @@ test('Grenzfälle: Reveal höher als sechs Bildschirme und Reveal am Seitenende 
   await expect(page.locator('[data-labor="normal"] [data-motion-wartet]')).toHaveCount(0);
 });
 
+test('Bildschirm wird nach dem Start höher: ein wartender Reveal, der dadurch unerreichbar wird, wird gezeigt', async ({ page }) => {
+  await page.goto(GRENZEN);
+  await zweiFrames(page);
+  const spaet = page.locator('[data-labor="spaet"] [data-motion-reveal]');
+  await expect(spaet, 'Vorbedingung: bei 800 px Höhe ist er erreichbar und wartet').toHaveAttribute('data-motion-wartet', '');
+  // Bei 1600 px liegt er im unteren Rand von 10 %, den der Beobachter nie zählt.
+  await page.setViewportSize({ width: 1280, height: 1600 });
+  // Ganz nach unten: Ohne Nachprüfung bliebe er auch hier unsichtbar (Gegenprobe per Sabotage).
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await expect(spaet).toHaveClass(/is-visible/);
+  await expect(spaet).not.toHaveAttribute('data-motion-wartet', '');
+});
+
 test('Pause-Taste wirkt auch ohne tokens-base.css', async ({ page }) => {
   // Vorbedingung: Die Seite lädt tokens-base wirklich nicht (dessen weiches Scrollen fehlt),
   // die Laborseite schon.
@@ -404,7 +475,15 @@ async function gedrosselt(page: Page, url: string): Promise<Lauf> {
   return { lcp: median('lcp'), heroAb: median('heroAb'), lcpImHero: laeufe.every((l) => l.lcpImHero) };
 }
 
-test('LCP: Grundausstattung höchstens 100 ms über der Nullfassung, Gegenprobe zeigt den Hero spät', async ({ page }) => {
+/**
+ * Spielraum gegen die Nullfassung. Gemessen am 22.12.2026 (Mac, 5 Läufe je Median aus 3): LCP +16 bis +28 ms,
+ * Hero +9 bis +24 ms; die Gegenprobe (Hero wartet) liegt ~620 ms später. 100 ms ließen auf einem langsameren
+ * CI-Runner zu wenig Luft (e2e läuft ohne Retry, Review cw-core#331, Runde 2, Befund 5); 150 ms sind das Fünffache
+ * des lokalen Abstands und ein Viertel der Gegenprobe. Ein wartender Hero fällt zusätzlich an `lcpImHero` auf.
+ */
+const SPIELRAUM_MS = 150;
+
+test('LCP: Grundausstattung höchstens 150 ms über der Nullfassung, Gegenprobe zeigt den Hero spät', async ({ page }) => {
   test.setTimeout(120_000);
   // Die Nullfassung ist wirklich ohne Bewegung.
   await page.goto(NULL);
@@ -422,8 +501,8 @@ test('LCP: Grundausstattung höchstens 100 ms über der Nullfassung, Gegenprobe 
   // Der LCP misst den Hero, nicht ein Ersatzelement.
   expect(nullwert.lcpImHero).toBe(true);
   expect(grund.lcpImHero).toBe(true);
-  expect(grund.lcp).toBeLessThanOrEqual(nullwert.lcp + 100);
-  expect(grund.heroAb).toBeLessThanOrEqual(nullwert.heroAb + 100);
+  expect(grund.lcp).toBeLessThanOrEqual(nullwert.lcp + SPIELRAUM_MS);
+  expect(grund.heroAb).toBeLessThanOrEqual(nullwert.heroAb + SPIELRAUM_MS);
   // Gegenprobe: wartet der Hero, steht er mindestens eine Übergangsdauer später da.
   expect(schwer.heroAb, 'Gegenprobe misst keinen Unterschied').toBeGreaterThan(grund.heroAb + 300);
 });

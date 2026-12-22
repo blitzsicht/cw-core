@@ -7,6 +7,9 @@
  * den Klick als erledigt an, und das wartende Ziel landete 32 px daneben (cw-core#259).
  * Kein Kunde nutzt ClientRouter heute (0 von 35 Repos, 22.12.2026), die Runtime unterstützt ihn
  * aber (`astro:page-load`). Geprüft in `e2e/grundausstattung.spec.ts`.
+ *
+ * Der Link „Seitenwechsel“ lädt dieselbe Seite mit `?zwei` über den Router: Danach darf kein
+ * ausgetauschtes Element mehr beobachtet werden (Review cw-core#331, Runde 2, Befund 3).
  */
 import { ClientRouter } from 'astro:transitions';
 import ScrollReveal from '@cw/core/components/motion/ScrollReveal.astro';
@@ -26,6 +29,7 @@ import '@cw/core/styles/tokens-base.css';
   <div class="erster" data-labor="hero">
     <h1>Sprungmarke mit ClientRouter</h1>
     <a href="#ziel">Zum Sprungziel</a>
+    <a href="?zwei" data-labor="wechsel">Seitenwechsel (Router tauscht das Markup)</a>
   </div>
   <ScrollReveal>
     <section id="ziel" class="ziel">

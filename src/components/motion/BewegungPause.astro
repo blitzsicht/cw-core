@@ -10,7 +10,9 @@
  *   </section>
  *
  * Gehört in denselben `<section>` wie die Bewegung, und zwar davor: Wer mit der
- * Tastatur kommt, erreicht die Taste, bevor er im Laufband steht. Testimonials
+ * Tastatur kommt, erreicht die Taste, bevor er im Laufband steht. Ohne `<section>`
+ * hält sie nur ihren Elternknoten an; Taste und Laufband müssen dann darin
+ * nebeneinander stehen, nicht die Taste in einem eigenen Wrapper. Testimonials
  * und KundenfeedbackSection bringen sie selbst mit (`pause`, Standard an).
  *
  * Verhalten und Vertrag: `scripts/bewegung-pause.ts`. Kurz: CSS-Animationen und
