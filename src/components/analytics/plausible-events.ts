@@ -37,6 +37,10 @@ export const PlausibleEvents = {
   GoogleReviewsClick: 'Google Reviews Click',
   /** EmpfehlungSection: Link geteilt (Prop `kanal`). Kein Kontakt-Goal. */
   ReferralShare: 'Referral Share',
+  /** Selbsttest-Baustein: erstes gültiges „Weiter“. Nur Name, nie Props (keine Antworten). Optional-Goal. */
+  SelbsttestGestartet: 'Selbsttest gestartet',
+  /** Selbsttest-Baustein: Ergebnis erscheint. Nur Name, nie Props (kein Ergebnis, keine Punkte). Optional-Goal. */
+  SelbsttestFertig: 'Selbsttest fertig',
 } as const;
 
 export type PlausibleEventName = typeof PlausibleEvents[keyof typeof PlausibleEvents] | string;

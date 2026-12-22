@@ -70,7 +70,7 @@ jobs:
 
       # Die Zaehlzeile ("# tests 665") muss im Log stehen. Ein gruener Haken
       # allein sagt nicht, ob ueberhaupt etwas lief.
-      - name: pnpm test (1966 Fälle erwartet, Stand 10.12.2026)
+      - name: pnpm test (1988 Fälle erwartet, Stand 22.12.2026)
         run: pnpm test
         env:
           # Fehlt segno trotzdem, wird der QR-Test rot statt übersprungen.
@@ -211,13 +211,14 @@ jobs:
       - run: pnpm --dir examples build
 
       # 7 Formular-Tests + 4 ScrollProgress (kein scrollHeight beim Laden, Startwert im Rückfall, 09.11.2026)
-      - name: Formulare absenden und ScrollProgress (11 Tests erwartet)
+      # + 11 Selbsttest-Baustein (selbsttest.spec.ts, 22.12.2026, ops#1481)
+      - name: Formulare absenden, ScrollProgress und Selbsttest (22 Tests erwartet)
         working-directory: e2e
         run: |
           set -euo pipefail
           pnpm exec playwright test | tee ausgabe.txt
           ANZAHL=$(grep -oE '[0-9]+ passed' ausgabe.txt | grep -oE '[0-9]+' || echo 0)
-          if [ "${ANZAHL:-0}" -ne 11 ]; then
-            echo "::error::Erwartet waren 11 bestandene Tests, gezählt: $ANZAHL"
+          if [ "${ANZAHL:-0}" -ne 22 ]; then
+            echo "::error::Erwartet waren 22 bestandene Tests, gezählt: $ANZAHL"
             exit 1
           fi

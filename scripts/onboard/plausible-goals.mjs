@@ -63,6 +63,8 @@ export const OPTIONAL_GOALS = [
   { type: 'event', value: 'FAQ Open',            note: 'FAQ-Eintrag aufgeklappt' },
   { type: 'event', value: 'Google Reviews Click', note: 'GoogleBewertungen-Block: Profil ansehen / Bewertung schreiben (Prop `ziel`: profil | schreiben)' },
   { type: 'event', value: 'Referral Share',      note: 'Empfehlungsseite: Link geteilt (Prop `kanal`: whatsapp | mail | link) — kein Kontakt, zählt deshalb nicht als WhatsApp/Email Click' },
+  { type: 'event', value: 'Selbsttest gestartet', note: 'Selbsttest-Baustein: erstes gültiges „Weiter“, einmal je Seitenaufruf (keine Props, nie Antworten). Nur wenn die Seite `ereignisse` setzt' },
+  { type: 'event', value: 'Selbsttest fertig',    note: 'Selbsttest-Baustein: Ergebnis erscheint, einmal je Seitenaufruf (keine Props, nie Antworten oder Ergebnis). Nur wenn die Seite `ereignisse` setzt' },
 ];
 
 /**

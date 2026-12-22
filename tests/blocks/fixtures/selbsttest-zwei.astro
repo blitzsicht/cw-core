@@ -1,0 +1,15 @@
+---
+// Vier Selbsttests auf einer Seite: zwei mit identischem Inhalt ohne id (Zähler), einer mit id,
+// einer mit anderen Fragen. Gerendert von tests/blocks/selbsttest.test.js.
+import Selbsttest from '../../../src/components/blocks/Selbsttest.astro';
+const fragen = [
+  { text: 'Erste Frage?', antworten: [{ text: 'Nein', punkte: 0 }, { text: 'Ja', punkte: 1 }] },
+  { text: 'Zweite Frage?', antworten: [{ text: 'Nein', punkte: 0 }, { text: 'Ja', punkte: 1 }] },
+];
+const anders = [{ text: 'Ganz andere Frage?', antworten: [{ text: 'A', punkte: 0 }, { text: 'B', punkte: 2 }] }];
+const ergebnisse = [{ ab: 0, titel: 'Eins', text: 'Text' }];
+---
+<Selbsttest fragen={fragen} ergebnisse={ergebnisse} />
+<Selbsttest fragen={fragen} ergebnisse={ergebnisse} />
+<Selbsttest id="mit-id" fragen={fragen} ergebnisse={ergebnisse} />
+<Selbsttest fragen={anders} ergebnisse={ergebnisse} />

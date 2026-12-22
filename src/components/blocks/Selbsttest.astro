@@ -1,0 +1,378 @@
+---
+/**
+ * @cw/core – Selbsttest.astro
+ *
+ * Fragen aus Daten, eine nach der anderen, Fortschrittsbalken, Ergebniskarte mit optionalem
+ * Knopf zur Paketseite oder Anfrage. Speichert nichts und sendet nichts: kein Cookie, kein
+ * localStorage, keine Anfrage. Die Antworten bleiben im Formular des Browsers.
+ *
+ * Herkunft: Laborseite `examples` (Goal „Bewegung 2027“, Probe 3, ops#1481). Gemessen an der
+ * Laborfassung (Runner, Median aus 9): 1,63 KB JS gzip, LCP 613 gegen 610 ms ohne Bewegung,
+ * CLS 0, INP 16 ms, axe 0/0/0 unter Reduced Motion.
+ *
+ * Rechtsstufe:
+ *   - Nur Browser (ohne `ereignisse`): keine Endgerätespeicherung, keine Übertragung, damit keine
+ *     Einwilligung nötig.
+ *   - Mit `ereignisse`: ein Zählereignis ohne Inhalt an Plausible. Ob das einwilligungsfrei ist,
+ *     ist im Produktkatalog offen und wird hier nicht entschieden. Ohne Angabe fließt nichts.
+ *
+ * Verhalten, das beim Umbauen nicht verloren gehen darf (jeweils ein e2e-Test dazu):
+ *   - Echte Radio-Gruppen in <fieldset>: Pfeiltasten und Screenreader funktionieren ohne Zutun.
+ *   - Ohne JavaScript stehen alle Fragen untereinander, dazu ein Hinweis statt einer Auswertung.
+ *     Das gilt auch, wenn JavaScript an ist, das Skript aber nicht lief: Die Ansicht „eine Frage
+ *     nach der anderen“ hängt an `data-bereit`, das erst das Skript setzt, nicht an
+ *     `@media (scripting)` (Safari < 17 und Firefox < 113 kennen das Merkmal nicht).
+ *   - `method="dialog"` außerhalb eines <dialog>: Das Formular wird nie abgeschickt, auch nicht
+ *     mit Enter auf einer Antwort, bevor das Skript lief. Die Antworten landen in keiner URL.
+ *   - Das Skript steht `is:inline` direkt hinter dem Formular und läuft beim Einlesen, also vor
+ *     dem ersten Bild: Nichts springt, wenn `data-bereit` dazukommt. Es arbeitet nur in seinem
+ *     eigenen Formular, mehrere Selbsttests auf einer Seite stören sich nicht.
+ *   - Der Fokus wandert zur ersten Antwort bzw. zum Ergebnistitel (nicht auf `legend`: dort
+ *     landet er in Firefox auf dem ersten Radio, in Safari führt der nächste Tab aus der Seite).
+ *   - Unter Reduced Motion fällt die Bewegung weg, die Antwort (Balken, Karte) bleibt. Die
+ *     Transition steht nur auf den bewegten Elementen, nie auf `*`: sonst bekäme auch
+ *     `visibility` eine, und der Fokus fiele auf <body>.
+ *   - Eingeblendet wird erst ab dem ersten Wechsel, nicht beim Laden (+151 ms LCP).
+ *   - Alle Karten liegen in einer Rasterzelle, die höchste gibt die Höhe vor: kein Sprung.
+ *
+ * `data-cw-form-tracked` am Formular: Jedes „Weiter“ ist ein submit-Ereignis, und der globale
+ * Auffangnetz-Listener (`auto-events.ts`) zählte es sonst als „Form Submit“, also als Conversion.
+ * Der Marker hält ihn heraus; gezählt wird allein über `ereignisse` (cta-double-fire-check).
+ *
+ * Plausible (nur wenn `ereignisse` gesetzt): `gestartet` einmal je Seitenaufruf beim ersten
+ * gültigen „Weiter“, `fertig` einmal je Seitenaufruf, wenn das Ergebnis erscheint. Aufruf
+ * `window.plausible(name)` ohne zweites Argument: nie Antworten, Punkte oder Ergebnis. Die
+ * Queue-Shim aus `analytics/Plausible.astro` fängt den Aufruf ab, auch bevor das Script da ist.
+ *
+ * @example
+ *   import Selbsttest from '@cw/core/components/blocks/Selbsttest.astro';
+ *   <Selbsttest
+ *     ueberschrift="Welche Seite passt zu Ihnen?"
+ *     fragen={[{ text: 'Wie oft ändern sich Ihre Inhalte?',
+ *                antworten: [{ text: 'Selten', punkte: 0 }, { text: 'Oft', punkte: 2 }] }]}
+ *     ergebnisse={[
+ *       { ab: 0, titel: 'Eine schlanke Seite reicht', text: '…' },
+ *       { ab: 2, titel: 'Mit Leistungsseiten', text: '…', link: { href: '/kontakt/', text: 'Anfrage senden' } },
+ *     ]}
+ *     ereignisse={{ gestartet: 'Selbsttest gestartet', fertig: 'Selbsttest fertig' }}
+ *   />
+ */
+export interface SelbsttestFrage {
+  text: string;
+  antworten: { text: string; punkte: number }[];
+}
+export interface SelbsttestErgebnis {
+  /** Ab dieser Punktsumme gilt das Ergebnis; das höchste erreichte gewinnt. */
+  ab: number;
+  titel: string;
+  text: string;
+  /** Knopf auf der Ergebniskarte (Paketseite oder Anfrage). Ein normaler Link, kein Absenden. */
+  link?: { href: string; text: string };
+}
+
+interface Props {
+  fragen: SelbsttestFrage[];
+  ergebnisse: SelbsttestErgebnis[];
+  /** Optionale h2 über dem Test; dann sind die Ergebnistitel h3, sonst h2. */
+  ueberschrift?: string;
+  /** Optionaler Absatz unter der Überschrift. */
+  einleitung?: string;
+  /** Plausible-Ereignisnamen. Ohne Angabe werden keine Ereignisse gesendet. */
+  ereignisse?: { gestartet?: string; fertig?: string };
+  /** Default true. `false` ist die Nullfassung für Messungen. */
+  bewegung?: boolean;
+  /** Präfix für Radio-Namen und Anker. Ohne Angabe ein Hash der Fragen, bei gleichem Inhalt mit Zähler. */
+  id?: string;
+}
+
+const { fragen, ergebnisse, ueberschrift, einleitung, ereignisse, bewegung = true, id } = Astro.props;
+const sortiert = [...ergebnisse].sort((a, b) => b.ab - a.ab);
+
+// Eindeutiges Präfix je Seitenaufruf: gleiche Radio-`name`s zweier Tests wären EINE Gruppe, die
+// Auswahl im einen löschte die im anderen. Hash der Fragen, bei zwei gleichen Tests ein Zähler
+// je Anfrage (deterministisch, im Build wie im Test).
+function hash(s: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(36);
+}
+const vergeben = ((globalThis as any).__selbsttestPraefixe ??= new WeakMap<object, Map<string, number>>()) as WeakMap<object, Map<string, number>>;
+let praefix = id;
+if (!praefix) {
+  const basis = `selbsttest-${hash(JSON.stringify(fragen.map((f) => f.text)))}`;
+  const je = vergeben.get(Astro.request) ?? new Map<string, number>();
+  vergeben.set(Astro.request, je);
+  const nr = (je.get(basis) ?? 0) + 1;
+  je.set(basis, nr);
+  praefix = nr === 1 ? basis : `${basis}-${nr}`;
+}
+
+const TitelTag = ueberschrift ? 'h3' : 'h2';
+const titelId = `${praefix}-titel`;
+---
+
+<div class="selbsttest-block" id={praefix}>
+  {ueberschrift && <h2 class="selbsttest-ueberschrift" id={titelId}>{ueberschrift}</h2>}
+  {einleitung && <p class="selbsttest-einleitung">{einleitung}</p>}
+
+  <form
+    class:list={['selbsttest', { 'selbsttest--bewegt': bewegung }]}
+    data-selbsttest
+    data-ereignis-gestartet={ereignisse?.gestartet || undefined}
+    data-ereignis-fertig={ereignisse?.fertig || undefined}
+    data-cw-form-tracked
+    aria-labelledby={ueberschrift ? titelId : undefined}
+    method="dialog"
+    novalidate
+  >
+    <div class="selbsttest-kopf">
+      <p class="selbsttest-stand" data-stand>Frage 1 von {fragen.length}</p>
+      <div class="selbsttest-balken" aria-hidden="true">
+        <span data-balken style={`--anteil:${1 / fragen.length}`}></span>
+      </div>
+    </div>
+
+    <div class="selbsttest-buehne">
+      {fragen.map((f, i) => (
+        <fieldset class="selbsttest-frage" data-frage data-aktiv={i === 0 ? '' : undefined}>
+          <legend>{f.text}</legend>
+          {f.antworten.map((a) => (
+            <label class="selbsttest-antwort">
+              <input type="radio" name={`${praefix}-frage-${i}`} value={a.punkte} />
+              <span>{a.text}</span>
+            </label>
+          ))}
+        </fieldset>
+      ))}
+
+      {sortiert.map((e) => (
+        <section class="selbsttest-ergebnis" data-ergebnis data-ab={e.ab} hidden>
+          <TitelTag class="selbsttest-ergebnis-titel" data-titel tabindex="-1">{e.titel}</TitelTag>
+          <p>{e.text}</p>
+          {e.link && <a class="selbsttest-link" href={e.link.href}>{e.link.text}</a>}
+        </section>
+      ))}
+    </div>
+
+    <p class="selbsttest-hinweis" data-hinweis role="status"></p>
+    <div class="selbsttest-knoepfe">
+      <button type="button" class="selbsttest-zurueck" data-zurueck disabled>Zurück</button>
+      <button type="submit" class="selbsttest-weiter" data-weiter>Weiter</button>
+    </div>
+    <p class="selbsttest-ohne-js">Die Auswertung braucht JavaScript. Die Fragen helfen auch ohne sie beim Sortieren.</p>
+  </form>
+  <script is:inline>
+    (function (form) {
+      if (!form || form.dataset.bereit) return;
+
+      const eins = (s) => form.querySelector(s);
+      const fragen = [...form.querySelectorAll('[data-frage]')];
+      const ergebnisse = [...form.querySelectorAll('[data-ergebnis]')];
+      const stand = eins('[data-stand]');
+      const balken = eins('[data-balken]');
+      const hinweis = eins('[data-hinweis]');
+      const zurueck = eins('[data-zurueck]');
+      const weiter = eins('[data-weiter]');
+      let nr = 0; // nr === fragen.length heißt: Ergebnis
+      const gemeldet = {};
+
+      // Nur der Name, nie ein zweites Argument: keine Antworten, keine Punkte, kein Ergebnis.
+      // Einmal je Seitenaufruf, auch nach „Neu starten“. Ohne Namen oder ohne Plausible: nichts.
+      const melden = (art) => {
+        const name = art === 'gestartet' ? form.dataset.ereignisGestartet : form.dataset.ereignisFertig;
+        if (!name || gemeldet[art]) return;
+        gemeldet[art] = true;
+        if (typeof window.plausible === 'function') window.plausible(name);
+      };
+
+      const wahl = (f) => f.querySelector('input:checked');
+
+      const zeige = () => {
+        form.dataset.gewechselt = '';
+        const fertig = nr === fragen.length;
+        const punkte = fragen.reduce((s, f) => s + Number(wahl(f)?.value ?? 0), 0);
+        // Absteigend sortiert: der erste Treffer ist das höchste erreichte Ergebnis.
+        const treffer = fertig ? ergebnisse.find((e) => punkte >= Number(e.dataset.ab)) : undefined;
+
+        fragen.forEach((f, i) => f.toggleAttribute('data-aktiv', i === nr));
+        ergebnisse.forEach((e) => { e.hidden = e !== treffer; });
+        stand.textContent = fertig ? 'Ihr Ergebnis' : `Frage ${nr + 1} von ${fragen.length}`;
+        balken.style.setProperty('--anteil', String(Math.min(1, (nr + 1) / fragen.length)));
+        hinweis.textContent = '';
+        zurueck.disabled = nr === 0;
+        weiter.textContent = fertig ? 'Neu starten' : nr === fragen.length - 1 ? 'Ergebnis zeigen' : 'Weiter';
+        // Auf die Antwort, nicht auf die legend (siehe Kopfkommentar). Die Frage liest der
+        // Screenreader beim Betreten der Gruppe vor.
+        const frage = fragen[nr];
+        (treffer?.querySelector('[data-titel]') ?? (frage && (wahl(frage) ?? frage.querySelector('input'))))?.focus();
+        if (fertig) melden('fertig');
+      };
+
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (nr === fragen.length) {
+          form.reset();
+          nr = 0;
+          zeige();
+          return;
+        }
+        if (!wahl(fragen[nr])) {
+          hinweis.textContent = 'Bitte wählen Sie eine Antwort.';
+          fragen[nr].querySelector('input')?.focus();
+          return;
+        }
+        melden('gestartet');
+        nr += 1;
+        zeige();
+      });
+      zurueck.addEventListener('click', () => {
+        nr -= 1;
+        zeige();
+      });
+
+      // Zuletzt: Erst wenn alles verdrahtet ist, schaltet die Ansicht um.
+      form.dataset.bereit = '1';
+    })(document.currentScript?.previousElementSibling);
+  </script>
+</div>
+
+<style>
+  .selbsttest-ueberschrift {
+    margin: 0 0 0.75rem;
+    color: var(--color-primary);
+  }
+  .selbsttest-einleitung { margin: 0 0 1.25rem; }
+  .selbsttest {
+    border: 1px solid var(--color-border, var(--color-muted));
+    border-radius: 12px;
+    padding: 1.5rem;
+    background: var(--color-bg, #fff);
+  }
+  .selbsttest-stand {
+    margin: 0 0 0.5rem;
+    color: var(--color-text-muted, var(--color-muted));
+    font-size: 0.9375rem;
+  }
+  .selbsttest-balken {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--color-border, var(--color-muted));
+    overflow: hidden;
+  }
+  .selbsttest-balken span {
+    display: block;
+    height: 100%;
+    background: var(--color-accent);
+    transform: scaleX(var(--anteil));
+    transform-origin: left center;
+  }
+  .selbsttest-frage {
+    border: 0;
+    /* margin statt padding: Innenabstand eines fieldset verschiebt die legend nicht. */
+    margin: 1.5rem 0 0;
+    padding: 0;
+    min-inline-size: 0;
+  }
+  .selbsttest-frage legend,
+  .selbsttest-ergebnis-titel {
+    padding: 0;
+    margin: 0 0 1rem;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--color-primary);
+  }
+  .selbsttest-ergebnis {
+    margin-top: 1.5rem;
+    padding: 1.25rem;
+    border-radius: 8px;
+    background: var(--color-surface-emph, var(--color-surface));
+  }
+  .selbsttest-ergebnis p { margin: 0; }
+  .selbsttest-link,
+  .selbsttest-knoepfe button {
+    min-height: 3rem;
+    padding: 0.5rem 1.5rem;
+    border: 2px solid var(--color-primary);
+    border-radius: 8px;
+    background: var(--color-bg, #fff);
+    color: var(--color-primary);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .selbsttest-link {
+    display: inline-flex;
+    align-items: center;
+    margin-top: 1rem;
+    background: var(--color-primary);
+    color: var(--color-bg, #fff);
+    text-decoration: none;
+  }
+  .selbsttest-antwort {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 3rem;
+    padding: 0.5rem 1rem;
+    margin-block-end: 0.5rem;
+    border: 1px solid var(--color-muted);
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .selbsttest-antwort:has(input:checked) {
+    border-color: var(--color-primary);
+    background: var(--color-surface);
+    box-shadow: inset 0 0 0 1px var(--color-primary);
+  }
+  .selbsttest-antwort input { inline-size: 1.25rem; block-size: 1.25rem; flex: none; }
+  .selbsttest-hinweis { min-height: 1.5rem; margin: 0.75rem 0; color: var(--color-danger, #b91c1c); }
+  .selbsttest-knoepfe { display: flex; justify-content: space-between; gap: 1rem; }
+  .selbsttest-knoepfe .selbsttest-weiter { background: var(--color-primary); color: var(--color-bg, #fff); }
+  .selbsttest-knoepfe button:disabled { visibility: hidden; }
+  .selbsttest :focus-visible { outline: 3px solid var(--color-accent-hover, var(--color-accent)); outline-offset: 2px; }
+
+  /* Nur wo das Skript lief, gibt es eine Frage nach der anderen. Alle Karten liegen in derselben
+     Rasterzelle: Die höchste gibt die Höhe vor, beim Wechsel springt nichts, bei keiner Textlänge.
+     `visibility: hidden` nimmt die übrigen auch aus Tab-Reihenfolge und Screenreader. */
+  .selbsttest[data-bereit] .selbsttest-buehne { display: grid; align-items: start; }
+  .selbsttest[data-bereit] .selbsttest-buehne > * { grid-area: 1 / 1; }
+  .selbsttest[data-bereit] .selbsttest-frage:not([data-aktiv]) { visibility: hidden; }
+  .selbsttest[data-bereit] .selbsttest-ergebnis[hidden] { display: block; visibility: hidden; }
+  .selbsttest[data-bereit] .selbsttest-ohne-js,
+  .selbsttest:not([data-bereit]) .selbsttest-kopf,
+  .selbsttest:not([data-bereit]) .selbsttest-knoepfe { display: none; }
+  .selbsttest-ohne-js { margin: 1rem 0 0; color: var(--color-text-muted, var(--color-muted)); }
+
+  .selbsttest--bewegt .selbsttest-balken span {
+    transition: transform var(--motion-duration-fast) var(--motion-ease-out);
+  }
+  .selbsttest--bewegt button {
+    transition: transform var(--motion-press-out) var(--motion-ease-press);
+  }
+  .selbsttest--bewegt button:active {
+    transform: translateY(var(--motion-press-offset)) scale(var(--motion-press-scale));
+    transition-duration: var(--motion-press-in);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    /* Erst ab dem ersten Wechsel: Beim Laden einzublenden kostet LCP (gemessen: +151 ms). */
+    .selbsttest--bewegt[data-gewechselt] .selbsttest-frage[data-aktiv] {
+      animation: selbsttest-ein var(--motion-duration-fast) var(--motion-ease-out);
+    }
+    .selbsttest--bewegt .selbsttest-ergebnis:not([hidden]) {
+      animation: selbsttest-quittung var(--motion-ack) var(--motion-ack-delay) var(--motion-ease-out) backwards;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    /* Nur wo es eine Transition gibt. Auf `*` bekäme jedes Element eine, auch auf `visibility`,
+       und der Fokus auf die nächste Frage ginge ins Leere. */
+    .selbsttest--bewegt .selbsttest-balken span,
+    .selbsttest--bewegt button { transition-duration: 0.01ms !important; }
+  }
+  @keyframes selbsttest-ein {
+    from { opacity: 0; transform: translateX(1rem); }
+  }
+  @keyframes selbsttest-quittung {
+    from { opacity: 0; transform: scale(0.96); }
+    60% { transform: scale(1.015); }
+  }
+</style>
