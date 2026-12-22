@@ -3,7 +3,25 @@
 Vom Gefühl zum Fachwort und vom Fachwort zum Bestand. Wer „das Menü wächst aus dem Knopf heraus“ sagt, findet hier
 `origin-aware`, ob cw-core das kann und wann es passt.
 
-Stand: 22.12.2026, `release/cw-core` fc81eeef.
+Stand: 22.12.2026, `release/cw-core` fc81eeef. Der Bestand gilt für die cw-core-Version, in der diese Datei liegt. Im
+Kundenprojekt zählt deshalb `node_modules/@cw/core/docs/ui-lexikon.md`, nicht der neueste Stand von cw-core.
+
+## Wann vorschlagen
+
+Beschlossen vom Operator am 22.12.2026. Das ist die einzige Fassung der Regel, andere Stellen verweisen hierher.
+
+1. **Von sich aus höchstens ein optionaler Effekt je Seite**, und nur bei einer konkreten Nutzeraktion wie Absenden,
+   Reiterwechsel, Aufklappen oder Berechnen.
+2. **Jeder Vorschlag nennt seinen Nutzen.** Gebaut wird erst nach dem Ja des Operators, und das Ja gilt nur für diese
+   eine Stelle.
+3. **Zier und App-Muster** (Spalte „Einordnung“) nur auf ausdrücklichen Wunsch.
+4. **Pflicht statt Effekt:** Fokus, Fehlermeldungen und Ladefeedback zählen nicht zum Limit. Sie gehören immer dazu.
+
+Vorher in dieser Reihenfolge prüfen: Inhalt, Hierarchie, Beschriftung, Bedienbarkeit, Rückmeldung, dann erst Bewegung.
+**Kein Effekt ist ein gültiges Ergebnis.** Wer nur fragt, wie etwas heißt, bekommt Begriff und Stand, kein Bauangebot.
+
+Ein Vorschlag hat höchstens vier Zeilen: Stelle und Problem · Fachbegriff und was man sieht · Stand mit Pfad ·
+Nutzen und die einfachere Alternative.
 
 ## Regeln
 
@@ -12,10 +30,10 @@ Stand: 22.12.2026, `release/cw-core` fc81eeef.
 - **Jede Bewegung** hat einen Endzustand unter `prefers-reduced-motion`, ist per Tastatur erreichbar und lässt sich
   anhalten, wenn sie länger als 5 s von selbst läuft (WCAG 2.2.2).
 - **Marken:**
-  - ✓ Baustein vorhanden, Datei genannt
-  - ~ verwandt, aber nicht dasselbe
-  - ✗ am Stand oben nicht vorhanden (in `src/` gesucht und die naheliegende Stelle gelesen)
-  - ? nicht geprüft
+  - ✓ vorhanden, Datei genannt
+  - ~ teilweise vorhanden oder verwandt, Datei genannt
+  - ✗ in der genannten Datei gelesen und dort nicht vorhanden; über den übrigen Code sagt das nichts
+  - ? bei Suche nicht gefunden, Implementierung ungeprüft
 - **KB** stehen nur dort, wo gemessen wurde: `motion-runtime.ts` 1,1 KB gzip, `lenis` 7,0 KB (nur `SmoothScroll`),
   Messung 21.12.2026. Für nicht gebaute Effekte gibt es keine Zahl.
 
@@ -28,36 +46,52 @@ eine Oberfläche voraus, die unsere Seiten nicht haben, **Zier** = Schmuck ohne 
 
 | Name | Was passiert | Wann sinnvoll · wann nicht | Stand in cw-core | Reduced Motion · Tastatur | Einordnung |
 |---|---|---|---|---|---|
-| button to progress | Der Knopf wird beim Absenden zum Fortschritt | Formulare mit Wartezeit · nicht bei Antwort unter 0,3 s | ~ `src/components/forms/ContactForm.astro` sperrt den Knopf nur | Text „Wird gesendet“ statt Balken · `aria-busy` | Website |
-| checkmark draw | Haken zeichnet sich nach Erfolg | Bestätigung nach Formular · nicht bei jeder Kleinigkeit | ✗ | Haken sofort fertig · Erfolg auch als Text | Website |
-| hold to confirm | Knopf gedrückt halten, Füllung läuft | Endgültiges wie Löschen · nie zum Absenden einer Anfrage | ✗ | Bestätigungsdialog als Ersatz · Leertaste halten | App |
-| toggle squash | Schalterknopf staucht sich beim Umlegen | Sofort wirksame Einstellung · nicht für Formularfelder mit Absenden | ✗ (kein Schalter im Bestand) | ohne Stauchen umlegen · `role="switch"` | App |
-| origin-aware menu | Menü wächst aus seinem Auslöser | Dropdowns und Popover · nicht bei Modalfenstern | ✗ (`src/components/layout/Header.astro` hat nur den Burger) | nur einblenden · Escape schließt, Fokus zurück | Website, sobald es ein Dropdown gibt |
-| tab pill glide | Markierung gleitet zum gewählten Reiter | 2 bis 5 Reiter · nicht bei umbrechender Reiterzeile | ~ `src/components/blocks/AddOnsSection.astro` hat Reiter ohne Gleiten | Markierung springt · Pfeiltasten | Website |
-| search expand | Lupe klappt zum Suchfeld auf | Seiten mit Suche · ohne Suche sinnlos | ✗ | Feld sofort offen · Fokus ins Feld | App |
+| button to progress | Der Knopf wird beim Absenden zum Fortschritt | Uploads mit messbarem Fortschritt · bei unbekannter Dauer genügt der vorhandene Ladezustand, nie Prozente erfinden | ~ `src/components/forms/ContactForm.astro` sperrt den Knopf und zeigt Spinner mit „Wird gesendet…“. Messbarer Fortschritt fehlt: `fetch` liefert beim Absenden keine Zwischenwerte | Text „Wird gesendet“ statt Balken · `aria-busy` | Website |
+| checkmark draw | Haken zeichnet sich nach Erfolg | Bestätigung nach Formular · nicht bei jeder Kleinigkeit | ~ `src/components/forms/ContactForm.astro` zeigt nach Erfolg ein stehendes ✓, es zeichnet sich nicht | Haken sofort fertig · Erfolg auch als Text | Website |
+| hold to confirm | Knopf gedrückt halten, Füllung läuft | Endgültiges wie Löschen · nie zum Absenden einer Anfrage | ? | Bestätigungsdialog als Ersatz · Leertaste halten | App |
+| toggle squash | Schalterknopf staucht sich beim Umlegen | Sofort wirksame Einstellung · nicht für Formularfelder mit Absenden | ? | ohne Stauchen umlegen · `role="switch"` | App |
+| origin-aware menu (auch: origin-aware popover) | Menü wächst aus seinem Auslöser | Dropdowns und Popover · nicht bei Modalfenstern | ✗ in `src/components/layout/Header.astro` (nur Links und Burger) | nur einblenden · Escape schließt, Fokus zurück | Website, sobald es ein Dropdown gibt |
+| tab pill glide (auch: sliding tab indicator) | Markierung gleitet zum gewählten Reiter | 2 bis 5 Reiter · nicht bei umbrechender Reiterzeile | ~ `src/components/blocks/AddOnsSection.astro` hat Reiter, die Markierung springt. `aria-selected` und Pfeiltasten: bei Suche nicht gefunden | Markierung springt · Pfeiltasten | Website |
+| search expand | Lupe klappt zum Suchfeld auf | Seiten mit Suche · ohne Suche sinnlos | ? | Feld sofort offen · Fokus ins Feld | App |
 | magnetic button | Knopf zieht zum Mauszeiger | Genau eine Hauptaktion · nicht an jedem Knopf | ✓ `src/components/motion/MagneticButton.astro` | aus · Tastatur unberührt, nur Maus | Website, sparsam |
 
 ### Anzeige und Laden
 
 | Name | Was passiert | Wann sinnvoll · wann nicht | Stand in cw-core | Reduced Motion · Tastatur | Einordnung |
 |---|---|---|---|---|---|
-| number odometer | Ziffern rollen einzeln auf den neuen Wert | Werte, die sich sichtbar ändern (Rechner) · nicht für feste Zahlen | ~ `src/components/motion/CountUp.astro` zählt nur hoch | Zahl wechselt direkt · Wert als Text lesbar | Website (Rechner) |
-| skeleton handoff | Platzhalter geht weich in den Inhalt über | Nachgeladene Inhalte · nicht bei statischem HTML wie unserem | ✗ | ohne Schimmer · `aria-busy` | App |
-| toast stack | Kurzmeldungen stapeln sich | Rückmeldungen ohne Seitenwechsel · nie für Fehler, die man lesen muss | ✗ | erscheinen ohne Flug · `role="status"` | App |
-| text decode | Zeichen würfeln, bis der Text steht | Höchstens eine Überschrift bei Technikmarken · nie im Fließtext | ~ `src/components/motion/TextReveal.astro` blendet Wörter ein | Text sofort · Screenreader liest den fertigen Text | Zier |
-| liquid heart | Herz füllt sich mit Flüssigkeit | Merken oder Gefällt-mir · ohne Merkliste sinnlos | ✗ | Herz sofort voll · `aria-pressed` | Zier |
+| number odometer (auch: rolling digits) | Ziffern rollen einzeln auf den neuen Wert | Werte, die sich sichtbar ändern (Rechner) · nicht für feste Zahlen | ~ `src/components/motion/CountUp.astro` zählt einmal hoch, rollt aber keine Ziffern | Zahl wechselt direkt · Wert als Text lesbar | Website (Rechner) |
+| skeleton handoff | Platzhalter geht weich in den Inhalt über | Nachgeladene Inhalte · nicht bei statischem HTML wie unserem | ? | ohne Schimmer · `aria-busy` | App |
+| toast stack | Kurzmeldungen stapeln sich | Rückmeldungen ohne Seitenwechsel · nie für Fehler, die man lesen muss | ? | erscheinen ohne Flug · `role="status"` | App |
+| text decode (auch: text scramble) | Zeichen würfeln, bis der Text steht | Höchstens eine Überschrift bei Technikmarken · nie im Fließtext | ~ `src/components/motion/TextReveal.astro` blendet Wörter oder Zeichen gestaffelt ein, würfelt aber nicht | Text sofort · Screenreader liest den fertigen Text | Zier |
+| liquid heart | Herz füllt sich mit Flüssigkeit | Merken oder Gefällt-mir · ohne Merkliste sinnlos | ? | Herz sofort voll · `aria-pressed` | Zier |
 
 ### Ziehen, Wischen, Tiefe
 
 | Name | Was passiert | Wann sinnvoll · wann nicht | Stand in cw-core | Reduced Motion · Tastatur | Einordnung |
 |---|---|---|---|---|---|
-| drag lift | Gezogenes Element hebt sich ab | Sortierbare Listen · ohne Sortieren sinnlos | ✗ | ohne Anheben · Verschieben per Tasten | App |
-| swipe actions | Wischen legt Aktionen frei | Listen am Handy · nie als einziger Weg | ✗ | ohne Nachfedern · Knöpfe als Ersatz | App |
-| delete collapse | Gelöschte Zeile fällt zusammen | Listen mit Löschen · ohne Liste sinnlos | ✗ | Zeile verschwindet direkt · Fokus auf Nachbarn | App |
+| drag lift | Gezogenes Element hebt sich ab | Sortierbare Listen · ohne Sortieren sinnlos | ? | ohne Anheben · Verschieben per Tasten | App |
+| swipe actions | Wischen legt Aktionen frei | Listen am Handy · nie als einziger Weg | ? | ohne Nachfedern · Knöpfe als Ersatz | App |
+| delete collapse | Gelöschte Zeile fällt zusammen | Listen mit Löschen · ohne Liste sinnlos | ? | Zeile verschwindet direkt · Fokus auf Nachbarn | App |
 | velocity tilt | Element neigt sich nach Zieh-Tempo | Ziehbare Karten · nicht für ruhende Karten | ~ `src/components/motion/TiltCard.astro` neigt nach Zeigerposition | keine Neigung · nur Zeigergeräte | Zier |
-| carousel depth | Seitliche Karten liegen kleiner dahinter | Bildstrecke mit 3 bis 7 Motiven · nie für Pflichtinformationen | ✗ (`src/components/blocks/Testimonials.astro` ist ein Laufband) | flache Reihe · Pfeiltasten | Zier |
-| avatar fan-out | Gestapelte Köpfe fächern auf | Team oder Teilnehmer auf wenig Platz · nicht bei Platz für alle | ✗ (`src/components/blocks/TeamGrid.astro` zeigt alle) | ohne Fächern sichtbar · öffnet auch bei Fokus | Zier |
-| dark mode wipe | Neues Farbschema wischt über die Seite | Seiten mit Dunkelmodus · wir haben keinen | ✗ | Schema wechselt direkt · Schalter mit Namen | App |
+| carousel depth (auch: coverflow) | Seitliche Karten liegen kleiner dahinter | Bildstrecke mit 3 bis 7 Motiven · nie für Pflichtinformationen | ✗ in `src/components/blocks/Testimonials.astro` (flaches Laufband) | flache Reihe · Pfeiltasten | Zier |
+| avatar fan-out | Gestapelte Köpfe fächern auf | Team oder Teilnehmer auf wenig Platz · nicht bei Platz für alle | ✗ in `src/components/blocks/TeamGrid.astro` (zeigt alle nebeneinander) | ohne Fächern sichtbar · öffnet auch bei Fokus | Zier |
+| dark mode wipe (auch: theme reveal) | Neues Farbschema wischt über die Seite | Seiten mit Dunkelmodus · wir haben keinen | ? (`src/components/blocks/AiLabel.astro` folgt nur der Systemeinstellung) | Schema wechselt direkt · Schalter mit Namen | App |
+
+## Die neun Effekte aus dem dritten Reel
+
+Der zehnte Punkt des Reels war ein Aufruf zum Kommentieren. Alle neun: bei Suche in `src/` nicht gefunden.
+
+| Name | Was passiert | Wann sinnvoll · wann nicht | Stand in cw-core | Reduced Motion · Tastatur | Einordnung |
+|---|---|---|---|---|---|
+| before/after hero | Schieber vergleicht zwei Bilder im Kopf der Seite | Echte Fotos aus gleicher Perspektive · nie mit KI-Bildern | ? | beide Bilder nebeneinander · Schieber als `input type="range"` | Website |
+| exploded view | Produkt zerlegt sich in seine Teile | Produkte, deren Aufbau verkauft · nicht für Dienstleistungen | ? | beschriftetes Standbild · Teile als Liste | Zier |
+| liquid distortion | Bild verzerrt sich wie unter Wasser | ohne Aufgabe auf unseren Seiten | ? | Bild steht still · unberührt | Zier |
+| particle portrait | Porträt aus Partikeln | ohne Aufgabe auf unseren Seiten | ? | normales Foto · unberührt | Zier |
+| dither explosion | Bild zerfällt in grobe Punkte | ohne Aufgabe auf unseren Seiten | ? | Bild steht still · unberührt | Zier |
+| magnetic type | Buchstaben weichen dem Mauszeiger aus | ohne Aufgabe auf unseren Seiten | ? | Text steht still · unberührt | Zier |
+| spotlight reveal | Lichtkegel am Zeiger legt Inhalt frei | nie für Inhalte, die man lesen soll | ? | alles sichtbar · alles sichtbar | Zier |
+| gravity headline | Buchstaben fallen herunter | ohne Aufgabe auf unseren Seiten | ? | Text steht still · Text bleibt lesbar | Zier |
+| split-flap headline | Buchstaben klappen um wie an der Bahnhofstafel | höchstens eine Überschrift, wenn es zur Marke passt | ? | Text sofort · Screenreader liest den fertigen Text | Zier |
 
 ## Weitere Bewegungsbegriffe
 
@@ -127,15 +161,15 @@ und `opacity`, nicht Höhe, Breite oder Position.
 | breadcrumbs | Pfad zur aktuellen Seite | ✓ `src/components/blocks/Breadcrumbs.astro` |
 | table of contents | Sprungliste der Abschnitte | ✓ `src/components/blocks/PageTOC.astro` |
 | sticky CTA | Knopf, der beim Scrollen bleibt | ✓ `src/components/blocks/StickyMobileCTA.astro` |
-| toast | kurze Meldung, verschwindet selbst | ✗ |
+| toast | kurze Meldung, verschwindet selbst | ? |
 | drawer / sheet | Fläche, die vom Rand hereinfährt | ? |
-| modal / dialog | Fenster, das den Rest sperrt | ? |
+| modal / dialog | Fenster, das den Rest sperrt | ✓ `src/components/blocks/LeistungenSection.astro` (Bild groß, natives `<dialog>`) |
 | popover | kleine Fläche am Auslöser, schließt beim Klick daneben | ? |
 | tooltip | Hinweis beim Drüberfahren oder Fokus | ? |
 | combobox | Auswahlfeld zum Tippen und Filtern | ? |
 | command palette | Suchfenster für Befehle per Tastenkürzel | ? |
 | segmented control | zwei bis vier Optionen als eine Leiste | ? |
-| stepper | Schrittanzeige in mehrstufigen Abläufen | ~ `src/components/blocks/ProcessSteps.astro` zeigt Schritte ohne Fortschritt |
+| stepper | Schrittanzeige in mehrstufigen Abläufen | ~ `src/components/blocks/Selbsttest.astro` zeigt einen Fortschrittsbalken |
 | empty state | was eine leere Liste sagt und anbietet | ? |
 
 ## Layouts
