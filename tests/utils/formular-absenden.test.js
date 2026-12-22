@@ -93,6 +93,7 @@ test('beide Lader merken sich am gemeinsamen __cwTsLoad, dass api.js nicht kam',
       createElement: () => (skript = {}),
       head: { appendChild() {} },
       querySelector: () => ({ closest: () => null }),
+      querySelectorAll: () => [],
     };
     new Function('window', 'document', 'IntersectionObserver', inline)(w, document, w.IntersectionObserver);
     w.__cwTsLoad();

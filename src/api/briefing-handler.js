@@ -2,6 +2,7 @@
 import { buildBriefingEmail } from '../utils/forms/build-briefing-email.js';
 import { getClientIp } from '../utils/net/get-client-ip.js';
 import { emitLead } from './lead-sink.js';
+import { sendeMail } from './zustellung.js';
 
 /**
  * @cw/core – createBriefingHandler
@@ -162,20 +163,13 @@ function findFieldLabel(sections, id) {
  */
 async function sendResendMail(opts) {
   try {
-    const r = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${opts.apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from: opts.from,
-        to: opts.to,
-        reply_to: opts.replyTo,
-        subject: opts.subject,
-        html: opts.html,
-        text: opts.text,
-      }),
+    const r = await sendeMail(opts.apiKey, {
+      from: opts.from,
+      to: opts.to,
+      reply_to: opts.replyTo,
+      subject: opts.subject,
+      html: opts.html,
+      text: opts.text,
     });
     if (!r.ok) {
       const errText = await r.text().catch(() => 'unknown');

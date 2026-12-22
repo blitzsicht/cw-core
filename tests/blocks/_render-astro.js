@@ -105,5 +105,8 @@ export function normalize(html) {
     // Fehlermerker im Turnstile-Lader (cw-core#324), jünger als die Schnappschüsse. Sein
     // Verhalten prüft tests/utils/formular-absenden.test.js am ausgeführten Lader.
     .replace(/\n *s\.onerror = function \(\) \{ load\.gescheitert = true; \};/g, '')
+    // Wächter für Absendungen vor dem Client-Skript, ebenfalls jünger. Sein Verhalten prüft
+    // e2e/turnstile.spec.ts im Browser.
+    .replace(/\n *\/\/ Absenden, bevor das Client-Skript geladen ist[\s\S]*?10000\);\n *\}\);\n *\}\);/g, '')
     .split(ROOT).join('<ROOT>');
 }

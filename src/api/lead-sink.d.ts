@@ -42,4 +42,4 @@ export interface LeadCtx {
  * No-op wenn TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID nicht gesetzt.
  * Wirft niemals — sicher in `void emitLead(...)` zu callen.
  */
-export function emitLead(lead: Lead, ctx: LeadCtx): Promise<void>;
+export function emitLead(lead: Lead, ctx: LeadCtx): Promise<boolean>;

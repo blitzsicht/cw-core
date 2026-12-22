@@ -586,6 +586,22 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
             s.onerror = function () { load.gescheitert = true; };
             document.head.appendChild(s);
           });
+        // Absenden, bevor das Client-Skript geladen ist: festhalten, das Skript holt es nach.
+        // Ohne das schickt der Browser das Formular selbst ab, ohne Turnstile-Token. Kommt das
+        // Skript nach 10 s nicht, geht es so hinaus, und der Server antwortet mit einer Seite.
+        document.querySelectorAll('form[data-web3form]').forEach(function (f) {
+          f.addEventListener('submit', function (e) {
+            if (f.dataset.bereit) return;
+            e.preventDefault();
+            if (f.dataset.wartet) return;
+            f.dataset.wartet = '1';
+            var a = f.querySelector('.btn-label');
+            var b = f.querySelector('.btn-loading');
+            if (a) a.hidden = true;
+            if (b) b.hidden = false;
+            setTimeout(function () { if (!f.dataset.bereit) f.submit(); }, 10000);
+          });
+        });
         var el = document.querySelector('.cf-turnstile');
         if (!el) return;
         var form = el.closest('form');
@@ -615,7 +631,7 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
 <script>
   import { track } from '../../utils/analytics/track';
   import { honeypotGefuellt, submitMeldung } from '../../utils/forms/submit-meldung.js';
-  import { aufTokenWarten, insBildHolen, tokenErneuern } from '../../utils/forms/absenden.js';
+  import { aufTokenWarten, insBildHolen, sendenMitFrist, tokenErneuern } from '../../utils/forms/absenden.js';
 
   // Ad-Attribution: aktuelle URL-Parameter cookielos persistieren (Standalone-Fall:
   // Formular direkt auf einer ?gclid-Landing, ohne dass PlausibleEvents zuvor lief).
@@ -717,13 +733,15 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
           // Eigener Endpoint: JSON senden (Vercel parst multipart/form-data nicht automatisch)
           const obj: Record<string, string> = {};
           data.forEach((v, k) => { if (typeof v === 'string') obj[k] = v; });
-          res = await fetch(submitUrl, {
+          // Turnstile konnte nicht laden: dem Server sagen, sonst sieht er nur ein fehlendes Token.
+          if (!gesendeterToken && ts.__cwTsLoad?.gescheitert) obj.cw_botschutz = 'blockiert';
+          res = await sendenMitFrist(submitUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(obj),
           });
         } else {
-          res = await fetch(submitUrl, { method: 'POST', body: data });
+          res = await sendenMitFrist(submitUrl, { method: 'POST', body: data });
         }
 
         const json = await res.json() as { success?: boolean; ok?: boolean; message?: string; error?: string };
@@ -761,6 +779,13 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
         track(m.event, { type: formType, status: m.status });
       }
     });
+
+    // Der Inline-Wächter hält Absendungen fest, bis dieser Handler steht. Jetzt nachholen.
+    form.dataset.bereit = '1';
+    if (form.dataset.wartet) {
+      delete form.dataset.wartet;
+      form.requestSubmit();
+    }
   });
 </script>
 

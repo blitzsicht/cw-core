@@ -51,6 +51,24 @@ export function tokenErneuern(form, turnstile, gesendet) {
 }
 
 /**
+ * `fetch` mit Frist. Ohne Frist drehte sich „Wird gesendet…“ bei hängender Verbindung ohne
+ * Ende, ohne Meldung und ohne Ausweg. 30 s liegen über dem Zeitbudget des Servers (15 s).
+ * @param {string} url
+ * @param {RequestInit} init
+ * @param {number} [ms]
+ * @returns {Promise<Response>}
+ */
+export async function sendenMitFrist(url, init, ms = 30_000) {
+  const abbruch = new AbortController();
+  const uhr = setTimeout(() => abbruch.abort(), ms);
+  try {
+    return await fetch(url, { ...init, signal: abbruch.signal });
+  } finally {
+    clearTimeout(uhr);
+  }
+}
+
+/**
  * Holt eine Meldung ins Bild, wenn sie nicht vollständig zu sehen ist.
  * @param {Element} el
  * @param {number} bildhoehe  `window.innerHeight`

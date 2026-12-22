@@ -53,29 +53,51 @@
 /**
  * @param {Lead} lead
  * @param {LeadCtx} ctx
- * @returns {Promise<void>}
+ * @returns {Promise<boolean>} ob Telegram die Meldung angenommen hat
  */
 export async function emitLead(lead, ctx) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chatId = process.env.TELEGRAM_CHAT_ID;
-  if (!token || !chatId) return;
+  if (!token || !chatId) return false;
 
   const text = formatTelegramMessage(lead, ctx);
+  // Lehnt Telegram die Formatierung ab, kommt dieselbe Meldung ohne Formatierung. Vorher las
+  // niemand die Antwort: Ein abgewiesener Text war weg, auch der Rettungsweg bei Mailausfall.
+  if (await sende(token, { chat_id: chatId, text, parse_mode: 'MarkdownV2' })) return true;
+  return sende(token, { chat_id: chatId, text: text.replace(/\\(.)/g, '$1') });
+}
+
+/**
+ * @param {string} token
+ * @param {Record<string, unknown>} nachricht
+ * @returns {Promise<boolean>} ob Telegram angenommen hat
+ */
+async function sende(token, nachricht) {
   try {
-    await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        chat_id: chatId,
-        text,
-        parse_mode: 'MarkdownV2',
-        disable_web_page_preview: true,
-      }),
-      signal: AbortSignal.timeout(5_000),
+      body: JSON.stringify({ ...nachricht, disable_web_page_preview: true }),
+      signal: AbortSignal.timeout(2_000),
     });
+    if (r.ok) return true;
+    console.error('[lead-sink] Telegram lehnte ab, status=', r.status);
   } catch {
-    // never block form-response on TG outage
+    console.error('[lead-sink] Telegram nicht erreichbar');
   }
+  return false; // never block form-response on TG outage
+}
+
+/**
+ * Kürzt fertigen MarkdownV2-Text, ohne ein Escape zu zerschneiden. Ein `\\` am Ende ohne sein
+ * Zeichen lässt Telegram die ganze Nachricht ablehnen.
+ * @param {string} s
+ * @param {number} max
+ */
+function kuerzen(s, max) {
+  const kurz = s.slice(0, max);
+  const striche = /\\*$/.exec(kurz)?.[0].length ?? 0;
+  return striche % 2 ? kurz.slice(0, -1) : kurz;
 }
 
 /**
@@ -108,7 +130,7 @@ function formatTelegramMessage(lead, ctx) {
     if (lead.subject) min.push(`*Betreff:* ${esc(lead.subject)}`);
     if (lead.paket) min.push(`*Paket:* ${esc(lead.paket.slice(0, 80))}`);
     min.push('', `_${esc(stamp + ' UTC')} · ${esc(ctx.origin || '')}_`, 'Details im Postfach');
-    return min.join('\n').slice(0, 1024);
+    return kuerzen(min.join('\n'), 1024);
   }
 
   // Briefing-Form bekommt eine kompakte eigene Darstellung (≤200 Zeichen Pflicht aus CRIT-2).
@@ -141,7 +163,7 @@ function formatTelegramMessage(lead, ctx) {
     // Footer-Zeile mit Stamp+Origin (gespiegelt vom Contact-Path)
     lines.push('', `_${esc(stamp + ' UTC')} · ${esc(ctx.origin || '')}_`);
     // Hard-Cap auf 200 Zeichen (inkl. Markdown-Escapes) wie in CRIT-2 spezifiziert
-    return lines.join('\n').slice(0, 200);
+    return kuerzen(lines.join('\n'), 200);
   }
 
   // Default: Contact-Form / audit / bewerbung / waitlist — bisheriger Renderer;
@@ -175,8 +197,10 @@ function formatTelegramMessage(lead, ctx) {
   if (lead.zeitfenster) lines.push(`*Zeitfenster:* ${esc(lead.zeitfenster)}`);
   if (lead.empfohlen) lines.push(`*Empfohlen:* ${esc(lead.empfohlen)}`);
   if (lead.message) {
-    const trimmed = lead.message.length > 400
-      ? lead.message.slice(0, 400) + '…'
+    // Kam die Mail nicht an, ist diese Meldung die einzige Kopie: dann nicht auf 400 kürzen.
+    const max = ctx.deliveryError ? 3000 : 400;
+    const trimmed = lead.message.length > max
+      ? lead.message.slice(0, max) + '…'
       : lead.message;
     lines.push('', esc(trimmed));
   }
@@ -193,5 +217,5 @@ function formatTelegramMessage(lead, ctx) {
     if (bits.length) lines.push('', `📣 ${bits.join(' · ')}`);
   }
   lines.push('', `_${esc(stamp + ' UTC')} · ${esc(ctx.origin || '')}_`);
-  return lines.join('\n').slice(0, 1024);
+  return kuerzen(lines.join('\n'), ctx.deliveryError ? 4000 : 1024);
 }

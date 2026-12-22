@@ -181,7 +181,8 @@ test('4c: Turnstile aktiv und fehlgeschlagen → 400, 0 Aufrufe; bestanden → 2
 test('4d: Postfach-Mail scheitert → keine Bestätigung', async () => {
   const r = await run({ confirmation }, {}, { resendFail: () => true });
   assert.equal(r.res.statusCode, 400);
-  assert.equal(r.resend.length, 1);
+  assert.equal(r.resend.length, 3, 'drei Versuche für dieselbe Mail, danach keine Bestätigung');
+  assert.equal(new Set(r.resend.map((m) => m.subject)).size, 1);
 });
 
 test('5: Bestätigung liefert Fehlerstatus → trotzdem 200, kein GlitchTip', async () => {

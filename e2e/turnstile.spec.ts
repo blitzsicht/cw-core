@@ -71,3 +71,44 @@ test('Turnstile: api.js blockiert (Werbeblocker), die Anfrage geht ohne Wartezei
   await expect(page.locator('.form-success')).toBeVisible({ timeout: 3_000 });
   expect(token).toEqual(['']);
 });
+
+test('Klick vor dem Client-Skript: die Anfrage geht genau einmal raus, mit Token', async ({ page }) => {
+  await page.route(API, (r) => r.fulfill({ contentType: 'text/javascript', body: ERSATZ(true) }));
+  const token = await antworten(page, [200]);
+  // Client-Skripte zurückhalten, bis der Besucher schon geklickt hat.
+  let freigeben = () => {};
+  const frei = new Promise<void>((ja) => { freigeben = ja; });
+  await page.route('**/_astro/*.js', async (r) => { await frei; await r.continue(); });
+  await page.goto('/kontakt-turnstile/', { waitUntil: 'commit' });
+  await ausfuellenUndAbsenden(page);
+  await expect(page.locator('.btn-loading')).toBeVisible();
+  expect(token).toEqual([]);
+  freigeben();
+  await expect(page.locator('.form-success')).toBeVisible();
+  expect(token).toEqual(['tok-1']);
+});
+
+test('Turnstile blockiert: der Server erfährt den Grund', async ({ page }) => {
+  await page.route(API, (r) => r.abort());
+  let gesendet: Record<string, string> = {};
+  await page.route('**/api/contact', async (route) => {
+    gesendet = JSON.parse(route.request().postData() ?? '{}');
+    await route.fulfill({ status: 400, contentType: 'application/json', body: '{"error":"Der Bot-Schutz konnte nicht laden."}' });
+  });
+  await page.goto('/kontakt-turnstile/');
+  await ausfuellenUndAbsenden(page);
+  await expect(page.locator('.form-error')).toContainText('Der Bot-Schutz konnte nicht laden.');
+  expect(gesendet.cw_botschutz).toBe('blockiert');
+});
+
+test('hängende Verbindung: nach 30 s kommt die Fehlermeldung, die Eingaben bleiben', async ({ page }) => {
+  await page.clock.install();
+  await page.route(API, (r) => r.fulfill({ contentType: 'text/javascript', body: ERSATZ(true) }));
+  await page.route('**/api/contact', () => { /* nie antworten */ });
+  await page.goto('/kontakt-turnstile/');
+  await ausfuellenUndAbsenden(page);
+  await expect(page.locator('.btn-loading')).toBeVisible();
+  await page.clock.fastForward(31_000);
+  await expect(page.locator('.form-error')).toBeVisible();
+  await expect(page.locator('#cf-message')).toHaveValue('E2E-Nachricht Turnstile');
+});

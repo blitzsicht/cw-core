@@ -4,6 +4,7 @@ import { getClientIp } from '../utils/net/get-client-ip.js';
 import { emitLead } from './lead-sink.js';
 import { recordConversion } from './conversion-store.js';
 import { captureError } from './error-sink.js';
+import { antwortAlsSeite, pruefeTurnstile, selbsttest, sendeMail } from './zustellung.js';
 
 /**
  * @cw/core – createContactHandler
@@ -20,7 +21,9 @@ import { captureError } from './error-sink.js';
  *   5. Honeypot        — botcheck + url_honey -> silent drop (200 ok); mit gültigem
  *                        Turnstile-Token zusätzlich GlitchTip-Meldung (Feld, kein Inhalt)
  *   6. Turnstile       — optional: erzwungen NUR wenn TURNSTILE_SECRET_KEY gesetzt ist,
- *                        sonst übersprungen (Schichten 1-5 + 7-9 bleiben aktiv)
+ *                        sonst übersprungen (Schichten 1-5 + 7-9 bleiben aktiv). Antwortet
+ *                        Cloudflare nicht oder ist das Secret falsch, läuft die Anfrage weiter
+ *                        und GlitchTip meldet die Störung
  *   7. Email-Validation — bei `formType=rueckruf` UND `allowRueckruf: true` stattdessen
  *                        Telefon Pflicht, E-Mail freiwillig (wenn angegeben, muss sie
  *                        plausibel sein). Ohne Opt-in bleibt die E-Mail Pflicht, s. u.
@@ -35,7 +38,9 @@ import { captureError } from './error-sink.js';
  *   8. Content-Filter  — Spam-Keywords / mehrere URLs / BTC/ETH / Cyrillic-Anteil
  *                        -> silent drop (200 ok); mit Turnstile-Secret zusätzlich
  *                        GlitchTip-Meldung (nur der Grund, kein Inhalt)
- *   9. Resend-Versand
+ *   9. Resend-Versand  — bis zu drei Versuche, s. zustellung.js
+ *
+ * `?selbsttest` (GET oder POST) prüft die Konfiguration, ohne zu senden (200 gesund, 503 defekt).
  *
  * Erforderliche Vercel Env-Vars (Production):
  *   - CONTACT_EMAIL            — Empfaenger-Adresse (z.B. info@kunde.de). Muss die Adresse
@@ -333,24 +338,6 @@ function projektSlug() {
 }
 
 /**
- * Fragt Cloudflare, ob ein Turnstile-Token gültig ist. Wirft bei Netzfehlern — was das
- * bedeutet, entscheidet der Aufrufer.
- * @param {string} secret
- * @param {string} token
- * @param {string} ip
- * @returns {Promise<boolean>}
- */
-async function turnstileGueltig(secret, token, ip) {
-  const cfRes = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ secret, response: token, remoteip: ip }),
-  });
-  const cfData = /** @type {{ success: boolean }} */ (await cfRes.json());
-  return cfData.success === true;
-}
-
-/**
  * @param {string} ip
  * @param {number} max
  * @param {number} windowMs
@@ -475,10 +462,10 @@ export function createContactHandler(config) {
    * Telegram-Push je nach `leadSink`. 'full' ruft emitLead unverändert auf.
    * @param {import('./lead-sink.js').Lead} lead
    * @param {import('./lead-sink.js').LeadCtx} ctx
-   * @returns {Promise<void>}
+   * @returns {Promise<boolean>} ob Telegram die Meldung angenommen hat
    */
   const emit = async (lead, ctx) => {
-    if (leadSink === false) return;
+    if (leadSink === false) return false;
     if (leadSink === 'full') return emitLead(lead, ctx);
     const paket = lead.paket;
     return emitLead(
@@ -487,7 +474,30 @@ export function createContactHandler(config) {
     );
   };
 
-  const inner = async function handleContact(req, res) {
+  /** @type {{ bis: number, ergebnis: Promise<import('./zustellung.js').Selbsttest> } | undefined} */
+  let letzterSelbsttest;
+
+  const inner = async function handleContact(req, antwort) {
+    const res = antwortAlsSeite(req, antwort, fromName);
+    // Selbsttest für cw-uptime: `/api/contact?selbsttest`, per GET oder POST. Sendet nichts.
+    // Der Wächter nutzt POST, weil ältere Versionen dieselbe Anfrage mit 400 beantworten. Das
+    // Ergebnis gilt 4 min, damit fremde Aufrufe Resend und Cloudflare nicht belasten.
+    if ((req.method === 'GET' || req.method === 'POST') && /[?&]selbsttest\b/.test(String(req.url ?? ''))) {
+      if (!letzterSelbsttest || letzterSelbsttest.bis < Date.now()) {
+        letzterSelbsttest = {
+          bis: Date.now() + 4 * 60_000,
+          ergebnis: selbsttest({
+            empfaengerDa: resolveRecipients(kind).recipients.length > 0,
+            fromEmail,
+            telegram: leadSink !== false,
+          }),
+        };
+      }
+      const ergebnis = await letzterSelbsttest.ergebnis;
+      antwort.setHeader?.('Cache-Control', 'no-store');
+      res.status(ergebnis.ok ? 200 : 503).json(ergebnis);
+      return;
+    }
     if (req.method !== 'POST') {
       res.status(405).json({ error: 'Method Not Allowed' });
       return;
@@ -530,7 +540,7 @@ export function createContactHandler(config) {
       console.log('[contact-handler] honeypot triggered, ip=', ip);
       const secret = process.env.TURNSTILE_SECRET_KEY;
       const token = typeof body['cf-turnstile-response'] === 'string' ? body['cf-turnstile-response'] : '';
-      if (secret && token && (await turnstileGueltig(secret, token, ip).catch(() => false))) {
+      if (secret && token && (await pruefeTurnstile(secret, token, ip)).urteil === 'gueltig') {
         await captureError(new Error('contact-drop:honeypot-bei-gueltigem-turnstile'), {
           project: projektSlug(),
           where: 'contact-handler:honeypot',
@@ -547,23 +557,42 @@ export function createContactHandler(config) {
     // als ein totes. Turnstile ist jederzeit per Env (+ Widget + CSP-Host) nachrüstbar,
     // ohne Code-Änderung. Mit gesetztem Secret ist die Prüfung weiterhin Pflicht.
     const turnstileSecret = process.env.TURNSTILE_SECRET_KEY;
+    let turnstileBestanden = false;
     if (turnstileSecret) {
       const token = typeof body['cf-turnstile-response'] === 'string'
         ? body['cf-turnstile-response'] : '';
       if (!token) {
+        // `cw_botschutz` setzt das ContactForm, wenn api.js nicht laden konnte (Werbeblocker,
+        // CSP). Das ist die einzige Spur eines Formulars, das für alle Besucher tot ist.
+        if (body.cw_botschutz === 'blockiert') {
+          await captureError(new Error('contact-drop:turnstile-laedt-nicht'), {
+            project: projektSlug(),
+            where: 'contact-handler:turnstile-blockiert',
+            extra: { formular: kind },
+          });
+          res.status(400).json({ ok: false, error: 'Der Bot-Schutz konnte nicht laden, oft liegt das an einem Werbeblocker.' });
+          return;
+        }
         res.status(400).json({ ok: false, error: 'Bot-Schutz-Prüfung fehlt.' });
         return;
       }
-      try {
-        if (!(await turnstileGueltig(turnstileSecret, token, ip))) {
-          res.status(400).json({ ok: false, error: 'Bot-Schutz-Prüfung fehlgeschlagen.' });
-          return;
-        }
-      } catch (err) {
-        console.error('[contact-handler] Turnstile fetch error:', err);
-        res.status(500).json({ ok: false, error: 'Bot-Schutz-Prüfung fehlgeschlagen.' });
+      const { urteil, grund: stoerung } = await pruefeTurnstile(turnstileSecret, token, ip);
+      if (urteil === 'ungueltig') {
+        res.status(400).json({ ok: false, error: 'Bot-Schutz-Prüfung fehlgeschlagen.' });
         return;
       }
+      if (urteil === 'gestoert') {
+        // Cloudflare antwortet nicht oder unser Secret ist falsch. Die Anfrage läuft weiter wie
+        // auf einer Seite ohne Turnstile (die übrigen Schichten bleiben aktiv): Ein Spam mehr
+        // kostet weniger als jede echte Anfrage, solange die Störung dauert.
+        console.error('[contact-handler] Turnstile nicht prüfbar:', stoerung);
+        await captureError(new Error(`contact-turnstile-gestoert:${stoerung}`), {
+          project: projektSlug(),
+          where: 'contact-handler:turnstile-gestoert',
+          extra: { grund: stoerung, formular: kind },
+        });
+      }
+      turnstileBestanden = urteil === 'gueltig';
     } else {
       console.warn('[contact-handler] TURNSTILE_SECRET_KEY nicht gesetzt — Turnstile übersprungen (Honeypot + Rate-Limit + Origin-Check + Content-Filter bleiben aktiv).');
     }
@@ -686,7 +715,7 @@ export function createContactHandler(config) {
     const grund = spamGrund(haystack, extraSpamKeywords);
     if (grund) {
       console.log('[contact-handler] spam pattern matched, ip=', ip, 'grund=', grund);
-      if (turnstileSecret) {
+      if (turnstileBestanden) {
         await captureError(new Error(`contact-drop:spam:${grund}`), {
           project: projektSlug(),
           where: 'contact-handler:content-filter',
@@ -760,6 +789,7 @@ export function createContactHandler(config) {
       const fehlt = artVar ? `CONTACT_EMAIL (und ${artVar})` : 'CONTACT_EMAIL';
       console.error(`[contact-handler] ${fehlt} missing`);
       await emit(leadData, { ...leadCtx, deliveryError: `${fehlt} nicht in Vercel-Env gesetzt` });
+      await captureError(new Error('contact-config:empfaenger-fehlt'), { project: leadData.project, where: 'contact-handler:konfiguration' });
       res.status(500).json({ ok: false, error: 'Empfänger nicht konfiguriert.' });
       return;
     }
@@ -776,6 +806,7 @@ export function createContactHandler(config) {
     if (!apiKey) {
       console.error('[contact-handler] RESEND_API_KEY missing');
       await emit(leadData, { ...leadCtx, deliveryError: 'RESEND_API_KEY nicht in Vercel-Env gesetzt' });
+      await captureError(new Error('contact-config:resend-key-fehlt'), { project: leadData.project, where: 'contact-handler:konfiguration' });
       res.status(500).json({ ok: false, error: 'Email-Versand nicht konfiguriert.' });
       return;
     }
@@ -800,22 +831,15 @@ export function createContactHandler(config) {
     });
 
     try {
-      const r = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          from: mail.fromHeader,
-          to: recipients,
-          ...(bccList.length ? { bcc: bccList } : {}),
-          // Ohne Lead-Adresse (Rückruf) kein reply_to — Resend lehnt einen leeren Wert ab.
-          ...(email ? { reply_to: email } : {}),
-          subject: mail.subject,
-          html: mail.html,
-          text: mail.text,
-        }),
+      const r = await sendeMail(apiKey, {
+        from: mail.fromHeader,
+        to: recipients,
+        ...(bccList.length ? { bcc: bccList } : {}),
+        // Ohne Lead-Adresse (Rückruf) kein reply_to — Resend lehnt einen leeren Wert ab.
+        ...(email ? { reply_to: email } : {}),
+        subject: mail.subject,
+        html: mail.html,
+        text: mail.text,
       });
       if (!r.ok) {
         const errText = await r.text().catch(() => 'Unknown');
@@ -823,14 +847,14 @@ export function createContactHandler(config) {
         // Bis hierher ging der Lead an dieser Stelle komplett verloren: kein emitLead,
         // kein Alarm — nur eine Fehlermeldung im Browser des Interessenten. Resend lehnt
         // u.a. ungueltige Empfaenger ab, also genau die Faelle, die man mitbekommen muss.
-        await emit(leadData, {
+        const gemeldet = await emit(leadData, {
           ...leadCtx,
           deliveryError: `Resend lehnte den Versand ab (HTTP ${r.status})`,
         });
         await captureError(new Error(`Resend ${r.status}: ${String(errText).slice(0, 300)}`), {
           project: leadData.project,
           where: 'contact-handler:resend-rejected',
-          extra: { status: r.status, recipients: recipients.length, recipientVar },
+          extra: { status: r.status, recipients: recipients.length, recipientVar, telegramGemeldet: gemeldet },
         });
         res.status(400).json({ ok: false, error: 'Email konnte nicht gesendet werden.' });
         return;
@@ -860,8 +884,10 @@ export function createContactHandler(config) {
       res.status(200).json({ ok: true });
     } catch (err) {
       console.error('[contact-handler] Resend fetch error:', err);
-      await emit(leadData, { ...leadCtx, deliveryError: 'Resend nicht erreichbar' });
-      await captureError(err, { project: leadData.project, where: 'contact-handler:resend-fetch' });
+      const gemeldet = await emit(leadData, { ...leadCtx, deliveryError: 'Resend nicht erreichbar' });
+      await captureError(err, {
+        project: leadData.project, where: 'contact-handler:resend-fetch', extra: { telegramGemeldet: gemeldet },
+      });
       res.status(500).json({ ok: false, error: 'Email konnte nicht gesendet werden.' });
     }
   };
