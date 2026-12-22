@@ -22,7 +22,8 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 
 ---
 
-## [Unreleased]
+## v0.203.1 (2026-12-22)
+
 - [kunde] Das Kontaktformular lässt sich nach einer Fehlermeldung erneut absenden, und die Bestätigung ist am Handy sofort zu sehen.
 
 **Fix:** ContactForm: zweiter Versuch nach einem Fehler, Meldung im Bild, kein Zoom am iPhone
@@ -32,6 +33,24 @@ Fehlermeldung schickte das Formular ihn trotzdem noch einmal. Jetzt fordert es e
 bis zu 8 s auf den ersten, außer Turnstile konnte nicht laden (Werbeblocker). Eine noch nicht mitgeschickte Prüfung bleibt
 erhalten. Die Erfolgsmeldung stand am Handy über dem Bildrand und wird ins Bild geholt. Felder haben auf
 Touch-Geräten 16px Schrift, darunter zoomt iOS hinein. Keine Änderung an Props oder Markup.
+
+**Migrations-Hinweis:** Keiner.
+
+---
+
+## v0.203.0 (2026-12-22)
+
+- [kunde] Neuer Baustein: ein kurzer Selbsttest mit Fragen, Fortschrittsanzeige und einem Ergebnis, das zur passenden Seite oder Anfrage führt. Antworten werden weder gespeichert noch gesendet.
+
+**Feature:** `Selbsttest` — Baustein aus der Laborseite (ops#1481, Goal „Bewegung 2027“, Probe 3)
+
+- `@cw/core/components/blocks/Selbsttest.astro`: Props `fragen`, `ergebnisse` (je mit optionalem `link`), `ueberschrift`, `einleitung`, `ereignisse`, `bewegung`, `id`. Typen `SelbsttestFrage` und `SelbsttestErgebnis` werden dort exportiert.
+- Mehrere Tests auf einer Seite stören sich nicht: Radio-Namen tragen ein Präfix aus `id`, sonst aus einem Hash der Fragen (bei gleichem Inhalt mit Zähler).
+- Plausible nur mit `ereignisse`: `gestartet` einmal je Seitenaufruf beim ersten gültigen „Weiter“, `fertig` einmal je Seitenaufruf beim Ergebnis, Aufruf nur mit dem Namen (keine Props, nie Antworten). Namen als `PlausibleEvents.SelbsttestGestartet` / `SelbsttestFertig` und als `OPTIONAL_GOALS` in `scripts/onboard/plausible-goals.mjs`.
+- Rechtsstufe: nur Browser (ohne `ereignisse`) keine Einwilligung nötig; das Zählereignis ist im Produktkatalog offen und nicht entschieden.
+- Konfigurationsfehler bricht den Build ab: Liegt die kleinste mögliche Punktsumme unter dem kleinsten `ab` oder ist `ergebnisse` leer, wirft der Baustein mit klarer Meldung, statt beim Besucher eine leere Ergebniskarte zu zeigen (Review cw-core#321).
+- Tests: `tests/blocks/selbsttest.test.js` (13 Fälle), `e2e/selbsttest.spec.ts` (11 Tests, Beispielseite `/selbsttest-baustein/` mit zwei Tests).
+- Keine neue Abhängigkeit. **Migrations-Hinweis:** Keiner.
 
 **Fix:** `buildOutboundUrl()` entfernt Leerraum vorn und hinten, bevor die Kennung angehängt wird (Review cw-core#315)
 

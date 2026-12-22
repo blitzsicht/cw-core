@@ -1,0 +1,33 @@
+---
+/**
+ * Beispielseite des Bausteins `Selbsttest` (blitzsicht-ops#1481). Zwei Tests auf einer Seite:
+ * der erste mit Überschrift, Einleitung, Knöpfen auf der Ergebniskarte und Plausible-Ereignissen,
+ * der zweite ohne all das. Geprüft in e2e/selbsttest.spec.ts.
+ *
+ * Plausible.astro fehlt absichtlich: Der Test setzt vor dem Laden einen eigenen `window.plausible`
+ * und prüft, welche Aufrufe ankommen. Im Betrieb steht `Plausible` im <head> der Seite.
+ */
+import ExampleLayout from '../layouts/ExampleLayout.astro';
+import Selbsttest from '@cw/core/components/blocks/Selbsttest.astro';
+import { fragen, ergebnisse, fragenZwei, ergebnisseZwei } from '../data/selbsttest-baustein';
+import { PlausibleEvents } from '@cw/core/components/analytics/plausible-events';
+import '@cw/core/styles/tokens-base.css';
+---
+
+<ExampleLayout
+  title="Selbsttest (Baustein)"
+  description="Baustein Selbsttest: Fragen aus Daten, Fortschritt, Ergebniskarte. Nichts wird gespeichert oder gesendet."
+>
+  <Selbsttest
+    id="seitentest"
+    ueberschrift="Welche Seite passt zu Ihnen?"
+    einleitung="Drei Fragen, ein Ergebnis. Ihre Antworten bleiben auf Ihrem Gerät und werden nicht gespeichert."
+    fragen={fragen}
+    ergebnisse={ergebnisse}
+    ereignisse={{ gestartet: PlausibleEvents.SelbsttestGestartet, fertig: PlausibleEvents.SelbsttestFertig }}
+  />
+
+  <div style="margin-top: 3rem">
+    <Selbsttest id="blogtest" fragen={fragenZwei} ergebnisse={ergebnisseZwei} />
+  </div>
+</ExampleLayout>
