@@ -1,4 +1,10 @@
-export type PerfIssueType = 'render_blocking_css' | 'dead_font_family' | 'image_over_budget' | 'video_over_budget';
+export type PerfIssueType =
+  | 'render_blocking_css'
+  | 'dead_font_family'
+  | 'image_over_budget'
+  | 'video_over_budget'
+  | 'hero_video_preload'
+  | 'hero_video_over_budget';
 
 export interface PerfIssue {
   type: PerfIssueType;
@@ -13,6 +19,12 @@ export function checkImageBudget(
 export const VIDEO_EXT: string[];
 export function checkVideoBudget(
   videos: { path: string; sizeBytes: number }[] | undefined,
+  maxKb?: number,
+): PerfIssue[];
+export function checkHeroVideoBudget(
+  videos:
+    | { seite: string; src: string | null; preload: string | null; autoplay: boolean; hero: boolean; sizeBytes: number | null }[]
+    | undefined,
   maxKb?: number,
 ): PerfIssue[];
 export function extractReferencedFontFamilies(css: string): Set<string>;

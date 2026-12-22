@@ -22,6 +22,38 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 
 ---
 
+## [Unreleased]
+
+**Feature:** Bewegungs-Guards im Build: Pause-Steuerung, Hero-Video, Motion-JS-Budget (blitzsicht-ops#1473, #1472, #1474)
+
+Kontext: Bewegung auf den Seiten wuchs ohne Regel. Laufbänder mit 40 s Endlosschleife und Autoplay-Videos ohne
+Steuerung verstoßen gegen WCAG 2.2.2 (Pausieren, Stoppen, Ausblenden), Autoplay-Videos mit `preload="metadata"`
+laden vor dem ersten Bild, und eine Animationsbibliothek wie GSAP mit ScrollTrigger (≈ 45 KB gzip) fiele niemandem
+auf. Flotte am Live-HTML (483 Seiten, 22 Sites, 22.12.2026): Bewegung ohne Pause auf 32 Seiten von 8 Sites
+(Laufbänder 26–51 s, Autoplay-Videos), Hero-Video 9 Seiten von 3 Sites (alle `preload` ≠ `none`, keine Datei über
+2 MB), JavaScript je Seite höchstens 10,9 KB gzip.
+
+- `ai-discovery/bewegung-pause-check.js` (neu, #1473): `<video autoplay loop>` ohne `controls`, HeroVideo
+  (`[data-hero-video]`, startet per Skript) und CSS-Animationen `infinite` über 5 s ohne Pause im selben `<section>`.
+  Pause ist ein Vertrag: `data-bewegung-pause` oder `data-hero-video-pause`, kein Raten nach Knopftexten. Pausieren bei
+  Fokus oder Hover zählt nicht (Touch erreicht es nicht, #1389). Regeln unter `prefers-reduced-motion: reduce` und
+  unter `:hover`/`:focus…` zählen nicht; `var(--x[, rückfall])` wird aus dem CSS der Seite aufgelöst (Tailwind v4).
+- `ai-discovery/perf-check.js`: `checkHeroVideoBudget` (#1472). Autoplay- und Hero-Video höchstens 2 MB und
+  `preload="none"`; fehlendes `preload` zählt wie ein falscher Wert. Klick-Videos prüft weiter `checkVideoBudget` (5 MB).
+- `ai-discovery/motion-js-budget-check.js` (neu, #1474): ausgeliefertes JavaScript je Seite, gzip, höchstens 15 KB.
+  Inline-Skripte als ein Strom (wie im HTML übertragen), lokale Module samt statischer Importe je Datei; ausgenommen
+  Plausible, Turnstile, Cal-Embed. Skripte fremder Hosts werden genannt statt still als 0 KB gezählt. Abweichung vom
+  Issue (10 KB): Dessen Vormessung zählte nur Inline-Skripte; mit Modulen liegt das Maximum bei 10,9 KB, 10 KB träfe
+  heute 4 Seiten ohne Bewegungsbibliothek. 15 KB hält den vorgesehenen Abstand, GSAP (≈ 45 KB) warnt weiter.
+- `ai-discovery/index.ts`: ein Lauf über alle Seiten im Hook `astro:build:done`, Soft-Warn mit Seitenzählung.
+  Neue Optionen `checkBewegungPause`, `checkHeroVideo`, `checkMotionJsBudget` (je Default `true`) und `maxMotionJsKb`
+  (Default 15). Kosten: 16 ms je Seite (50 Seiten blitzsicht, 0,8 s).
+- Tests: 16 + 7 + 10 Logikfälle, 5 Verdrahtungsfälle im echten Hook. `tests.yml`: Zählwert 1999 → 2037.
+
+**Migrations-Hinweis:** Keiner. Nur Warnungen im Build-Log, nie Abbruch. Abschalten je Site über die Optionen.
+
+---
+
 ## v0.203.1 (2026-12-22)
 
 - [kunde] Das Kontaktformular lässt sich nach einer Fehlermeldung erneut absenden, und die Bestätigung ist am Handy sofort zu sehen.

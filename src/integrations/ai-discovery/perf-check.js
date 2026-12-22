@@ -16,7 +16,7 @@
  *     ohne jegliches @font-face/woff2 im Repo → stiller System-Fallback,
  *     toter Verweis, den nie jemand bemerkt hat.
  *
- * @typedef {'render_blocking_css'|'dead_font_family'|'image_over_budget'|'video_over_budget'} PerfIssueType
+ * @typedef {'render_blocking_css'|'dead_font_family'|'image_over_budget'|'video_over_budget'|'hero_video_preload'|'hero_video_over_budget'} PerfIssueType
  * @typedef {{ type: PerfIssueType, details: string }} PerfIssue
  */
 
@@ -101,6 +101,42 @@ export function checkVideoBudget(videos, maxKb = 5120) {
         details:
           `${v.path || 'Video'}: ${mb} MB > ${(maxKb / 1024).toFixed(1)} MB — neu kodieren ` +
           '(H.264, CRF 26–28, Breite ≤ 1280 bzw. Höhe ≤ 1920 bei Hochformat, `-movflags +faststart`).',
+      });
+    }
+  }
+  return issues;
+}
+
+/**
+ * Hero- und Autoplay-Videos (blitzsicht-ops#1472, 22.12.2026): Ein Video, das von selbst startet, lädt
+ * beim Seitenaufruf und trifft das Datenvolumen jedes mobilen Besuchers. Deshalb gilt hier strenger als
+ * beim Klick-Video (`checkVideoBudget`, 5 MB): höchstens 2 MB und `preload="none"`. Ohne `preload`
+ * entscheidet der Browser selbst (meist `metadata` oder `auto`), das zählt wie ein falscher Wert.
+ * Befund am 21.12.2026: soleno 5 Seiten und donau-profi 1 mit Autoplay und `preload` ≠ `none`.
+ * Klick-Videos (`controls`, kein `autoplay`, nicht im HeroVideo) prüft weiter nur `checkVideoBudget`.
+ *
+ * @param {{ seite: string, src: string | null, preload: string | null, autoplay: boolean, hero: boolean, sizeBytes: number | null }[]} videos
+ *   aus `videosAusHtml` (bewegung-pause-check.js), Größe der lokalen Datei oder `null` (extern, fehlt).
+ * @param {number} [maxKb=2048] Schwelle pro Datei in KB.
+ * @returns {PerfIssue[]}
+ */
+export function checkHeroVideoBudget(videos, maxKb = 2048) {
+  /** @type {PerfIssue[]} */
+  const issues = [];
+  const limitBytes = maxKb * 1024;
+  for (const v of videos ?? []) {
+    if (!v || !(v.autoplay || v.hero)) continue;
+    const wer = `${v.seite || '?'}: ${v.hero ? 'HeroVideo' : 'Autoplay-Video'} ${v.src ?? '(ohne Quelle)'}`;
+    if (v.preload !== 'none') {
+      issues.push({
+        type: 'hero_video_preload',
+        details: `${wer}: preload="${v.preload ?? '(fehlt)'}" — auf "none" setzen, sonst lädt das Video vor dem ersten Bild.`,
+      });
+    }
+    if (typeof v.sizeBytes === 'number' && v.sizeBytes > limitBytes) {
+      issues.push({
+        type: 'hero_video_over_budget',
+        details: `${wer}: ${(v.sizeBytes / 1024 / 1024).toFixed(1)} MB > ${(maxKb / 1024).toFixed(1)} MB — kürzen oder neu kodieren.`,
       });
     }
   }
