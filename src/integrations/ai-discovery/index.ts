@@ -55,9 +55,12 @@ import {
   checkRenderBlockingCss,
   checkImageBudget,
   checkVideoBudget,
+  checkHeroVideoBudget,
   VIDEO_EXT,
   extractInlineStyles,
 } from './perf-check.js';
+import { bewegungOhnePause, videosAusHtml, lokaleStylesheets } from './bewegung-pause-check.js';
+import { loesePfad, seitenJs, ueberJsBudget, MAX_JS_KB } from './motion-js-budget-check.js';
 import { checkEmbedConsent } from './embed-consent-check.js';
 import { checkReviewClaims } from './review-claims-check.js';
 import { checkAntwortfrist } from './antwortfrist-check.js';
@@ -487,6 +490,25 @@ export interface AiDiscoveryOptions<T extends AiDiscoverySiteData = AiDiscoveryS
   checkVideoBudget?: boolean;
   /** KB-Schwelle pro Video für den Video-Budget-Guard. Default 5120 (5 MB). */
   maxVideoKb?: number;
+  /**
+   * Default true. Bewegung über 5 s ohne Pause-Steuerung (blitzsicht-ops#1473, WCAG 2.2.2): warnt je
+   * Seite bei `<video autoplay loop>`, HeroVideo und CSS-Animationen `infinite` über 5 s, wenn im selben
+   * `<section>` kein Element mit `data-bewegung-pause` (oder `data-hero-video-pause`) steht.
+   * Soft-Warn. Logik: bewegung-pause-check.js.
+   */
+  checkBewegungPause?: boolean;
+  /**
+   * Default true. Hero- und Autoplay-Videos (blitzsicht-ops#1472): höchstens 2 MB und `preload="none"`.
+   * Klick-Videos prüft weiter `checkVideoBudget` (5 MB). Soft-Warn.
+   */
+  checkHeroVideo?: boolean;
+  /**
+   * Default true. Motion-JS-Budget (blitzsicht-ops#1474): ausgeliefertes JavaScript je Seite, gzip, ohne
+   * Plausible, Turnstile und Cal-Embed, höchstens `maxMotionJsKb`. Soft-Warn.
+   */
+  checkMotionJsBudget?: boolean;
+  /** KB-Schwelle (gzip) je Seite für das Motion-JS-Budget. Default 15 (Herleitung in motion-js-budget-check.js). */
+  maxMotionJsKb?: number;
 
   /**
    * Default true. Embed-Consent-Guard: meldet Buchungs-Embeds, die schon beim
@@ -4744,6 +4766,151 @@ export default function aiDiscovery<T extends AiDiscoverySiteData>(
             } else {
               logger.warn(`Video-Budget: ${videoIssues.length} Video(s) über ${Math.round(maxKb / 1024)} MB:`);
               for (const vi of videoIssues) logger.warn(`  [${vi.type}] ${vi.details}`);
+            }
+          }
+        }
+
+        // -------------------------------------------------------------------
+        // Bewegungs-Guards (blitzsicht-ops#1473, #1472, #1474, 22.12.2026)
+        // -------------------------------------------------------------------
+        // Ein Lauf über alle Seiten für drei Prüfungen: Bewegung über 5 s ohne Pause (WCAG 2.2.2),
+        // Hero-/Autoplay-Video über 2 MB oder preload ≠ none, JavaScript je Seite über 15 KB gzip.
+        // Reine Logik in bewegung-pause-check.js, perf-check.js und motion-js-budget-check.js.
+        // Alles Soft-Warn; gezählt werden Seiten, wie in den Messgrößen der Issues.
+        if (options.checkBewegungPause !== false || options.checkHeroVideo !== false || options.checkMotionJsBudget !== false) {
+          const seiten = walkHtml(distDir);
+          const dateiCache = new Map<string, string | null>();
+          // Pfade aus dem HTML sind URL-kodiert (`Hero%20Film.mp4`), die Datei im dist/ nicht.
+          const dekodiert = (pfad: string): string => {
+            try {
+              return decodeURIComponent(pfad);
+            } catch {
+              return pfad;
+            }
+          };
+          const lies = (pfad: string): string | null => {
+            if (!dateiCache.has(pfad)) {
+              let inhalt: string | null = null;
+              try {
+                inhalt = readFileSync(join(distDir, dekodiert(pfad).replace(/^\//, '')), 'utf-8');
+              } catch {
+                inhalt = null;
+              }
+              dateiCache.set(pfad, inhalt);
+            }
+            return dateiCache.get(pfad) ?? null;
+          };
+          // Relative Quellen löst der Browser gegen die Seite auf; fremde Hosts sind nicht messbar (null).
+          const groesse = (src: string | null, seite: string): number | null => {
+            if (!src || /^(?:[a-z][\w+.-]*:|\/\/)/i.test(src)) return null;
+            const pfad = loesePfad(src.startsWith('/') ? src : `./${src}`, `/${seite}`);
+            if (!pfad) return null;
+            try {
+              return statSync(join(distDir, dekodiert(pfad).replace(/^\//, ''))).size;
+            } catch {
+              return null;
+            }
+          };
+          const pauseBefunde: { seite: string; funde: ReturnType<typeof bewegungOhnePause> }[] = [];
+          const heroVideos: Parameters<typeof checkHeroVideoBudget>[0] = [];
+          const jsSeiten: { seite: string; messung: ReturnType<typeof seitenJs> }[] = [];
+          let videosGesamt = 0;
+          for (const file of seiten) {
+            const html = readFileSync(file, 'utf-8');
+            const rel = file.slice(distDir.length).replace(/^\//, '') || 'index.html';
+            if (options.checkBewegungPause !== false) {
+              const css = [...extractInlineStyles(html)];
+              for (const href of lokaleStylesheets(html, `/${rel}`)) {
+                const text = lies(href);
+                if (text !== null) css.push(text);
+              }
+              const funde = bewegungOhnePause(html, css);
+              if (funde.length > 0) pauseBefunde.push({ seite: rel, funde });
+            }
+            if (options.checkHeroVideo !== false) {
+              for (const v of videosAusHtml(html)) {
+                videosGesamt++;
+                heroVideos.push({
+                  seite: rel,
+                  src: v.src,
+                  preload: v.preload,
+                  autoplay: v.autoplay,
+                  hero: v.hero,
+                  sizeBytes: groesse(v.src, rel),
+                  quellen: v.quellen.map((q) => ({ src: q, sizeBytes: groesse(q, rel) })),
+                });
+              }
+            }
+            if (options.checkMotionJsBudget !== false) jsSeiten.push({ seite: rel, messung: seitenJs(html, lies, `/${rel}`) });
+          }
+
+          if (options.checkBewegungPause !== false) {
+            if (pauseBefunde.length > 0) {
+              logger.warn(
+                `Bewegung ohne Pause: ${pauseBefunde.length} von ${seiten.length} Seite(n) haben Bewegung über 5 s ohne Pause-Steuerung im selben Abschnitt (WCAG 2.2.2).`,
+              );
+              logger.warn(
+                '  Abhilfe: Pause-Knopf mit `data-bewegung-pause` im selben <section> (cw-core-Baustein `BewegungPause`; HeroVideo bringt ihn ab cw-core#320 selbst mit) oder die Bewegung unter 5 s halten.',
+              );
+              for (const b of pauseBefunde.slice(0, 5)) logger.warn(`  ${b.seite}: ${b.funde.map((f) => f.was).join(' · ')}`);
+              if (pauseBefunde.length > 5) logger.warn(`  … und ${pauseBefunde.length - 5} weitere Seite(n).`);
+            } else {
+              logger.info(`Bewegung ohne Pause: ✓ keine Bewegung über 5 s ohne Pause (${seiten.length} Seite(n) geprüft).`);
+            }
+          }
+
+          if (options.checkHeroVideo !== false) {
+            const heroIssues = checkHeroVideoBudget(heroVideos);
+            if (heroIssues.length > 0) {
+              const betroffen = new Set(heroIssues.map((i) => i.details.split(':')[0]));
+              logger.warn(`Hero-Video: ${heroIssues.length} Befund(e) auf ${betroffen.size} Seite(n) (Autoplay/Hero höchstens 2 MB je Datei, HeroVideo mit preload="none"):`);
+              for (const hi of heroIssues.slice(0, 8)) logger.warn(`  [${hi.type}] ${hi.details}`);
+              if (heroIssues.length > 8) logger.warn(`  … und ${heroIssues.length - 8} weitere.`);
+            } else if (videosGesamt > 0) {
+              logger.info(`Hero-Video: ✓ ${videosGesamt} Video-Vorkommen geprüft, Autoplay/Hero ≤ 2 MB je Datei, HeroVideo mit preload="none".`);
+            }
+            // Größe nicht messbar (fremder Host, Datei fehlt): nennen statt still durchwinken.
+            const ungemessen = [
+              ...new Set(
+                heroVideos
+                  .filter((v) => v.autoplay || v.hero)
+                  .flatMap((v) => v.quellen ?? [])
+                  .filter((q) => q.src && q.sizeBytes === null)
+                  .map((q) => q.src),
+              ),
+            ];
+            if (ungemessen.length > 0) {
+              logger.info(
+                `Hero-Video: Größe von ${ungemessen.length} Autoplay-/Hero-Video(s) nicht gemessen (fremder Host oder nicht im dist/): ${ungemessen.slice(0, 3).join(', ')}${ungemessen.length > 3 ? ' …' : ''}`,
+              );
+            }
+          }
+
+          if (options.checkMotionJsBudget !== false) {
+            const maxKb = options.maxMotionJsKb ?? MAX_JS_KB;
+            const ueber = ueberJsBudget(jsSeiten, maxKb);
+            const groesste = jsSeiten.reduce((m, s) => Math.max(m, s.messung.gzipBytes), 0);
+            if (ueber.length > 0) {
+              logger.warn(`Motion-JS-Budget: ${ueber.length} von ${seiten.length} Seite(n) liefern mehr als ${maxKb} KB JavaScript (gzip):`);
+              for (const u of ueber.slice(0, 5)) {
+                logger.warn(`  ${u.seite}: ${u.kb} KB, größte: ${u.groesste.map((t) => `${t.quelle} ${(t.gzipBytes / 1024).toFixed(1)} KB`).join(', ')}`);
+              }
+              if (ueber.length > 5) logger.warn(`  … und ${ueber.length - 5} weitere Seite(n).`);
+            } else if (seiten.length > 0) {
+              logger.info(`Motion-JS-Budget: ✓ alle ${seiten.length} Seite(n) ≤ ${maxKb} KB gzip (größte ${(groesste / 1024).toFixed(1)} KB).`);
+            }
+            // Fremde Hosts lassen sich zur Build-Zeit nicht messen; nennen statt still als 0 KB zählen.
+            const extern = [...new Set(jsSeiten.flatMap((s) => s.messung.extern))];
+            if (extern.length > 0) {
+              logger.info(
+                `Motion-JS-Budget: ${extern.length} externe(s) Skript(e) nicht gemessen (fremder Host): ${extern.slice(0, 3).join(', ')}${extern.length > 3 ? ' …' : ''}`,
+              );
+            }
+            const fehlend = [...new Set(jsSeiten.flatMap((s) => s.messung.fehlend))];
+            if (fehlend.length > 0) {
+              logger.info(
+                `Motion-JS-Budget: ${fehlend.length} lokale(s) Skript(e) nicht im dist/, nicht gemessen: ${fehlend.slice(0, 3).join(', ')}${fehlend.length > 3 ? ' …' : ''}`,
+              );
             }
           }
         }

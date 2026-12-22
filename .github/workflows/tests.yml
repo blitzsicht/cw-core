@@ -70,7 +70,7 @@ jobs:
 
       # Die Zaehlzeile ("# tests 665") muss im Log stehen. Ein gruener Haken
       # allein sagt nicht, ob ueberhaupt etwas lief.
-      - name: pnpm test (2036 Fälle erwartet, Stand 22.12.2026)
+      - name: pnpm test (2096 Fälle erwartet, Stand 22.12.2026)
         run: pnpm test
         env:
           # Fehlt segno trotzdem, wird der QR-Test rot statt übersprungen.

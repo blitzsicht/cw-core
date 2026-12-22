@@ -22,6 +22,63 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 
 ---
 
+## [Unreleased]
+
+**Feature:** Bewegungs-Guards im Build: Pause-Steuerung, Hero-Video, Motion-JS-Budget (blitzsicht-ops#1473, #1472, #1474)
+
+Kontext: Bewegung auf den Seiten wuchs ohne Regel. Laufbänder mit 40 s Endlosschleife und Autoplay-Videos ohne
+Steuerung verstoßen gegen WCAG 2.2.2 (Pausieren, Stoppen, Ausblenden), Autoplay-Videos laden beim Seitenaufruf
+(gleich, was `preload` sagt), und eine Animationsbibliothek wie GSAP mit ScrollTrigger (≈ 45 KB gzip) fiele niemandem
+auf. Flotte am Live-HTML (483 Seiten, 22 Sites, 22.12.2026): Bewegung ohne Pause auf 32 Seiten von 8 Sites
+(Laufbänder 26–51 s, Autoplay-Videos), Hero-Video 9 Seiten von 3 Sites (alle `preload` ≠ `none`, keine Datei über
+2 MB), JavaScript je Seite höchstens 10,9 KB gzip (ohne Insel-Module; mit ihnen siehe Review 2).
+
+- `ai-discovery/bewegung-pause-check.js` (neu, #1473): `<video autoplay>` ohne `controls` (ohne `loop` mit „Dauer
+  unbekannt“), HeroVideo
+  (`[data-hero-video]`, startet per Skript) und CSS-Animationen `infinite` über 5 s ohne Pause im selben `<section>`.
+  Pause ist ein Vertrag: `data-bewegung-pause` oder `data-hero-video-pause`, kein Raten nach Knopftexten. Pausieren bei
+  Fokus oder Hover zählt nicht (Touch erreicht es nicht, #1389). Regeln unter `prefers-reduced-motion: reduce` und
+  unter `:hover`/`:focus…` zählen nicht; `var(--x[, rückfall])` wird aus dem CSS der Seite aufgelöst (Tailwind v4).
+- `ai-discovery/perf-check.js`: `checkHeroVideoBudget` (#1472). Autoplay- und Hero-Video höchstens 2 MB je Quelle
+  (jede `<source>`, nicht nur die erste). `preload="none"` verlangt nur das HeroVideo, das per Skript startet; fehlendes
+  `preload` zählt dort wie ein falscher Wert. Bei `autoplay` zählt nur die Größe, weil `autoplay` `preload` überstimmt.
+  Klick-Videos prüft weiter `checkVideoBudget` (5 MB).
+- `ai-discovery/motion-js-budget-check.js` (neu, #1474): ausgeliefertes JavaScript je Seite, gzip, höchstens 15 KB.
+  Inline-Skripte als ein Strom (wie im HTML übertragen), lokale Module samt statischer Importe je Datei, auch die
+  Module von Astro-Inseln (`component-url`, `renderer-url`, `before-hydration-url`) und `<link rel="modulepreload">`; ausgenommen
+  Plausible, Turnstile, Cal-Embed. Skripte fremder Hosts werden genannt statt still als 0 KB gezählt. Abweichung vom
+  Issue (10 KB): Dessen Vormessung zählte nur Inline-Skripte; mit Modulen liegt das Maximum bei 10,9 KB, 10 KB träfe
+  heute 4 Seiten ohne Bewegungsbibliothek. 15 KB hält den vorgesehenen Abstand, GSAP (≈ 45 KB) warnt weiter.
+- `ai-discovery/index.ts`: ein Lauf über alle Seiten im Hook `astro:build:done`, Soft-Warn mit Seitenzählung.
+  Neue Optionen `checkBewegungPause`, `checkHeroVideo`, `checkMotionJsBudget` (je Default `true`) und `maxMotionJsKb`
+  (Default 15). Kosten: 16 ms je Seite (50 Seiten blitzsicht, 0,8 s).
+- Review (`/code-review medium`, 22.12.2026), Fälle, in denen der Guard still blieb: Tailwind-Varianten mit maskiertem
+  Doppelpunkt (`.motion-safe\:animate-marquee`) sind eine Klasse; eine Dauer per `calc()`/`min()`/`max()`/`clamp()` gilt
+  als „Dauer unlesbar“ statt 0 s; Variablen aus `prefers-reduced-motion: reduce` lösen keine normale Regel mehr auf;
+  `@media (hover:hover)` gilt nicht als Besucher-Auslöser; relative Importe aus Inline-Modulen werden gegen die Seite
+  aufgelöst; die Ausnahmen Plausible und Turnstile hängen an Host und Pfad, nicht an einem Wort im Dateinamen.
+  Hero-Video-Quellen werden dekodiert (`%20`) und relativ zur Seite gemessen; nicht messbare Videos und fehlende
+  lokale Skripte nennt das Log. Der Abhilfe-Hinweis nennt `BewegungPause` (cw-core#331) und HeroVideo ab cw-core#320.
+  Bewusst nicht gebaut: Auswertung von `animation-play-state: paused` und ein JS-Parser für Importe (Grenzen im Modulkopf).
+- Review 2 (`/code-review medium` des Fix-Stands, 22.12.2026), elf Befunde: HeroVideo misst jede `<source>` (WebM vorn,
+  Safari lädt die MP4); `@media not (prefers-reduced-motion: reduce)` zählt als normale Bewegung, auch für Variablen;
+  `:not(:hover)` und maskierte Klassen (`.lg\:active-slide`) sind kein Besucher-Auslöser; eine Kurzschreibweise nur aus
+  unaufgelöster Variable meldet „Wiederholung unlesbar“, eine Endlos-Animation ohne Dauer im Block „Dauer unlesbar“;
+  `<video autoplay>` ohne `loop` meldet („Dauer unbekannt“); relative Stylesheets werden gegen die Seite aufgelöst;
+  Module von Astro-Inseln und `modulepreload` zählen ins JS-Budget; `content:"/*"` verschluckt keine Regel mehr
+  (Zeichenketten und Kommentare in einem Durchgang, Befund aus dem Review von #322). **AC-Änderung gegenüber #1472:** Autoplay mit
+  `preload="metadata"` warnt nicht mehr, weil `autoplay` `preload` überstimmt; Autoplay zählt nur nach Größe.
+  Flotte alter gegen neuer Code (483 Seiten, 22 Sites, dieselben Abrufe): Pause 32 Seiten / 8 Sites unverändert; Hero
+  9 Seiten / 3 Sites → 0 (alle neun waren preload-Befunde an Autoplay-Videos, keine Quelle über 2 MB); JS über 15 KB
+  0 → 3 Seiten auf siluri (React-Inseln: Renderer 56,9 KB plus Formular oder Rechner, 70,7–84,6 KB gzip). Das ist echtes
+  JavaScript, aber keine Bewegungsbibliothek; die AC „Flotte heute 0 Treffer“ aus #1474 gilt damit nur ohne Inseln.
+- Tests: 28 + 9 + 14 Logikfälle, 9 Verdrahtungsfälle im echten Hook. `tests.yml`: Zählwert 2096 (Stand nach Review 2;
+  der frühere Eintrag „1999 → 2045“ war veraltet, `tests.yml` erwartete schon 2082).
+
+**Migrations-Hinweis:** Keiner. Nur Warnungen im Build-Log, nie Abbruch. Abschalten je Site über die Optionen.
+
+---
+
 ## v0.204.0 (2026-12-22)
 
 - [kunde] Anfragen über das Kontaktformular kommen auch dann an, wenn ein beteiligter Dienst kurz ausfällt.

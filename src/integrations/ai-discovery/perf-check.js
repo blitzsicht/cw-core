@@ -16,7 +16,7 @@
  *     ohne jegliches @font-face/woff2 im Repo → stiller System-Fallback,
  *     toter Verweis, den nie jemand bemerkt hat.
  *
- * @typedef {'render_blocking_css'|'dead_font_family'|'image_over_budget'|'video_over_budget'} PerfIssueType
+ * @typedef {'render_blocking_css'|'dead_font_family'|'image_over_budget'|'video_over_budget'|'hero_video_preload'|'hero_video_over_budget'} PerfIssueType
  * @typedef {{ type: PerfIssueType, details: string }} PerfIssue
  */
 
@@ -101,6 +101,54 @@ export function checkVideoBudget(videos, maxKb = 5120) {
         details:
           `${v.path || 'Video'}: ${mb} MB > ${(maxKb / 1024).toFixed(1)} MB — neu kodieren ` +
           '(H.264, CRF 26–28, Breite ≤ 1280 bzw. Höhe ≤ 1920 bei Hochformat, `-movflags +faststart`).',
+      });
+    }
+  }
+  return issues;
+}
+
+/**
+ * Hero- und Autoplay-Videos (blitzsicht-ops#1472, 22.12.2026): Ein Video, das von selbst startet, lädt
+ * beim Seitenaufruf und trifft das Datenvolumen jedes mobilen Besuchers. Deshalb gilt hier strenger als
+ * beim Klick-Video (`checkVideoBudget`, 5 MB): höchstens 2 MB je Datei.
+ * Befund am 21.12.2026: soleno 5 Seiten und donau-profi 1 mit Autoplay und `preload` ≠ `none`.
+ * Klick-Videos (`controls`, kein `autoplay`, nicht im HeroVideo) prüft weiter nur `checkVideoBudget`.
+ *
+ * `preload="none"` wird nur beim HeroVideo ohne `autoplay` verlangt (das Skript startet es; ohne `preload`
+ * entscheidet der Browser selbst, meist `metadata` oder `auto`, das zählt wie ein falscher Wert). Bei `autoplay`
+ * ist `preload` bedeutungslos: Der HTML-Standard lässt `autoplay` den Hinweis überstimmen, die Datei lädt sofort.
+ * Dort zählt nur die Größe, und der Rat nennt das (Review 2 cw-core#329; vorher „auf none setzen“, was nichts half).
+ * Gemessen wird jede Quelle (`quellen`), nicht nur die erste: HeroVideo nennt die WebM zuerst, Safari und iOS
+ * laden die MP4 (Review 2 cw-core#329).
+ *
+ * @param {{ seite: string, src: string | null, preload: string | null, autoplay: boolean, hero: boolean, sizeBytes: number | null, quellen?: { src: string, sizeBytes: number | null }[] }[]} videos
+ *   aus `videosAusHtml` (bewegung-pause-check.js), Größe der lokalen Datei oder `null` (extern, fehlt). Ohne
+ *   `quellen` gilt `src` mit `sizeBytes` als einzige Quelle.
+ * @param {number} [maxKb=2048] Schwelle pro Datei in KB.
+ * @returns {PerfIssue[]}
+ */
+export function checkHeroVideoBudget(videos, maxKb = 2048) {
+  /** @type {PerfIssue[]} */
+  const issues = [];
+  const limitBytes = maxKb * 1024;
+  for (const v of videos ?? []) {
+    if (!v || !(v.autoplay || v.hero)) continue;
+    const wer = (/** @type {string | null} */ src) => `${v.seite || '?'}: ${v.hero ? 'HeroVideo' : 'Autoplay-Video'} ${src ?? '(ohne Quelle)'}`;
+    if (!v.autoplay && v.preload !== 'none') {
+      issues.push({
+        type: 'hero_video_preload',
+        details: `${wer(v.src)}: preload="${v.preload ?? '(fehlt)'}" — auf "none" setzen, sonst lädt das Video vor dem ersten Bild.`,
+      });
+    }
+    const quellen = v.quellen ?? [{ src: v.src ?? '', sizeBytes: v.sizeBytes }];
+    for (const q of quellen) {
+      if (typeof q.sizeBytes !== 'number' || q.sizeBytes <= limitBytes) continue;
+      const rat = v.autoplay
+        ? 'autoplay lädt die Datei beim Seitenaufruf, `preload` ändert daran nichts — kürzen, neu kodieren oder den HeroVideo-Baustein nehmen (startet per Skript).'
+        : 'kürzen oder neu kodieren.';
+      issues.push({
+        type: 'hero_video_over_budget',
+        details: `${wer(q.src || null)}: ${(q.sizeBytes / 1024 / 1024).toFixed(1)} MB > ${(maxKb / 1024).toFixed(1)} MB — ${rat}`,
       });
     }
   }
