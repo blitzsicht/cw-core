@@ -58,6 +58,7 @@ import {
   VIDEO_EXT,
   extractInlineStyles,
 } from './perf-check.js';
+import { findeTransitionAufStern, verlinkteStylesheets } from './transition-stern-check.js';
 import { checkEmbedConsent } from './embed-consent-check.js';
 import { checkReviewClaims } from './review-claims-check.js';
 import { checkAntwortfrist } from './antwortfrist-check.js';
@@ -828,6 +829,20 @@ export interface AiDiscoveryOptions<T extends AiDiscoverySiteData = AiDiscoveryS
    * @example acknowledgedMotion: ['tilt']
    */
   acknowledgedMotion?: readonly string[];
+
+  /**
+   * Default true. Warnt, wenn ein ausgeliefertes Stylesheet `transition-duration`
+   * oder `transition` auf den Universalselektor setzt (`*`, `::before`, `::after`).
+   *
+   * Auslöser (blitzsicht-ops#1477, 21.12.2026): der verbreitete Reduced-Motion-Reset
+   * `*{transition-duration:.01ms!important}` gibt jedem Element eine Transition auf
+   * `all`, also auch auf `visibility`. Ein `focus()` auf ein Element, das gerade
+   * sichtbar wird, fällt dann auf `<body>` (Firefox 6 von 6, Safari/WebKit 3 von 6 Läufen).
+   * Sicherer Reset: `transition: none`.
+   *
+   * Soft-Warn. Strict erst, wenn die Flotte bei 0 Seiten steht.
+   */
+  checkTransitionStern?: boolean;
 
   /**
    * Blog-Standard (Operator-Regel 26.09.2026, blitzsicht-ops #894): jeder Beitrag in
@@ -4686,6 +4701,62 @@ export default function aiDiscovery<T extends AiDiscoverySiteData>(
                 );
               }
             }
+          }
+        }
+
+        // -------------------------------------------------------------------
+        // Transition auf dem Universalselektor (blitzsicht-ops#1477)
+        // -------------------------------------------------------------------
+        // Pro Seite: Inline-<style> plus verlinkte lokale Stylesheets. Gezählt
+        // werden Seiten, nicht Regeln — die Messgröße im Issue ist "Seiten mit
+        // dem Muster". Reine CSS-Logik in transition-stern-check.js.
+        if (options.checkTransitionStern !== false) {
+          const sternSeiten = walkHtml(distDir);
+          const cssCache = new Map<string, string | null>();
+          const liesCss = (href: string): string | null => {
+            if (!cssCache.has(href)) {
+              const datei = join(distDir, href.replace(/^\//, ''));
+              let inhalt: string | null = null;
+              try {
+                inhalt = readFileSync(datei, 'utf-8');
+              } catch {
+                inhalt = null;
+              }
+              cssCache.set(href, inhalt);
+            }
+            return cssCache.get(href) ?? null;
+          };
+          const betroffen: { seite: string; fund: ReturnType<typeof findeTransitionAufStern>[number] }[] = [];
+          let stylesheets = 0;
+          for (const file of sternSeiten) {
+            const html = readFileSync(file, 'utf-8');
+            const rel = file.slice(distDir.length).replace(/^\//, '') || 'index.html';
+            const texte = [...extractInlineStyles(html)];
+            for (const href of verlinkteStylesheets(html)) {
+              const css = liesCss(href);
+              if (css !== null) texte.push(css);
+            }
+            stylesheets += texte.length;
+            const funde = texte.flatMap((css) => findeTransitionAufStern(css));
+            if (funde.length > 0) betroffen.push({ seite: rel, fund: funde[0] });
+          }
+          if (betroffen.length > 0) {
+            const f = betroffen[0].fund;
+            logger.warn(
+              `Transition-Stern: ${betroffen.length} von ${sternSeiten.length} Seite(n) setzen \`${f.eigenschaft}\` auf den Universalselektor (\`${f.selektor}\`${f.kontext ? ` in ${f.kontext}` : ''}).`,
+            );
+            logger.warn(
+              '  Risiko: Unter Reduced Motion fällt focus() auf <body>, wenn das Ziel gerade sichtbar wird (Firefox und Safari gemessen, auch bei 0,001 ms). Ersatz: `transition: none` (blitzsicht-ops#1477).',
+            );
+            for (const b of betroffen.slice(0, 5)) logger.warn(`  ${b.seite}`);
+            if (betroffen.length > 5) logger.warn(`  … und ${betroffen.length - 5} weitere Seite(n).`);
+          } else if (stylesheets > 0) {
+            logger.info(
+              `Transition-Stern: ✓ keine Transition auf dem Universalselektor (${sternSeiten.length} Seite(n), ${stylesheets} Stylesheet-Vorkommen geprüft).`,
+            );
+          } else {
+            // Ohne Stylesheet kann es die Regel nicht geben — übersprungen, kein Häkchen.
+            logger.info(`Transition-Stern: übersprungen — ${sternSeiten.length} Seite(n) ohne lesbares Stylesheet.`);
           }
         }
 
