@@ -32,6 +32,7 @@
  * @property {string} [subject] – nur `ctx.minimal`: Betreff der Anfrage
  * @property {string} [paket]   – nur `ctx.minimal`: Wert des Feldes `paket`
  * @property {'contact-form'|'audit'|'bewerbung'|'briefing-form'|'waitlist'|'rueckruf'|'empfehlung'} [kind]
+ * @property {[string, string][]} [zusatzfelder] – nur bei `ctx.deliveryError`: Label und Wert der `extraFields`.
  * @property {Record<string,string>} [attribution] – gclid + utm_* (Ad-Herkunft), cookielos durchgereicht.
  * @property {string} [customerName]              – Briefing-only: Anzeigename des Kunden.
  * @property {number} [requiredFilled]            – Briefing-only: ausgefuellte Pflichtfelder.
@@ -93,13 +94,20 @@ async function sende(token, nachricht) {
 /**
  * Kürzt fertigen MarkdownV2-Text, ohne ein Escape zu zerschneiden. Ein `\\` am Ende ohne sein
  * Zeichen lässt Telegram die ganze Nachricht ablehnen.
+ * Auch ein Emoji bleibt ganz: Ein halbes ist kein gültiges Zeichen mehr.
  * @param {string} s
  * @param {number} max
+ * @param {boolean} [sichtbar] – Escapes nicht mitzählen, so wie Telegram seine Grenze von 4096 zählt
  */
-function kuerzen(s, max) {
-  const kurz = s.slice(0, max);
-  const striche = /\\*$/.exec(kurz)?.[0].length ?? 0;
-  return striche % 2 ? kurz.slice(0, -1) : kurz;
+function kuerzen(s, max, sichtbar = false) {
+  let laenge = 0;
+  let ende = 0;
+  for (const zeichen of s.match(/\\[^]|[^]/gu) ?? []) {
+    laenge += zeichen.length - (sichtbar && zeichen.length > 1 && zeichen[0] === '\\' ? 1 : 0);
+    if (laenge > max) break;
+    ende += zeichen.length;
+  }
+  return s.slice(0, ende);
 }
 
 /**
@@ -131,7 +139,7 @@ function formatTelegramMessage(lead, ctx) {
       : `${art} · ${project}`];
     if (lead.subject) min.push(`*Betreff:* ${esc(lead.subject)}`);
     if (lead.paket) min.push(`*Paket:* ${esc(lead.paket.slice(0, 80))}`);
-    min.push('', `_${esc(stamp + ' UTC')} · ${esc(ctx.origin || '')}_`, 'Details im Postfach');
+    min.push('', `_${esc(stamp + ' UTC')} · ${esc(ctx.origin || '')}_`, ctx.deliveryError ? 'Ohne Kontaktdaten, Datenschutz\\-Modus' : 'Details im Postfach');
     return kuerzen(min.join('\n'), 1024);
   }
 
@@ -157,6 +165,7 @@ function formatTelegramMessage(lead, ctx) {
     }
 
     const lines = [
+      ...(ctx.deliveryError ? [`⚠️ *NICHT ZUGESTELLT:* ${esc(ctx.deliveryError)}`] : []),
       `📋 *Briefing* · ${esc(customer)} · ${filled}/${total} Pflicht`,
     ];
     if (previewItems.length > 0) {
@@ -202,10 +211,11 @@ function formatTelegramMessage(lead, ctx) {
     // Kam die Mail nicht an, ist diese Meldung die einzige Kopie: dann nicht auf 400 kürzen.
     const max = ctx.deliveryError ? 3000 : 400;
     const trimmed = lead.message.length > max
-      ? lead.message.slice(0, max) + '…'
+      ? lead.message.slice(0, max).replace(/[\uD800-\uDBFF]$/, '') + '…'
       : lead.message;
     lines.push('', esc(trimmed));
   }
+  if (ctx.deliveryError) for (const [label, wert] of lead.zusatzfelder ?? []) lines.push(`*${esc(label)}:* ${esc(wert)}`);
   // Ad-Herkunft kompakt: macht bezahlte Leads im Telegram sofort erkennbar.
   if (lead.attribution) {
     const a = lead.attribution;
@@ -219,5 +229,5 @@ function formatTelegramMessage(lead, ctx) {
     if (bits.length) lines.push('', `📣 ${bits.join(' · ')}`);
   }
   lines.push('', `_${esc(stamp + ' UTC')} · ${esc(ctx.origin || '')}_`);
-  return kuerzen(lines.join('\n'), ctx.deliveryError ? 4000 : 1024);
+  return ctx.deliveryError ? kuerzen(lines.join('\n'), 4000, true) : kuerzen(lines.join('\n'), 1024);
 }

@@ -38,8 +38,15 @@ Kontext: Verlustprobe am echten `contact-handler` am 22.12.2026 mit nachgestellt
 - **Telegram**: Die Rettungsmeldung bei Mailausfall enthält die Nachricht bis 3000 Zeichen und scheitert nicht mehr an
   einem zerschnittenen Escape-Zeichen. Lehnt Telegram die Formatierung ab, geht sie ohne hinaus.
 - **Browser**: Nach 30 s ohne Antwort kommt eine Fehlermeldung. Ein Klick vor dem Laden des Skripts wird nachgeholt.
-  Ein nativ abgesendetes Formular bekommt eine lesbare Seite statt JSON.
+  Lädt es nie, sendet das Formular nach 10 s ohne es, die Eingaben bleiben stehen. Ganz ohne JavaScript kommt
+  eine lesbare Seite statt JSON.
 - **Rate-Limit**: Eine Fehlerantwort von Upstash sperrte jeden Besucher mit 429. Jetzt zählt der Handler dann selbst.
+  Zählen und Ablauf laufen in einem Aufruf: Scheiterte vorher der zweite, blieb die IP dauerhaft gesperrt.
+- **Wiederholtes Absenden**: Das Formular schickt `cw_vorgang` mit. Ein neuer Versuch nach einem Fehler löst weder eine
+  zweite Mail noch eine zweite Bestätigung aus. Eigene Formulare sollten das Feld ebenfalls senden.
+- **Bot-Schutz**: War `api.js` einmal nicht erreichbar, lädt der nächste Versuch es neu. Bei zwei Formularen auf einer
+  Seite lädt es auch für das zweite. Solange Turnstile gestört ist, gehen keine Bestätigungsmails hinaus.
+- **Briefing**: Ein gescheiterter Versand oder ein fehlender Schlüssel geht an Telegram und GlitchTip, vorher nirgends hin.
 - **Selbsttest** `/api/contact?selbsttest` (GET oder POST): meldet je Teil `ok`, `fehlt` oder `ungueltig`, 200 oder 503.
   Sendet nichts und nennt keine Werte. cw-uptime fragt ihn alle 5 Minuten ab.
 

@@ -4,7 +4,8 @@ import { getClientIp } from '../utils/net/get-client-ip.js';
 import { emitLead } from './lead-sink.js';
 import { recordConversion } from './conversion-store.js';
 import { captureError } from './error-sink.js';
-import { antwortAlsSeite, pruefeTurnstile, selbsttest, sendeMail } from './zustellung.js';
+import { ohneAdressen, antwortAlsSeite, pruefeTurnstile, selbsttest, sendeMail } from './zustellung.js';
+import { erstelleRateLimit } from './rate-limit.js';
 
 /**
  * @cw/core – createContactHandler
@@ -240,8 +241,9 @@ function resolveRecipients(kind) {
 }
 
 const URL_PATTERN = /https?:\/\/[^\s<>"]+/gi;
-const BTC_PATTERN = /\b(bc1|[13])[a-zA-HJ-NP-Z0-9]{25,62}\b/g;
-const ETH_PATTERN = /\b0x[a-fA-F0-9]{40}\b/g;
+const BTC_PATTERN = /\b(bc1|[13])[a-zA-HJ-NP-Z0-9]{25,62}\b/;
+// Ohne `g`: Mit `g` merkt sich .test() die Stelle und lässt jede zweite Nachricht durch.
+const ETH_PATTERN = /\b0x[a-fA-F0-9]{40}\b/;
 
 // Ad-Klick-IDs + UTM-Parameter, die aus dem Formular-Body als Attribution
 // durchgereicht werden. Whitelist (nie beliebige Keys übernehmen). Google:
@@ -307,8 +309,7 @@ function collectAttribution(body) {
   return Object.keys(out).length ? out : undefined;
 }
 
-/** @type {Map<string, number[]>} */
-const inMemoryRateLimit = new Map();
+const checkRateLimit = erstelleRateLimit('contact');
 
 /**
  * Warum der Inhaltsfilter anschlägt — oder `null`, wenn nicht. Der Grund geht in die
@@ -338,46 +339,6 @@ function projektSlug() {
 }
 
 /**
- * @param {string} ip
- * @param {number} max
- * @param {number} windowMs
- * @returns {Promise<boolean>}
- */
-async function checkRateLimit(ip, max, windowMs) {
-  // Vercel-Upstash-Marketplace setzt KV_REST_API_*; ältere Setups nutzen UPSTASH_*
-  const upstashUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-  const upstashToken = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-
-  if (upstashUrl && upstashToken) {
-    const key = `rl:contact:${ip}`;
-    const signal = AbortSignal.timeout(1500);
-    try {
-      const incrRes = await fetch(`${upstashUrl}/incr/${encodeURIComponent(key)}`, {
-        headers: { Authorization: `Bearer ${upstashToken}` }, signal,
-      });
-      const incrData = /** @type {{ result: number }} */ (await incrRes.json());
-      // Fehlerantwort (Token falsch, Datenbank weg): Sonst hieße es für jeden „zu viele Anfragen“.
-      if (typeof incrData.result !== 'number') throw new Error(`Upstash HTTP ${incrRes.status}`);
-      if (incrData.result === 1) {
-        await fetch(`${upstashUrl}/expire/${encodeURIComponent(key)}/${Math.floor(windowMs / 1000)}`, {
-          headers: { Authorization: `Bearer ${upstashToken}` }, signal,
-        });
-      }
-      return incrData.result <= max;
-    } catch (err) {
-      console.error('[contact-handler] Upstash error, fallback to in-memory:', err);
-    }
-  }
-
-  const now = Date.now();
-  const hits = (inMemoryRateLimit.get(ip) || []).filter(t => now - t < windowMs);
-  if (hits.length >= max) return false;
-  hits.push(now);
-  inMemoryRateLimit.set(ip, hits);
-  return true;
-}
-
-/**
  * @param {string} url
  * @returns {string}
  */
@@ -390,28 +351,22 @@ function safeOrigin(url) {
  * Bestätigungsmail an den Absender (nur Text, kein Bcc). Wirft nie: Fehler werden ohne
  * Secrets geloggt, die Antwort an den Browser bleibt 200. Bewusst KEIN captureError —
  * die Bestellung ist angekommen, es soll kein zweiter GlitchTip-Eintrag entstehen.
- * @param {{ confirmation: ConfirmationConfig, apiKey: string, fromName: string, fromEmail: string, to: string, defaultReplyTo: string, fields: Record<string, string> }} p
+ * @param {{ confirmation: ConfirmationConfig, apiKey: string, fromName: string, fromEmail: string, to: string, defaultReplyTo: string, vorgang?: string, fields: Record<string, string> }} p
  * @returns {Promise<void>}
  */
 async function sendConfirmation(p) {
   try {
     const text = p.confirmation.text(p.fields);
     const displayName = p.fromName.replace(/[\r\n]+/g, ' ').replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-    const r = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${p.apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from: `"${displayName}" <${p.fromEmail}>`,
-        to: p.to,
-        reply_to: p.confirmation.replyTo || p.defaultReplyTo,
-        subject: p.confirmation.subject.replace(/[\r\n]+/g, ' '),
-        text,
-      }),
-      signal: AbortSignal.timeout(4000),
-    });
+    // Mit Vorgang: Schickt der Besucher nach einem Verbindungsfehler noch einmal ab, bekommt er
+    // keine zweite Bestätigung. Kurzes Budget, denn die Anfrage selbst ist schon angekommen.
+    const r = await sendeMail(p.apiKey, {
+      from: `"${displayName}" <${p.fromEmail}>`,
+      to: p.to,
+      reply_to: p.confirmation.replyTo || p.defaultReplyTo,
+      subject: p.confirmation.subject.replace(/[\r\n]+/g, ' '),
+      text,
+    }, { vorgang: p.vorgang, budgetMs: 4000, pausen: [300] });
     if (!r.ok) {
       console.error('[contact-handler] confirmation mail failed, status=', r.status);
     }
@@ -480,6 +435,7 @@ export function createContactHandler(config) {
 
   /** @type {{ bis: number, ergebnis: Promise<import('./zustellung.js').Selbsttest> } | undefined} */
   let letzterSelbsttest;
+  let blockadeStummBis = 0;
 
   const inner = async function handleContact(req, antwort) {
     const res = antwortAlsSeite(req, antwort, fromName);
@@ -532,9 +488,12 @@ export function createContactHandler(config) {
     const body = (req.body && typeof req.body === 'object')
       ? req.body
       : (() => {
-          try { return JSON.parse(req.body); }
-          catch { return {}; }
+          try {
+            const gelesen = JSON.parse(req.body);
+            return gelesen && typeof gelesen === 'object' ? gelesen : {}; // `null` und Zahlen sind gültiges JSON
+          } catch { return {}; }
         })();
+    const vorgang = typeof body.cw_vorgang === 'string' ? body.cw_vorgang.slice(0, 64) : undefined;
 
     // Honeypot — silent drop. Ein echter Bot bleibt still. Bringt die Anfrage aber ein
     // gültiges Turnstile-Token mit, saß ein Browser davor (Autofill oder ein KI-Agent, der
@@ -571,11 +530,15 @@ export function createContactHandler(config) {
         // `cw_botschutz` setzt das ContactForm, wenn api.js nicht laden konnte (Werbeblocker,
         // CSP). Das ist die einzige Spur eines Formulars, das für alle Besucher tot ist.
         if (body.cw_botschutz === 'blockiert') {
-          await captureError(new Error('contact-drop:turnstile-laedt-nicht'), {
-            project: projektSlug(),
-            where: 'contact-handler:turnstile-blockiert',
-            extra: { formular: kind },
-          });
+          // Einmal je 10 min und Instanz: Das Feld setzt der Browser, jeder könnte sonst GlitchTip fluten.
+          if (Date.now() >= blockadeStummBis) {
+            blockadeStummBis = Date.now() + 10 * 60_000;
+            await captureError(new Error('contact-drop:turnstile-laedt-nicht'), {
+              project: projektSlug(),
+              where: 'contact-handler:turnstile-blockiert',
+              extra: { formular: kind },
+            });
+          }
           res.status(400).json({ ok: false, error: 'Der Bot-Schutz konnte nicht laden, oft liegt das an einem Werbeblocker.' });
           return;
         }
@@ -604,6 +567,16 @@ export function createContactHandler(config) {
       console.warn('[contact-handler] TURNSTILE_SECRET_KEY nicht gesetzt — Turnstile übersprungen (Honeypot + Rate-Limit + Origin-Check + Content-Filter bleiben aktiv).');
     }
 
+    /**
+     * Absage an den Browser. Wartet die Störungsmeldung ab: Nach der Antwort beendet Vercel die Function.
+     * @param {number} status
+     * @param {string} error
+     */
+    const absage = async (status, error) => {
+      await stoerungsmeldung;
+      res.status(status).json({ ok: false, error });
+    };
+
     // Email-Validation. Beim Rückruf-Wunsch ist die E-Mail freiwillig — wer zurück-
     // gerufen werden will, gibt eine Nummer an, keine Adresse. `formType` kommt aber vom
     // Client: es wirkt nur an Endpoints mit `allowRueckruf: true`. Alle anderen Formulare
@@ -623,35 +596,35 @@ export function createContactHandler(config) {
     const empfehlungNichtFreigeschaltet = empfehlungAngefragt && !allowEmpfehlung && !email && !!telefon;
     if (istRueckruf) {
       if (email && !email.includes('@')) {
-        res.status(400).json({ ok: false, error: 'E-Mail-Adresse ist ungültig.' });
+        await absage(400, 'E-Mail-Adresse ist ungültig.');
         return;
       }
     } else if (istEmpfehlung) {
       if (!email && !telefon) {
-        res.status(400).json({ ok: false, error: 'Bitte E-Mail-Adresse oder Telefonnummer angeben.' });
+        await absage(400, 'Bitte E-Mail-Adresse oder Telefonnummer angeben.');
         return;
       }
       if (email && !email.includes('@')) {
-        res.status(400).json({ ok: false, error: 'E-Mail-Adresse ist ungültig.' });
+        await absage(400, 'E-Mail-Adresse ist ungültig.');
         return;
       }
     } else if (!rueckrufNichtFreigeschaltet && !empfehlungNichtFreigeschaltet && (!email || !email.includes('@'))) {
-      res.status(400).json({ ok: false, error: 'E-Mail-Adresse fehlt oder ist ungültig.' });
+      await absage(400, 'E-Mail-Adresse fehlt oder ist ungültig.');
       return;
     }
 
     // Telefon + Zeitfenster (Rückruf). Geprüft, sobald gesendet; Pflicht nur beim Rückruf.
     if (istRueckruf && !telefon) {
-      res.status(400).json({ ok: false, error: 'Telefonnummer fehlt.' });
+      await absage(400, 'Telefonnummer fehlt.');
       return;
     }
     if (telefon && !telefonGueltig(telefon)) {
-      res.status(400).json({ ok: false, error: 'Telefonnummer ist ungültig.' });
+      await absage(400, 'Telefonnummer ist ungültig.');
       return;
     }
     const zeitfenster = typeof body.zeitfenster === 'string' ? body.zeitfenster.trim() : '';
     if (zeitfenster.length > ZEITFENSTER_MAX_LEN) {
-      res.status(400).json({ ok: false, error: 'Zeitfenster ist zu lang.' });
+      await absage(400, 'Zeitfenster ist zu lang.');
       return;
     }
 
@@ -663,7 +636,7 @@ export function createContactHandler(config) {
       for (const feld of requiredFields) {
         const roh = Object.hasOwn(body, feld) ? /** @type {Record<string, unknown>} */ (body)[feld] : undefined;
         if (typeof roh === 'string' && roh.trim()) continue;
-        res.status(400).json({ ok: false, error: pflichtfeldFehlt(feld) });
+        await absage(400, pflichtfeldFehlt(feld));
         return;
       }
     }
@@ -673,21 +646,21 @@ export function createContactHandler(config) {
       const c = /** @type {unknown} */ (body.consent);
       const consentGiven = c === true || (typeof c === 'string' && ['on', 'true'].includes(c.trim().toLowerCase()));
       if (!consentGiven) {
-        res.status(400).json({ ok: false, error: 'Einwilligung fehlt.' });
+        await absage(400, 'Einwilligung fehlt.');
         return;
       }
     }
 
     const name = typeof body.name === 'string' ? body.name.trim() : '';
     if (istEmpfehlung && !name) {
-      res.status(400).json({ ok: false, error: 'Name fehlt.' });
+      await absage(400, 'Name fehlt.');
       return;
     }
     // `empfohlen` nur mit Opt-in auswerten — ohne bleibt die Anfrage ein Kontakt, und
     // der kennt das Feld nicht.
     const empfohlen = istEmpfehlung && typeof body.empfohlen === 'string' ? body.empfohlen.trim() : '';
     if (empfohlen.length > EMPFOHLEN_MAX_LEN) {
-      res.status(400).json({ ok: false, error: 'Angabe zur empfohlenen Person ist zu lang (höchstens 80 Zeichen).' });
+      await absage(400, 'Angabe zur empfohlenen Person ist zu lang (höchstens 80 Zeichen).');
       return;
     }
     const company = typeof body.company === 'string' ? body.company.trim() : '';
@@ -722,7 +695,9 @@ export function createContactHandler(config) {
     const grund = spamGrund(haystack, extraSpamKeywords);
     if (grund) {
       console.log('[contact-handler] spam pattern matched, ip=', ip, 'grund=', grund);
-      if (turnstileBestanden) {
+      // Bei gestörtem Turnstile auch melden: Dann läuft ein echter Lead ohne bestandene Prüfung hier hinein.
+      if (turnstileBestanden || stoerungsmeldung) {
+        await stoerungsmeldung;
         await captureError(new Error(`contact-drop:spam:${grund}`), {
           project: projektSlug(),
           where: 'contact-handler:content-filter',
@@ -744,6 +719,7 @@ export function createContactHandler(config) {
       ...(zeitfenster ? { zeitfenster } : {}),
       ...(empfohlen ? { empfohlen } : {}),
       ...(attribution ? { attribution } : {}),
+      zusatzfelder: extras.filter(([, v]) => v).map(([k, v]) => /** @type {[string, string]} */ ([labelFuer(k), v])),
       // Nur für den minimalen Telegram-Push (s. `emit`); im Default bleibt das Lead-Objekt unverändert.
       ...(leadSink === 'minimal' && extras.some(([k, v]) => k === 'paket' && v)
         ? { paket: (extras.find(([k]) => k === 'paket') || ['', ''])[1] } : {}),
@@ -766,7 +742,7 @@ export function createContactHandler(config) {
         where: 'contact-handler:rueckruf-ohne-opt-in',
         extra: { formular: kind },
       });
-      res.status(400).json({ ok: false, error: 'Rückruf-Formular ist hier nicht freigeschaltet.' });
+      await absage(400, 'Rückruf-Formular ist hier nicht freigeschaltet.');
       return;
     }
 
@@ -782,7 +758,7 @@ export function createContactHandler(config) {
         where: 'contact-handler:empfehlung-ohne-opt-in',
         extra: { formular: kind },
       });
-      res.status(400).json({ ok: false, error: 'Empfehlungs-Formular ist hier nicht freigeschaltet.' });
+      await absage(400, 'Empfehlungs-Formular ist hier nicht freigeschaltet.');
       return;
     }
 
@@ -797,7 +773,7 @@ export function createContactHandler(config) {
       console.error(`[contact-handler] ${fehlt} missing`);
       await emit(leadData, { ...leadCtx, deliveryError: `${fehlt} nicht in Vercel-Env gesetzt` });
       await captureError(new Error('contact-config:empfaenger-fehlt'), { project: leadData.project, where: 'contact-handler:konfiguration' });
-      res.status(500).json({ ok: false, error: 'Empfänger nicht konfiguriert.' });
+      await absage(500, 'Empfänger nicht konfiguriert.');
       return;
     }
 
@@ -814,7 +790,7 @@ export function createContactHandler(config) {
       console.error('[contact-handler] RESEND_API_KEY missing');
       await emit(leadData, { ...leadCtx, deliveryError: 'RESEND_API_KEY nicht in Vercel-Env gesetzt' });
       await captureError(new Error('contact-config:resend-key-fehlt'), { project: leadData.project, where: 'contact-handler:konfiguration' });
-      res.status(500).json({ ok: false, error: 'Email-Versand nicht konfiguriert.' });
+      await absage(500, 'Email-Versand nicht konfiguriert.');
       return;
     }
 
@@ -847,11 +823,11 @@ export function createContactHandler(config) {
         subject: mail.subject,
         html: mail.html,
         text: mail.text,
-      }, { vorgang: typeof body.cw_vorgang === 'string' ? body.cw_vorgang.slice(0, 64) : undefined });
+      }, { vorgang });
       await Promise.allSettled([versand, stoerungsmeldung]);
       const r = await versand;
       if (!r.ok) {
-        const errText = await r.text().catch(() => 'Unknown');
+        const errText = ohneAdressen(await r.text().catch(() => 'Unknown'));
         console.error('[contact-handler] Resend error', r.status, errText);
         // Bis hierher ging der Lead an dieser Stelle komplett verloren: kein emitLead,
         // kein Alarm — nur eine Fehlermeldung im Browser des Interessenten. Resend lehnt
@@ -884,8 +860,9 @@ export function createContactHandler(config) {
         // Bestätigung erst NACH erfolgreicher Postfach-Mail, nur mit Absender-Adresse (Rückruf
         // ohne E-Mail: nichts zu bestätigen). Honeypot/Spam/Turnstile-Fehler kehren weiter oben
         // zurück und erreichen diese Stelle nie.
-        ...(confirmation && email ? [sendConfirmation({
-          confirmation, apiKey, fromName, fromEmail, to: email, defaultReplyTo: recipients[0],
+        // Bei gestörtem Turnstile keine: Bots könnten sonst über uns Mails an fremde Adressen schicken.
+        ...(confirmation && email && !stoerungsmeldung ? [sendConfirmation({
+          confirmation, apiKey, fromName, fromEmail, to: email, defaultReplyTo: recipients[0], vorgang,
           fields: { name, email, company, phone, message, website, ...Object.fromEntries(extras) },
         })] : []),
       ]);

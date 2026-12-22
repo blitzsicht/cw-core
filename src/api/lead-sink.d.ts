@@ -18,6 +18,12 @@ export interface Lead {
   empfohlen?: string;
   kind?: 'contact-form' | 'audit' | 'bewerbung' | 'briefing-form' | 'waitlist' | 'rueckruf' | 'empfehlung';
 
+  /** Nur bei `ctx.deliveryError`: Label und Wert der `extraFields`. */
+  zusatzfelder?: [string, string][];
+  /** Nur `ctx.minimal`: Betreff der Anfrage. */
+  subject?: string;
+  /** Nur `ctx.minimal`: Wert des Feldes `paket`. */
+  paket?: string;
   /** Ad-Herkunft (gclid + utm_*), cookielos aus Hidden-Feldern durchgereicht. */
   attribution?: Record<string, string>;
 
@@ -35,11 +41,15 @@ export interface LeadCtx {
   ip?: string;
   ua?: string;
   origin?: string;
+  /** Datenschutz-Modus: nur Projekt, Art, Paket, Zeit und Herkunft. */
+  minimal?: boolean;
+  /** Mail kam nicht an: Meldung mit Warnkopf und vollem Inhalt. */
+  deliveryError?: string;
 }
 
 /**
- * Fire-and-forget Telegram-Push für erfolgreiche Form-Submits.
+ * Telegram-Push für Form-Submits. Liefert, ob Telegram die Meldung angenommen hat.
  * No-op wenn TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID nicht gesetzt.
- * Wirft niemals — sicher in `void emitLead(...)` zu callen.
+ * Wirft niemals. Vor der HTTP-Antwort abwarten, danach beendet Vercel die Function.
  */
 export function emitLead(lead: Lead, ctx: LeadCtx): Promise<boolean>;

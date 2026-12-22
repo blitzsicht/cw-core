@@ -186,14 +186,14 @@ test('4d: Postfach-Mail scheitert → keine Bestätigung', async () => {
 });
 
 test('5: Bestätigung liefert Fehlerstatus → trotzdem 200, kein GlitchTip', async () => {
-  const r = await run({ confirmation }, {}, { resendFail: (n) => n === 2 });
+  const r = await run({ confirmation }, {}, { resendFail: (n) => n >= 2 });
   assert.equal(r.res.statusCode, 200);
-  assert.equal(r.resend.length, 2);
+  assert.equal(r.resend.length, 3, 'ein zweiter Versuch, dann Schluss');
   assert.equal(r.glitchtip.length, 0);
 });
 
 test('5b: Bestätigung wirft (fetch bzw. text()) → 200, Grund geloggt, kein Secret', async () => {
-  const a = await run({ confirmation }, {}, { resendFail: (n) => (n === 2 ? 'throw' : false) });
+  const a = await run({ confirmation }, {}, { resendFail: (n) => (n >= 2 ? 'throw' : false) });
   assert.equal(a.res.statusCode, 200);
   const b = await run({ confirmation: { subject: 's', text: () => { throw new Error('boom'); } } }, {});
   assert.equal(b.res.statusCode, 200);

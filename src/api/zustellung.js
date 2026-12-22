@@ -26,6 +26,12 @@ const warten = (ms) => new Promise((fertig) => setTimeout(fertig, ms));
 const voruebergehend = (status) => status === 409 || status === 429 || status >= 500;
 
 /**
+ * Fehlertexte von Resend zitieren Adressen. In Log und GlitchTip haben sie nichts verloren.
+ * @param {string} text
+ */
+export const ohneAdressen = (text) => text.replace(/[^\s"'<>@]+@[^\s"'<>@]+/g, '<adresse>');
+
+/**
  * Sendet eine Mail über Resend und versucht es bei Netzfehlern, 409, 429 und 5xx erneut.
  * Der Idempotency-Key besteht aus Inhalt und Vorgang. Den Vorgang vergibt der Browser je
  * Absendung und behält ihn nach einem Fehler: Ein neuer Versuch stellt keine zweite Mail zu,
@@ -60,7 +66,8 @@ export async function sendeMail(apiKey, mail, { vorgang, budgetMs = 6000, versuc
     } catch (err) {
       fehler = err;
     }
-    const pause = pausen[versuch];
+    // 409: Der erste Versuch läuft bei Resend noch. Weiterfragen bis zum Budget, sonst bleibt es unklar.
+    const pause = pausen[versuch] ?? (antwort?.status === 409 ? 900 : undefined);
     if (pause === undefined || Date.now() + pause >= ende) {
       if (antwort) return antwort;
       throw fehler;
@@ -130,7 +137,10 @@ async function pruefeMail(apiKey, fromEmail) {
       const domain = (daten.data ?? []).find((/** @type {{ name?: string }} */ d) => d.name?.toLowerCase() === absender);
       // Nicht in der Liste kann auch „zweite Seite“ heißen: das ist kein Beleg für einen Fehler.
       if (!domain) return daten.has_more ? 'nicht-pruefbar' : 'absender-nicht-verifiziert';
-      return domain.status === 'verified' ? 'ok' : 'absender-nicht-verifiziert';
+      // `partially_verified` sendet normal. Bei einer Nachprüfung (`temporary_failure`) sendet Resend
+      // bis zu 72 h weiter: Rot wäre ein Fehlalarm auf allen Seiten mit demselben Absender zugleich.
+      if (domain.status === 'verified' || domain.status === 'partially_verified') return 'ok';
+      return ['failed', 'not_started', 'pending'].includes(domain.status) ? 'absender-nicht-verifiziert' : 'nicht-pruefbar';
     }
     if (r.status === 401 && daten.name === 'restricted_api_key') return 'ok';
     return [400, 401, 403].includes(r.status) ? 'ungueltig' : 'nicht-pruefbar';

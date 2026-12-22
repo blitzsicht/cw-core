@@ -9,6 +9,7 @@
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createContactHandler } from '../../src/api/contact-handler.js';
+import { createBriefingHandler } from '../../src/api/briefing-handler.js';
 import { sendeMail } from '../../src/api/zustellung.js';
 
 const O = 'https://kunde.de';
@@ -33,7 +34,7 @@ afterEach(() => {
 let ip = 0;
 /**
  * @param {{ env?: Record<string, string | undefined>, config?: object, req?: object, body?: object,
- *   upstash?: () => Response, siteverify?: () => Response, resend?: (n: number) => Response, domains?: () => Response,
+ *   handler?: (req: any, res: any) => Promise<void>, langsam?: number, upstash?: (befehle: any[][]) => Response, siteverify?: () => Response, resend?: (n: number) => Response, domains?: () => Response,
  *   telegram?: (n: number, b: any) => Response }} [o]
  */
 async function lauf(o = {}) {
@@ -43,7 +44,7 @@ async function lauf(o = {}) {
   const z = { resend: [], schluessel: [], telegram: [], glitchtip: [] };
   globalThis.fetch = /** @type {any} */ (async (/** @type {any} */ u, /** @type {any} */ init) => {
     const url = String(u);
-    if (url.includes('upstash')) return (o.upstash ?? (() => antwort(200, { result: 1 })))();
+    if (url.includes('upstash')) return (o.upstash ?? (() => antwort(200, [{ result: 1 }, { result: 1 }])))(JSON.parse(init.body));
     if (url.includes('siteverify')) return (o.siteverify ?? (() => antwort(200, { success: true })))();
     if (url.endsWith('/domains')) return (o.domains ?? (() => antwort(401, { name: 'restricted_api_key' })))();
     const b = JSON.parse(init.body);
@@ -52,19 +53,20 @@ async function lauf(o = {}) {
       return (o.resend ?? (() => antwort(200, { id: 'x' })))(z.resend.length);
     }
     if (url.includes('telegram')) { z.telegram.push(b); return (o.telegram ?? (() => antwort(200)))(z.telegram.length, b); }
+    if (o.langsam) await new Promise((r) => { setTimeout(r, o.langsam); });
     z.glitchtip.push(b.exception.values[0].value);
     return antwort(200);
   });
   ip += 1;
-  /** @type {{ status: number, json: any, html: string, kopf: Record<string, string> }} */
-  const a = { status: 0, json: undefined, html: '', kopf: {} };
+  /** @type {{ status: number, json: any, html: string, kopf: Record<string, string>, gemeldetVorAntwort: number }} */
+  const a = { status: 0, json: undefined, html: '', kopf: {}, gemeldetVorAntwort: 0 };
   const res = {
-    status(/** @type {number} */ s) { a.status = s; return this; },
+    status(/** @type {number} */ s) { a.status = s; a.gemeldetVorAntwort = z.glitchtip.length; return this; },
     json(/** @type {any} */ j) { a.json = j; return this; },
     send(/** @type {string} */ h) { a.html = h; return this; },
     setHeader(/** @type {string} */ k, /** @type {string} */ v) { a.kopf[k] = v; },
   };
-  const handler = createContactHandler({ allowedOrigins: [O], fromName: 'Kunde <GmbH>', subject: 'Anfrage', ...o.config });
+  const handler = o.handler ?? createContactHandler({ allowedOrigins: [O], fromName: 'Kunde <GmbH>', subject: 'Anfrage', ...o.config });
   await handler({ method: 'POST', url: '/api/contact', body: { ...ANFRAGE, ...o.body }, ...o.req,
     headers: { origin: O, 'x-vercel-forwarded-for': `10.9.0.${ip}`, .../** @type {any} */ (o.req)?.headers } }, res);
   return { ...a, ...z };
@@ -229,15 +231,16 @@ test('Resend 409 bis zuletzt → Meldung sagt „unklar“, nicht „nicht zuges
 test('Rate-Limit-Dienst antwortet mit Fehler → Besucher wird nicht gesperrt', async () => {
   const env = { KV_REST_API_URL: 'https://upstash.test', KV_REST_API_TOKEN: 'k' };
   assert.equal((await lauf({ env, upstash: () => antwort(401, { error: 'WRONGPASS' }) })).status, 200);
-  assert.equal((await lauf({ env, upstash: () => antwort(200, { result: 99 }) })).status, 429, 'echte Sperre bleibt');
+  assert.equal((await lauf({ env, upstash: () => antwort(200, [{ result: 99 }, { result: 0 }]) })).status, 429, 'echte Sperre bleibt');
 });
 
-test('alles hängt wirklich: Alarm und Antwort kommen innerhalb von 15 s', async () => {
+test('alles hängt wirklich: Alarm und Antwort kommen innerhalb von 15 s', { timeout: 20_000 }, async () => {
   for (const [k, v] of Object.entries({ ...ENV, KV_REST_API_URL: 'https://upstash.test', KV_REST_API_TOKEN: 'k' })) process.env[k] = v;
   /** @type {string[]} */ const ziele = [];
   globalThis.fetch = /** @type {any} */ ((/** @type {any} */ u, /** @type {any} */ i) => {
     ziele.push(new URL(String(u)).hostname);
-    return new Promise((_, nein) => i.signal.addEventListener('abort', () => nein(i.signal.reason)));
+    // Ohne Frist hängt der Aufruf für immer, dann läuft der Test in sein Zeitlimit.
+    return new Promise((_, nein) => i.signal?.addEventListener('abort', () => nein(i.signal.reason)));
   });
   let status = 0;
   const res = { status(/** @type {number} */ c) { status = c; return this; }, json() { return this; }, setHeader() {} };
@@ -250,4 +253,145 @@ test('alles hängt wirklich: Alarm und Antwort kommen innerhalb von 15 s', async
   assert.ok(ziele.includes('api.telegram.org'));
   assert.equal(ziele.filter((z) => z === 'g.de').length, 2, 'Störung und Mailausfall gemeldet');
   assert.ok(Date.now() - start < 15_000, `${Date.now() - start} ms`);
+});
+
+// ---- Befunde des Multiagenten-Reviews vom 22.12.2026 ----
+const GESTOERT = () => antwort(400, { success: false, 'error-codes': ['invalid-input-secret'] });
+const bestaetigung = { confirmation: { subject: 'Danke', text: () => 'Angekommen' } };
+
+test('Rate-Limit: Zählen und Ablauf in einem Aufruf, ein Zähler ohne Ablauf sperrt niemanden dauerhaft', async () => {
+  const env = { KV_REST_API_URL: 'https://upstash.test', KV_REST_API_TOKEN: 'k' };
+  /** @type {any[][][]} */ const aufrufe = [];
+  await lauf({ env, upstash: (b) => { aufrufe.push(b); return antwort(200, [{ result: 1 }, { result: 1 }]); } });
+  assert.equal(aufrufe.length, 1);
+  const [[incr, key], ablauf] = aufrufe[0];
+  assert.equal(incr, 'INCR');
+  assert.deepEqual(ablauf, ['EXPIRE', key, 600, 'NX']);
+  const kaputt = await lauf({ env, upstash: () => antwort(200, [{ result: 99 }, { error: 'ERR' }]) });
+  assert.equal(kaputt.status, 200, 'ohne gesetzten Ablauf gilt der Zähler nicht');
+});
+
+test('Bot-Schutz gestört: keine Bestätigung an fremde Adressen, sonst schon', async () => {
+  assert.equal((await lauf({ config: bestaetigung })).resend.length, 2);
+  const r = await lauf({ config: bestaetigung, siteverify: GESTOERT });
+  assert.deepEqual([r.status, r.resend.length], [200, 1]);
+});
+
+test('Bot-Schutz gestört: die Meldung ist auch bei einer Absage vor der Antwort draußen', async () => {
+  for (const body of [{ email: 'keine' }, { email: '' }, { message: 'casino' }]) {
+    const r = await lauf({ siteverify: GESTOERT, langsam: 30, body });
+    assert.ok(r.gemeldetVorAntwort >= 1, JSON.stringify(body));
+  }
+  const spam = await lauf({ siteverify: GESTOERT, body: { message: 'casino' } });
+  assert.deepEqual(spam.glitchtip, ['contact-turnstile-gestoert:invalid-input-secret', 'contact-drop:spam:keyword']);
+});
+
+test('gleicher Vorgang: auch die Bestätigung trägt denselben Schlüssel, geänderter Text einen neuen', async () => {
+  const a = await lauf({ config: bestaetigung, body: { cw_vorgang: 'v1' } });
+  const b = await lauf({ config: bestaetigung, body: { cw_vorgang: 'v1' } });
+  assert.deepEqual(a.schluessel, b.schluessel);
+  assert.equal(new Set(a.schluessel).size, 2, 'Anfrage und Bestätigung sind zwei Mails');
+  const c = await lauf({ body: { cw_vorgang: 'v1', message: 'doch etwas anderes' } });
+  assert.notEqual(c.schluessel[0], a.schluessel[0]);
+});
+
+test('Selbsttest: Zwischenstände der Absender-Domain sind kein Fehlalarm', async () => {
+  const mit = async (/** @type {object} */ liste) => (await probe({ domains: () => antwort(200, liste) }));
+  const status = async (/** @type {string} */ s) => { const r = await mit({ data: [{ name: 'blitzsicht.com', status: s }] }); return [r.status, r.json.pruefungen.mail]; };
+  assert.deepEqual(await status('partially_verified'), [200, 'ok']);
+  assert.deepEqual(await status('temporary_failure'), [200, 'nicht-pruefbar']);
+  assert.deepEqual(await status('partially_failed'), [200, 'nicht-pruefbar']);
+  for (const s of ['failed', 'not_started', 'pending']) assert.equal((await status(s))[0], 503, s);
+  assert.equal((await mit({ data: [], has_more: true })).status, 200);
+  assert.equal((await mit({ data: [] })).status, 503);
+});
+
+test('Selbsttest: das Ergebnis gilt 4 Minuten, fremde Aufrufe belasten Resend nicht', async () => {
+  let abfragen = 0;
+  const handler = createContactHandler({ allowedOrigins: [O], fromName: 'K', subject: 'A' });
+  const domains = () => { abfragen += 1; return antwort(401, { name: 'restricted_api_key' }); };
+  for (let i = 0; i < 3; i++) assert.equal((await probe({ handler, domains })).status, 200);
+  assert.equal(abfragen, 1);
+});
+
+test('Rettungsmeldung: Zusatzfelder drin, volle Länge, kein halbes Emoji, keine Adresse in GlitchTip', async () => {
+  const config = { extraFields: ['paket'], extraFieldLabels: { paket: 'Paket' } };
+  const kaputt = () => antwort(422, { message: 'Invalid `to`: info@kunde.de' });
+  const r = await lauf({ config, resend: kaputt, body: { paket: 'Business', message: `${'-'.repeat(2990)}ENDE` } });
+  assert.match(r.telegram[0].text, /Paket:\* Business/);
+  assert.match(r.telegram[0].text, /ENDE/, 'Escapes zählen bei Telegram nicht zur Länge');
+  assert.doesNotMatch(r.glitchtip.join(), /info@kunde\.de/);
+  assert.match(r.glitchtip.join(), /<adresse>/);
+  for (const versatz of [0, 1]) for (const resend of [kaputt, () => antwort(200)]) {
+    const e = await lauf({ resend, body: { message: 'x'.repeat(versatz) + '😀'.repeat(2500) } });
+    assert.ok(e.telegram[0].text.isWellFormed(), `Versatz ${versatz}`);
+  }
+  assert.doesNotMatch((await lauf({ config, body: { paket: 'Business' } })).telegram[0].text, /Business/, 'im Normalfall wie bisher');
+});
+
+test('Datenschutz-Modus: bei Ausfall kein Verweis auf eine Mail, die nie kam', async () => {
+  const config = { leadSink: 'minimal' };
+  assert.match((await lauf({ config })).telegram[0].text, /Details im Postfach/);
+  const r = await lauf({ config, resend: () => antwort(422) });
+  assert.doesNotMatch(r.telegram[0].text, /Postfach|eva@/);
+  assert.match(r.telegram[0].text, /Ohne Kontaktdaten/);
+});
+
+test('Krypto-Adresse: jede Nachricht wird erkannt, nicht nur jede zweite', async () => {
+  for (let i = 0; i < 4; i++) {
+    assert.equal((await lauf({ body: { message: 'an 0x52908400098527886E0F7030069857D2E4169EE7' } })).resend.length, 0, `Lauf ${i}`);
+  }
+});
+
+test('„blockiert“ setzt der Browser: höchstens eine Meldung je Instanz und 10 Minuten', async () => {
+  const handler = createContactHandler({ allowedOrigins: [O], fromName: 'K', subject: 'A' });
+  const body = { 'cf-turnstile-response': '', cw_botschutz: 'blockiert' };
+  assert.equal((await lauf({ handler, body })).glitchtip.length, 1);
+  assert.equal((await lauf({ handler, body })).glitchtip.length, 0);
+});
+
+test('Body `null` ist gültiges JSON und kein interner Fehler', async () => {
+  const r = await lauf({ req: { body: 'null' } });
+  assert.deepEqual([r.status, r.glitchtip.length], [400, 0]);
+});
+
+test('Resend 409: fragt bis zum Budget weiter, die späte Zusage zählt', async () => {
+  const r = await lauf({ resend: (n) => antwort(n < 4 ? 409 : 200) });
+  assert.deepEqual([r.status, r.resend.length], [200, 4]);
+});
+
+test('ein hängender Versuch verbraucht nicht das ganze Budget', { timeout: 5000 }, async () => {
+  let n = 0;
+  globalThis.fetch = /** @type {any} */ ((/** @type {any} */ _u, /** @type {any} */ i) => {
+    n += 1;
+    return n > 1 ? Promise.resolve(antwort(200)) : new Promise((_, nein) => i.signal.addEventListener('abort', () => nein(i.signal.reason)));
+  });
+  const lebendig = setInterval(() => {}, 100);
+  const r = await sendeMail('k', { a: 1 }, { budgetMs: 2000, versuchMs: 100, pausen: [20] });
+  clearInterval(lebendig);
+  assert.deepEqual([r.status, n], [200, 2]);
+});
+
+const briefing = () => createBriefingHandler({
+  allowedOrigins: [O], fromName: 'K', customerName: 'Kunde GmbH', submissionUrl: `${O}/onboarding`,
+  sections: /** @type {any} */ ([{ id: 's', priority: 'pflicht', emoji: '', title: 'S', fields: [{ id: 'firma', label: 'Firma', type: 'text', required: true }] }]),
+});
+const BRIEF = { firma: 'Kunde GmbH', email: 'eva@example.org' };
+
+test('Briefing: Ausfall oder fehlender Schlüssel geht an Telegram und GlitchTip', async () => {
+  const gut = await lauf({ handler: briefing(), body: BRIEF });
+  assert.deepEqual([gut.status, gut.resend.length, gut.telegram.length, gut.glitchtip.length], [200, 2, 1, 0]);
+  for (const o of [{ resend: () => antwort(422) }, { env: { RESEND_API_KEY: undefined } }]) {
+    const r = await lauf({ handler: briefing(), body: BRIEF, langsam: 20, ...o });
+    assert.deepEqual([r.status, r.telegram.length, r.glitchtip.length, r.gemeldetVorAntwort], [500, 1, 1, 1]);
+    assert.match(r.telegram[0].text, /NICHT ZUGESTELLT/);
+  }
+});
+
+test('Briefing: gleicher Vorgang, gleiche Schlüssel; unerwarteter Fehler wird gemeldet', async () => {
+  const a = await lauf({ handler: briefing(), body: { ...BRIEF, cw_vorgang: 'b1' } });
+  const b = await lauf({ handler: briefing(), body: { ...BRIEF, cw_vorgang: 'b1' } });
+  assert.deepEqual(a.schluessel, b.schluessel);
+  const kaputt = await lauf({ handler: briefing(), body: { ...BRIEF, email: /** @type {any} */ (7) } });
+  assert.deepEqual([kaputt.status, kaputt.glitchtip.length], [500, 1]);
 });
