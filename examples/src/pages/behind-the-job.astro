@@ -1,6 +1,6 @@
 ---
 import ExampleLayout from '../layouts/ExampleLayout.astro';
-import BehindTheJob from '@cw/core/components/blocks/BehindTheJob.astro';
+import BehindTheJobBaustein from '@cw/core/components/blocks/BehindTheJob.astro';
 ---
 <ExampleLayout
   title="BehindTheJob"
@@ -8,7 +8,7 @@ import BehindTheJob from '@cw/core/components/blocks/BehindTheJob.astro';
 >
   <div class="example-section">
     <h2>Beispiel mit Fehlern (höhere Authentizität)</h2>
-    <BehindTheJob
+    <BehindTheJobBaustein
       title="Warum wir bei Altbau-Sanierungen nie ohne Kamera-Inspektion arbeiten"
       learnings={[
         "Hauptleitungen in Häusern vor 1925 haben oft Blei-Muffen die unter Druck brechen.",
@@ -28,7 +28,7 @@ import BehindTheJob from '@cw/core/components/blocks/BehindTheJob.astro';
 
   <div class="example-section">
     <h2>Code</h2>
-    <pre>{`<BehindTheJob
+    <pre>{`<BehindTheJobBaustein
   title="..."
   learnings={[...]}           // 3-7 konkrete Items
   mistakes={[...]}            // optional aber empfohlen

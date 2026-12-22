@@ -1,6 +1,6 @@
 ---
 import ExampleLayout from '../layouts/ExampleLayout.astro';
-import AnswerBlock from '@cw/core/components/blocks/AnswerBlock.astro';
+import AnswerBlockBaustein from '@cw/core/components/blocks/AnswerBlock.astro';
 ---
 <ExampleLayout
   title="AnswerBlock"
@@ -8,7 +8,7 @@ import AnswerBlock from '@cw/core/components/blocks/AnswerBlock.astro';
 >
   <div class="example-section">
     <h2>Typisches Beispiel (Handwerker-Service)</h2>
-    <AnswerBlock
+    <AnswerBlockBaustein
       question="Was kostet eine Rohrreinigung in Regensburg?"
       directAnswer="Eine Rohrreinigung kostet bei uns zwischen 180€ und 320€ — Festpreis nach Vor-Ort-Termin. Notdienst außerhalb Öffnungszeiten: 240–480€."
       details="Der Preis hängt von Zugang zur Leitung, Art der Verstopfung und Zugangshöhe ab. Wir nennen den Festpreis nach 10-Minuten-Vor-Ort-Termin — keine versteckten Kosten."
@@ -25,7 +25,7 @@ import AnswerBlock from '@cw/core/components/blocks/AnswerBlock.astro';
 
   <div class="example-section">
     <h2>Minimal-Variante (nur directAnswer)</h2>
-    <AnswerBlock
+    <AnswerBlockBaustein
       question="Welche Heizung passt zu meinem Altbau?"
       directAnswer="Bei Altbauten vor 1925 empfehlen wir aktuell eine Wärmepumpe mit Pufferspeicher und alten Heizkörpern als Übergang — der Gas-Notnagel kostet langfristig mehr."
     />
@@ -33,7 +33,7 @@ import AnswerBlock from '@cw/core/components/blocks/AnswerBlock.astro';
 
   <div class="example-section">
     <h2>Code</h2>
-    <pre>{`<AnswerBlock
+    <pre>{`<AnswerBlockBaustein
   question="..."
   directAnswer="..."           // max 50 Wörter empfohlen
   details="..."                 // optional

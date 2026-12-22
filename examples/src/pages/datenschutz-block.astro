@@ -6,7 +6,7 @@
  *   2. Phone-only (hasPlausible=false, hasContactForm=false, hasResend=false, hasTurnstile=false)
  *   3. country-Anzeige (IT-Customer, l.country !== 'DE')
  */
-import DatenschutzBlock from '@cw/core/components/blocks/DatenschutzBlock.astro';
+import DatenschutzBlockBaustein from '@cw/core/components/blocks/DatenschutzBlock.astro';
 
 const legalDE = {
   owner: 'Max Mustermann',
@@ -52,7 +52,7 @@ const legalIT = {
   <div class="test-section">
     <span class="test-label">Test 1: Default (alle Services aktiv) — backward-compat</span>
     <p><em>Erwartet: §5 Plausible, §6 Kontaktformular+Resend, §7 Turnstile, §8 alle 4 Empfänger</em></p>
-    <DatenschutzBlock
+    <DatenschutzBlockBaustein
       legal={legalDE}
       email="info@beispiel.de"
       domain="beispiel.de"
@@ -62,7 +62,7 @@ const legalIT = {
   <div class="test-section">
     <span class="test-label">Test 2: Phone-only (hasPlausible=false, hasContactForm=false)</span>
     <p><em>Erwartet: KEIN §5 Plausible, KEIN §6 Kontaktformular, KEIN §7 Turnstile, §8 nur Vercel</em></p>
-    <DatenschutzBlock
+    <DatenschutzBlockBaustein
       legal={legalDE}
       email="info@beispiel.de"
       hasPlausible={false}
@@ -75,7 +75,7 @@ const legalIT = {
   <div class="test-section">
     <span class="test-label">Test 3: IT-Customer (country=IT) — country-Anzeige in §1</span>
     <p><em>Erwartet: "39100 Bozen, IT" in §1 Verantwortlicher</em></p>
-    <DatenschutzBlock
+    <DatenschutzBlockBaustein
       legal={legalIT}
       email="info@beispiel.it"
       hasPlausible={false}

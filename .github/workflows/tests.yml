@@ -202,6 +202,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm install --frozen-lockfile
         working-directory: examples
+      # examples/ hat eine eigene tsconfig und lief weder in `pnpm check` noch in `pnpm test`:
+      # 16 Typfehler, dahinter 5 verdeckte (blitzsicht-ops#1478). Seitdem kommt keine
+      # Beispiel- oder Laborseite mehr mit Typfehler durch. Gegenprobe im PR: ein absichtlicher
+      # Fehler in einer Beispielseite machte genau diesen Schritt rot.
+      - name: astro check über examples/ (0 Fehler erwartet)
+        run: pnpm check:examples
       - run: pnpm install --frozen-lockfile
         working-directory: e2e
 
