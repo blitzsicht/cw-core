@@ -132,3 +132,45 @@ test('lokaleStylesheets: nur lokale Pfade ohne Query', () => {
     + '<link rel="preload" href="/c.css"></head><body></body></html>';
   assert.deepEqual(lokaleStylesheets(html), ['/_astro/a.css']);
 });
+
+// ---- Review cw-core#329 (22.12.2026): Fälle, in denen der Guard still blieb, obwohl ein Laufband ohne Pause lief ----
+
+test('Review 1: Tailwind-Variante mit maskiertem Doppelpunkt ist eine Klasse und warnt', () => {
+  const css = '@media (prefers-reduced-motion:no-preference){.motion-safe\\:animate-marquee{animation:marquee 40s linear infinite}}';
+  const html = seite('<section><div class="motion-safe:animate-marquee"><p>Stimme</p></div></section>');
+  assert.deepEqual(subjektVon('.motion-safe\\:animate-marquee')?.klassen, ['motion-safe:animate-marquee']);
+  assert.deepEqual(subjektVon('.md\\:animate-x:hover')?.klassen, ['md:animate-x']);
+  assert.equal(bewegungOhnePause(html, [css]).length, 1);
+  // Gegenprobe: echte Pseudoklassen fallen weiter weg.
+  assert.deepEqual(subjektVon('.track::before')?.klassen, ['track']);
+});
+
+test('Review 2: Dauer per calc() gilt als unlesbar und warnt, auch vor einer festen Verzögerung', () => {
+  const html = seite(LAUFBAND);
+  for (const css of [
+    '.track{--n:10;animation:marquee calc(var(--n) * 4s) linear infinite}',
+    '.track{animation:marquee calc(10 * 4s) 1s linear infinite}',
+    '.track{animation-name:marquee;animation-duration:min(40s, 50s);animation-iteration-count:infinite}',
+  ]) {
+    const funde = bewegungOhnePause(html, [css]);
+    assert.equal(funde.length, 1, css);
+    assert.match(funde[0].was, /\(marquee, Dauer unlesbar, infinite\)$/, css);
+  }
+  // Gegenprobe: feste kurze Dauer bleibt still.
+  assert.deepEqual(bewegungOhnePause(html, ['.track{animation:marquee 2s 1s linear infinite}']), []);
+});
+
+test('Review 3: Variable, die nur unter Reduced Motion auf 0 s steht, entschärft die normale Regel nicht', () => {
+  const css = ':root{--marquee-dur:40s}@media (prefers-reduced-motion:reduce){:root{--marquee-dur:0s}}'
+    + '.track{animation:scroll var(--marquee-dur) linear infinite}';
+  const funde = bewegungOhnePause(seite(LAUFBAND), [css]);
+  assert.equal(funde.length, 1);
+  assert.match(funde[0].was, /\(scroll, 40 s, infinite\)$/);
+});
+
+test('Review 6: @media (hover:hover) ist kein Besucher-Auslöser, :hover am Selektor bleibt einer', () => {
+  const html = seite('<section><div class="ticker">x</div></section>');
+  assert.equal(bewegungOhnePause(html, ['@media (hover:hover){.ticker{animation:tick 30s linear infinite}}']).length, 1);
+  assert.equal(bewegungOhnePause(html, ['@media (any-hover:hover){.ticker{animation:tick 30s linear infinite}}']).length, 1);
+  assert.deepEqual(bewegungOhnePause(html, ['@media (hover:hover){.ticker:hover{animation:tick 30s linear infinite}}']), []);
+});

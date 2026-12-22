@@ -20,7 +20,17 @@
  * - Eine CSS-Animation mit `infinite` und einer Dauer über 5 s, deren Zielelement auf der Seite steht.
  *   Benutzerdefinierte Eigenschaften (`var(--x)`) werden aus den CSS-Texten der Seite aufgelöst.
  *   Nicht gezählt: Regeln unter `prefers-reduced-motion: reduce`, Regeln mit `:hover`, `:focus…` oder
- *   `:active` (vom Besucher ausgelöst) und Animationen mit endlicher Wiederholung.
+ *   `:active` (vom Besucher ausgelöst) und Animationen mit endlicher Wiederholung. Variablen, die erst unter
+ *   `reduce` gesetzt werden, gelten nur dort; sie lösen keine normale Regel auf (Review cw-core#329).
+ * - Eine Dauer, die sich zur Build-Zeit nicht lesen lässt (`calc()`, `min()`, `max()`, `clamp()`, unbekannte
+ *   Variable), zählt als „Dauer unlesbar“ und warnt, statt still als 0 s zu gelten.
+ * - Tailwind-Varianten mit maskiertem Doppelpunkt (`.motion-safe\:animate-marquee`) sind eine Klasse.
+ *
+ * ## Grenzen (bekannt, bewusst so)
+ *
+ * - `animation-play-state: paused` wird nicht ausgewertet. Startet ein Skript die Animation erst nach einem
+ *   Klick, warnt der Guard trotzdem; das ist die Logzeile zu viel, die der Abschnitt unten in Kauf nimmt.
+ * - Kaskade und Vererbung bildet die Variablenauflösung nicht ab (letzte Definition gewinnt).
  *
  * ## Was als Pause zählt (Entscheidung 22.12.2026: Vertrag statt Raten)
  *
@@ -46,8 +56,15 @@ export const GRENZE_SEKUNDEN = 5;
 /** Attribute, die als Pause-Steuerung zählen (Vertrag). */
 export const PAUSE_ATTRIBUTE = ['data-bewegung-pause', 'data-hero-video-pause'];
 
-/** Pseudoklassen, die eine Animation an eine Handlung des Besuchers binden. */
+/** Pseudoklassen, die eine Animation an eine Handlung des Besuchers binden. Nur gegen Selektoren testen:
+ * `@media (hover:hover)` enthält `:hover`, bindet aber nichts an eine Handlung. */
 const VOM_BESUCHER = /:(?:hover|focus|focus-within|focus-visible|active|checked|target)\b/i;
+
+/** Kontext unter Reduced Motion. */
+const REDUZIERT = /prefers-reduced-motion\s*:\s*reduce/i;
+
+/** Zeitwerte, die erst der Browser ausrechnet. */
+const ZEIT_FUNKTION = /^(?:calc|min|max|clamp)\(/i;
 
 /**
  * Entfernt Kommentare und ersetzt Zeichenketten durch `""`, damit `{`, `}` oder `;` in `content: "…"` den
@@ -160,7 +177,9 @@ export function eigeneEigenschaften(cssTexte) {
   /** @type {Map<string, string>} */
   const werte = new Map();
   for (const css of cssTexte ?? []) {
-    jedeRegel(css, (_s, rumpf) => {
+    jedeRegel(css, (_s, rumpf, kontext) => {
+      // Unter `reduce` gesetzte Werte gelten nur dort; sie dürfen die normale Regel nicht entschärfen.
+      if (kontext.some((k) => REDUZIERT.test(k))) return;
       for (const [e, w] of deklarationen(rumpf)) if (e.startsWith('--')) werte.set(e, w);
     });
   }
@@ -212,12 +231,13 @@ export function animationenAusBlock(paare) {
     if (e === 'animation') {
       liste = teileOben(w, ',').map((einzeln) => {
         const tokens = teileOben(einzeln, ' ');
-        const zeiten = tokens.map(dauerSekunden).filter((d) => d !== null);
+        // Der erste Zeitwert ist die Dauer, der zweite die Verzögerung; auch `calc()` zählt als Zeitwert.
+        const zeit = tokens.find((t) => dauerSekunden(t) !== null || ZEIT_FUNKTION.test(t));
         const name = tokens.find((t) => dauerSekunden(t) === null && !SCHLUESSELWOERTER.has(t.toLowerCase())
-          && !/^\d/.test(t) && !/^(?:cubic-bezier|steps|var)\(/i.test(t)) ?? '';
+          && !/^\d/.test(t) && !/^(?:cubic-bezier|steps|var|calc|min|max|clamp)\(/i.test(t)) ?? '';
         const ohneName = tokens.some((t) => t.toLowerCase() === 'none') && !name;
         return {
-          dauer: ohneName ? 0 : (zeiten.length > 0 ? /** @type {number} */ (zeiten[0]) : (tokens.some((t) => /var\(/i.test(t)) ? null : 0)),
+          dauer: ohneName ? 0 : (zeit !== undefined ? dauerSekunden(zeit) : (tokens.some((t) => /var\(/i.test(t)) ? null : 0)),
           endlos: tokens.some((t) => t.toLowerCase() === 'infinite'),
           name,
         };
@@ -237,7 +257,7 @@ export function animationenAusBlock(paare) {
     if (namen) a.name = namen[i % namen.length];
     if (dauern) {
       const d = dauerSekunden(dauern[i % dauern.length]);
-      a.dauer = d ?? (/var\(/i.test(dauern[i % dauern.length]) ? null : a.dauer);
+      a.dauer = d ?? (/(?:var|calc|min|max|clamp)\(/i.test(dauern[i % dauern.length]) ? null : a.dauer);
     }
     if (wiederholungen) a.endlos = wiederholungen[i % wiederholungen.length].toLowerCase() === 'infinite';
     liste[i] = a;
@@ -252,7 +272,8 @@ export function animationenAusBlock(paare) {
  */
 export function subjektVon(selektor) {
   const teile = teileOben(selektor.replace(/\s*([>+~])\s*/g, ' '), ' ');
-  const letzter = (teile.pop() ?? '').replace(/::?[\w-]+(?:\([^)]*\))?/g, '');
+  // `(?<!\\)`: ein maskierter Doppelpunkt gehört zum Klassennamen (Tailwind `.md\:animate-x`).
+  const letzter = (teile.pop() ?? '').replace(/(?<!\\)::?[\w-]+(?:\([^)]*\))?/g, '');
   if (!letzter || letzter === '*') return null;
   const tag = /^[a-z][\w-]*/i.exec(letzter)?.[0]?.toLowerCase() ?? null;
   const klassen = [...letzter.matchAll(/\.((?:\\.|[\w-])+)/g)].map((m) => m[1].replace(/\\(.)/g, '$1'));
@@ -274,7 +295,7 @@ export function endlosRegeln(cssTexte, grenze = GRENZE_SEKUNDEN) {
   const regeln = [];
   for (const css of cssTexte ?? []) {
     jedeRegel(css, (selektoren, rumpf, kontext) => {
-      if (kontext.some((k) => /prefers-reduced-motion\s*:\s*reduce/i.test(k))) return;
+      if (kontext.some((k) => REDUZIERT.test(k))) return;
       const paare = deklarationen(rumpf)
         .filter(([e]) => e === 'animation' || e.startsWith('animation-'))
         .map(([e, w]) => /** @type {[string, string]} */ ([e, loeseVariablen(w, werte)]));
@@ -282,7 +303,7 @@ export function endlosRegeln(cssTexte, grenze = GRENZE_SEKUNDEN) {
       for (const animation of animationenAusBlock(paare)) {
         if (!animation.endlos || (animation.dauer !== null && animation.dauer <= grenze)) continue;
         for (const selektor of teileOben(selektoren, ',')) {
-          if (VOM_BESUCHER.test(selektor) || kontext.some((k) => VOM_BESUCHER.test(k))) continue;
+          if (VOM_BESUCHER.test(selektor) || kontext.some((k) => !k.startsWith('@') && VOM_BESUCHER.test(k))) continue;
           const subjekt = subjektVon(selektor);
           if (subjekt) regeln.push({ selektor, subjekt, animation, kontext: kontext.length ? kontext.join(' › ') : null });
         }

@@ -189,3 +189,27 @@ test('Schalter: checkBewegungPause, checkHeroVideo, checkMotionJsBudget = false 
   const streng = await lauf({ seiten, dateien, optionen: { checkBewegungPause: false, checkHeroVideo: false, maxMotionJsKb: 1 } });
   assert.match(streng.js[0] ?? '', /^Motion-JS-Budget: 1 von 1 Seite\(n\) liefern mehr als 1 KB/);
 });
+
+// ---- Review cw-core#329 (22.12.2026) ----
+
+test('Review 4 und 7: Hinweis nennt BewegungPause; Video-Quelle URL-kodiert oder relativ wird gemessen, fremder Host genannt', async () => {
+  const kodiert = '<section><video autoplay muted loop preload="none" src="/videos/Hero%20Film.mp4"></video></section>';
+  const relativ = '<section><video autoplay muted loop preload="none" src="hero.mp4"></video></section>';
+  const fremd = '<section><video autoplay muted loop preload="none" src="https://cdn.example.com/h.mp4"></video></section>';
+  const e = await lauf({
+    seiten: { 'index.html': seite('', kodiert), 'leistungen/index.html': seite('', relativ), 'kontakt/index.html': seite('', fremd) },
+    dateien: { 'videos/Hero Film.mp4': Buffer.alloc(Math.round(2.5 * MB)), 'leistungen/hero.mp4': Buffer.alloc(3 * MB) },
+  });
+  assert.equal(e.fehler, null);
+  assert.ok(e.pause.some((z) => z.includes('`BewegungPause`') && z.includes('ab cw-core#320')), e.pause.join(' | '));
+  assert.ok(!e.pause.some((z) => z.includes('HeroVideo aus cw-core bringt ihn mit')));
+  assert.ok(e.hero.some((z) => /\[hero_video_over_budget\] index\.html: Autoplay-Video \/videos\/Hero%20Film\.mp4: 2\.5 MB/.test(z)), e.hero.join(' | '));
+  assert.ok(e.hero.some((z) => /\[hero_video_over_budget\] leistungen\/index\.html: Autoplay-Video hero\.mp4: 3\.0 MB/.test(z)), e.hero.join(' | '));
+  assert.ok(e.infos.some((z) => z.startsWith('Hero-Video: Größe von 1 ') && z.includes('https://cdn.example.com/h.mp4')), e.infos.join(' | '));
+});
+
+test('Review 5: lokales Skript, das im dist/ fehlt, wird genannt statt still als 0 KB gezählt', async () => {
+  const e = await lauf({ seiten: { 'index.html': seite('<script type="module" src="/_astro/weg.js"></script>', '<p>x</p>') } });
+  assert.equal(e.fehler, null);
+  assert.ok(e.infos.some((z) => z.startsWith('Motion-JS-Budget: 1 lokale(s) Skript(e) nicht im dist/') && z.includes('/_astro/weg.js')), e.infos.join(' | '));
+});

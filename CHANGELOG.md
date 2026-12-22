@@ -48,7 +48,15 @@ auf. Flotte am Live-HTML (483 Seiten, 22 Sites, 22.12.2026): Bewegung ohne Pause
 - `ai-discovery/index.ts`: ein Lauf über alle Seiten im Hook `astro:build:done`, Soft-Warn mit Seitenzählung.
   Neue Optionen `checkBewegungPause`, `checkHeroVideo`, `checkMotionJsBudget` (je Default `true`) und `maxMotionJsKb`
   (Default 15). Kosten: 16 ms je Seite (50 Seiten blitzsicht, 0,8 s).
-- Tests: 16 + 7 + 10 Logikfälle, 5 Verdrahtungsfälle im echten Hook. `tests.yml`: Zählwert 1999 → 2037.
+- Review (`/code-review medium`, 22.12.2026), Fälle, in denen der Guard still blieb: Tailwind-Varianten mit maskiertem
+  Doppelpunkt (`.motion-safe\:animate-marquee`) sind eine Klasse; eine Dauer per `calc()`/`min()`/`max()`/`clamp()` gilt
+  als „Dauer unlesbar“ statt 0 s; Variablen aus `prefers-reduced-motion: reduce` lösen keine normale Regel mehr auf;
+  `@media (hover:hover)` gilt nicht als Besucher-Auslöser; relative Importe aus Inline-Modulen werden gegen die Seite
+  aufgelöst; die Ausnahmen Plausible und Turnstile hängen an Host und Pfad, nicht an einem Wort im Dateinamen.
+  Hero-Video-Quellen werden dekodiert (`%20`) und relativ zur Seite gemessen; nicht messbare Videos und fehlende
+  lokale Skripte nennt das Log. Der Abhilfe-Hinweis nennt `BewegungPause` (cw-core#331) und HeroVideo ab cw-core#320.
+  Bewusst nicht gebaut: Auswertung von `animation-play-state: paused` und ein JS-Parser für Importe (Grenzen im Modulkopf).
+- Tests: 20 + 7 + 12 Logikfälle, 7 Verdrahtungsfälle im echten Hook. `tests.yml`: Zählwert 1999 → 2045.
 
 **Migrations-Hinweis:** Keiner. Nur Warnungen im Build-Log, nie Abbruch. Abschalten je Site über die Optionen.
 

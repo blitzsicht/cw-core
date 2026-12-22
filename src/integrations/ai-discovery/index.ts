@@ -60,7 +60,7 @@ import {
   extractInlineStyles,
 } from './perf-check.js';
 import { bewegungOhnePause, videosAusHtml, lokaleStylesheets } from './bewegung-pause-check.js';
-import { seitenJs, ueberJsBudget, MAX_JS_KB } from './motion-js-budget-check.js';
+import { loesePfad, seitenJs, ueberJsBudget, MAX_JS_KB } from './motion-js-budget-check.js';
 import { checkEmbedConsent } from './embed-consent-check.js';
 import { checkReviewClaims } from './review-claims-check.js';
 import { checkAntwortfrist } from './antwortfrist-check.js';
@@ -4780,11 +4780,19 @@ export default function aiDiscovery<T extends AiDiscoverySiteData>(
         if (options.checkBewegungPause !== false || options.checkHeroVideo !== false || options.checkMotionJsBudget !== false) {
           const seiten = walkHtml(distDir);
           const dateiCache = new Map<string, string | null>();
+          // Pfade aus dem HTML sind URL-kodiert (`Hero%20Film.mp4`), die Datei im dist/ nicht.
+          const dekodiert = (pfad: string): string => {
+            try {
+              return decodeURIComponent(pfad);
+            } catch {
+              return pfad;
+            }
+          };
           const lies = (pfad: string): string | null => {
             if (!dateiCache.has(pfad)) {
               let inhalt: string | null = null;
               try {
-                inhalt = readFileSync(join(distDir, pfad.replace(/^\//, '')), 'utf-8');
+                inhalt = readFileSync(join(distDir, dekodiert(pfad).replace(/^\//, '')), 'utf-8');
               } catch {
                 inhalt = null;
               }
@@ -4792,10 +4800,13 @@ export default function aiDiscovery<T extends AiDiscoverySiteData>(
             }
             return dateiCache.get(pfad) ?? null;
           };
-          const groesse = (src: string | null): number | null => {
-            if (!src || !src.startsWith('/') || src.startsWith('//')) return null;
+          // Relative Quellen löst der Browser gegen die Seite auf; fremde Hosts sind nicht messbar (null).
+          const groesse = (src: string | null, seite: string): number | null => {
+            if (!src || /^(?:[a-z][\w+.-]*:|\/\/)/i.test(src)) return null;
+            const pfad = loesePfad(src.startsWith('/') ? src : `./${src}`, `/${seite}`);
+            if (!pfad) return null;
             try {
-              return statSync(join(distDir, src.split(/[?#]/)[0].replace(/^\//, ''))).size;
+              return statSync(join(distDir, dekodiert(pfad).replace(/^\//, ''))).size;
             } catch {
               return null;
             }
@@ -4819,7 +4830,7 @@ export default function aiDiscovery<T extends AiDiscoverySiteData>(
             if (options.checkHeroVideo !== false) {
               for (const v of videosAusHtml(html)) {
                 videosGesamt++;
-                heroVideos.push({ seite: rel, src: v.src, preload: v.preload, autoplay: v.autoplay, hero: v.hero, sizeBytes: groesse(v.src) });
+                heroVideos.push({ seite: rel, src: v.src, preload: v.preload, autoplay: v.autoplay, hero: v.hero, sizeBytes: groesse(v.src, rel) });
               }
             }
             if (options.checkMotionJsBudget !== false) jsSeiten.push({ seite: rel, messung: seitenJs(html, lies, `/${rel}`) });
@@ -4831,7 +4842,7 @@ export default function aiDiscovery<T extends AiDiscoverySiteData>(
                 `Bewegung ohne Pause: ${pauseBefunde.length} von ${seiten.length} Seite(n) haben Bewegung über 5 s ohne Pause-Steuerung im selben Abschnitt (WCAG 2.2.2).`,
               );
               logger.warn(
-                '  Abhilfe: Pause-Knopf mit `data-bewegung-pause` im selben <section> (HeroVideo aus cw-core bringt ihn mit) oder die Bewegung unter 5 s halten.',
+                '  Abhilfe: Pause-Knopf mit `data-bewegung-pause` im selben <section> (cw-core-Baustein `BewegungPause`; HeroVideo bringt ihn ab cw-core#320 selbst mit) oder die Bewegung unter 5 s halten.',
               );
               for (const b of pauseBefunde.slice(0, 5)) logger.warn(`  ${b.seite}: ${b.funde.map((f) => f.was).join(' · ')}`);
               if (pauseBefunde.length > 5) logger.warn(`  … und ${pauseBefunde.length - 5} weitere Seite(n).`);
@@ -4849,6 +4860,13 @@ export default function aiDiscovery<T extends AiDiscoverySiteData>(
               if (heroIssues.length > 8) logger.warn(`  … und ${heroIssues.length - 8} weitere.`);
             } else if (videosGesamt > 0) {
               logger.info(`Hero-Video: ✓ ${videosGesamt} Video-Vorkommen geprüft, Autoplay/Hero ≤ 2 MB mit preload="none".`);
+            }
+            // Größe nicht messbar (fremder Host, Datei fehlt): nennen statt still durchwinken.
+            const ungemessen = [...new Set(heroVideos.filter((v) => (v.autoplay || v.hero) && v.src && v.sizeBytes === null).map((v) => v.src as string))];
+            if (ungemessen.length > 0) {
+              logger.info(
+                `Hero-Video: Größe von ${ungemessen.length} Autoplay-/Hero-Video(s) nicht gemessen (fremder Host oder nicht im dist/): ${ungemessen.slice(0, 3).join(', ')}${ungemessen.length > 3 ? ' …' : ''}`,
+              );
             }
           }
 
@@ -4870,6 +4888,12 @@ export default function aiDiscovery<T extends AiDiscoverySiteData>(
             if (extern.length > 0) {
               logger.info(
                 `Motion-JS-Budget: ${extern.length} externe(s) Skript(e) nicht gemessen (fremder Host): ${extern.slice(0, 3).join(', ')}${extern.length > 3 ? ' …' : ''}`,
+              );
+            }
+            const fehlend = [...new Set(jsSeiten.flatMap((s) => s.messung.fehlend))];
+            if (fehlend.length > 0) {
+              logger.info(
+                `Motion-JS-Budget: ${fehlend.length} lokale(s) Skript(e) nicht im dist/, nicht gemessen: ${fehlend.slice(0, 3).join(', ')}${fehlend.length > 3 ? ' …' : ''}`,
               );
             }
           }

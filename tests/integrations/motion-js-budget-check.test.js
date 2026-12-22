@@ -137,3 +137,25 @@ test('Schwelle 15 KB: größte Seite der Flotte heute (10,9 KB, zink-baeckerei 2
   assert.deepEqual(ueberJsBudget([{ seite: 'index.html', messung: kb(10.9) }], 10).map((u) => u.kb), [10.9]);
 });
 
+
+// ---- Review cw-core#329 (22.12.2026) ----
+
+test('Review 5: relativer Import aus einem Inline-Modul wird gegen die Seite aufgelöst, nicht gegen die Wurzel', () => {
+  const html = seite('<script type="module">import"./motion.js";</script>');
+  const gross = code(26000, 11);
+  const messung = seitenJs(html, leser({ '/blog/motion.js': gross, '/motion.js': 'var x=1;' }), '/blog/index.html');
+  assert.ok(messung.teile.some((t) => t.quelle === '/blog/motion.js'), JSON.stringify(messung.teile));
+  assert.ok(!messung.teile.some((t) => t.quelle === '/motion.js'));
+  assert.ok(messung.gzipBytes > MAX_JS_KB * 1024);
+});
+
+test('Review 8: Ausnahmen an Host und Pfad verankert; eigene Chunks mit „turnstile“ oder „plausible“ im Namen zählen', () => {
+  assert.equal(ausnahmeFuer('/_astro/TurnstileLazy.abc123.js'), null);
+  assert.equal(ausnahmeFuer('/_astro/plausible-events.abc123.js'), null);
+  // Gegenprobe: die echten Dateien bleiben ausgenommen, auch lokal ausgeliefert.
+  assert.equal(ausnahmeFuer('https://challenges.cloudflare.com/turnstile/v0/api.js'), 'Turnstile');
+  assert.equal(ausnahmeFuer('/vendor/turnstile/api.js'), 'Turnstile');
+  assert.equal(ausnahmeFuer('/js/script.js'), 'Plausible');
+  assert.equal(ausnahmeFuer('/js/script.outbound-links.js'), 'Plausible');
+  assert.equal(ausnahmeFuer('https://plausible.io/js/pa-abc.js'), 'Plausible');
+});

@@ -36,12 +36,21 @@
  *   nicht im `dist/`.
  * - **Turnstile** (`challenges.cloudflare.com`): Spamschutz, lädt cw-core erst bei Interaktion nach.
  * - **Cal-Embed** (`cal.com`): Terminbuchung des Kunden, fremdes Paket, nicht steuerbar.
- * Die Liste greift auch, wenn ein Kunde eine dieser Dateien lokal ausliefert.
+ * Die Liste greift auch, wenn ein Kunde eine dieser Dateien lokal ausliefert. Die Muster sind an Host und
+ * Dateipfad verankert, nicht an ein Wort im Namen: Ein eigener Chunk `TurnstileLazy.abc.js` oder cw-cores
+ * `plausible-events` zählt mit, weil er Code der Seite bündeln kann (Review cw-core#329).
  *
  * ## Grenze: externe Skripte
  *
  * Fremde Hosts (z. B. GSAP vom CDN) liegen nicht im `dist/` und lassen sich zur Build-Zeit nicht messen.
- * Sie landen in `extern` und werden im Log genannt, statt still als 0 KB zu zählen.
+ * Sie landen in `extern` und werden im Log genannt, statt still als 0 KB zu zählen. Ebenso lokale Pfade,
+ * die im `dist/` fehlen (`fehlend`).
+ *
+ * ## Grenze: Importe per Muster
+ *
+ * `statischeImporte` liest den Code per regulärem Ausdruck, ohne Zeichenketten zu erkennen. Ein String mit
+ * `import"./x.js"` darin würde als Import gelesen, wenn die Datei im `dist/` liegt; dann misst der Guard
+ * mehr, nie weniger. Ein JS-Parser wäre dafür zu schwer (Review cw-core#329, bewusst nicht gebaut).
  *
  * @typedef {{ quelle: string, gzipBytes: number }} JsTeil
  * @typedef {{ gzipBytes: number, teile: JsTeil[], ausgenommen: string[], fehlend: string[], extern: string[] }} JsMessung
@@ -55,8 +64,8 @@ export const MAX_JS_KB = 15;
 
 /** Ausgenommene Skripte: Muster gegen `src` bzw. Importpfad. */
 export const AUSNAHMEN = [
-  { name: 'Plausible', muster: /plausible|\/js\/script(?:\.[\w.-]+)?\.js$/i },
-  { name: 'Turnstile', muster: /challenges\.cloudflare\.com|turnstile/i },
+  { name: 'Plausible', muster: /plausible\.io\/|\/js\/(?:script|plausible)(?:\.[\w.-]+)?\.js$/i },
+  { name: 'Turnstile', muster: /challenges\.cloudflare\.com|\/turnstile\/(?:v\d+\/)?api\.js$/i },
   { name: 'Cal-Embed', muster: /(?:^|\/\/|\.)cal\.com\b|\/embed\/embed\.js$/i },
 ];
 
@@ -107,7 +116,8 @@ export function loesePfad(ziel, von) {
  * JavaScript einer Seite messen.
  * @param {string} html
  * @param {(pfad: string) => string | null} lies  liest eine Datei ab Web-Root (`/_astro/x.js`), `null` wenn fehlt
- * @param {string} [seitenPfad='/index.html']  Pfad der Seite ab Web-Root, für relative `src` ohne `/`
+ * @param {string} [seitenPfad='/index.html']  Pfad der Seite ab Web-Root, für relative `src` und relative
+ *   Importe aus Inline-Modulen (der Browser löst beide gegen die Seite auf, nicht gegen die Wurzel)
  * @returns {JsMessung}
  */
 export function seitenJs(html, lies, seitenPfad = '/index.html') {
@@ -166,7 +176,7 @@ export function seitenJs(html, lies, seitenPfad = '/index.html') {
     if (!code.trim()) continue;
     inline.push(code);
     for (const ziel of statischeImporte(code)) {
-      const pfad = loesePfad(ziel, '/');
+      const pfad = loesePfad(ziel, seitenPfad);
       if (pfad) datei(pfad);
     }
   }
