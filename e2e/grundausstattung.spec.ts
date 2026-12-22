@@ -4,7 +4,7 @@
  *
  * Seiten aus examples: /grundausstattung/ (so bekommen es Kunden), /grundausstattung-null/
  * (derselbe Inhalt ohne Bewegung, Messlatte) und /grundausstattung-schwer/ (Hero wartet schon
- * im HTML, also das Verhalten bis v0.203.1).
+ * im HTML, also das Verhalten bis v0.204.0).
  *
  * Gegenbeweis:
  *   - Die Gegenprobe-Seite MUSS den Hero zuerst unsichtbar zeigen und einen späteren LCP haben,
@@ -17,6 +17,12 @@
  *     `[data-motion-wartet]`, Runtime ohne Reduced-Motion-Abfrage, Taste unter Reduced Motion
  *     sichtbar. Jeder Fall macht mindestens einen Test rot; „ohne `zielZeigen` im Klick“ erst
  *     seit dem Test „Klick ohne hashchange“ (vorher fing `hashchange` den Fehler auf).
+ *   - Nach dem Review (cw-core#331) zusätzlich: Klick-Handler wieder in der Bubble-Phase,
+ *     Runtime ohne `revealErreichbar`, Pause-Regel nur in tokens-base statt in der Taste,
+ *     Taste ohne die `scripting: none`-Regel (sichtbar ohne JavaScript). Den Safari-Fall (kein
+ *     `scripting`, Taste fehlte) kann Chromium nicht nachstellen; er steht nur im Code-Kommentar.
+ *   - Weitere Seiten: /grundausstattung-router/ (Astros ClientRouter übernimmt den Klick) und
+ *     /grundausstattung-grenzen/ (Reveal zu hoch oder zu tief für den Beobachter, ohne tokens-base).
  *   - `use.reducedMotion` wirkt hier nicht (cw-core#202), deshalb `page.emulateMedia`.
  */
 import { test, expect, type Page } from '@playwright/test';
@@ -24,6 +30,8 @@ import { test, expect, type Page } from '@playwright/test';
 const GRUND = '/grundausstattung/';
 const NULL = '/grundausstattung-null/';
 const SCHWER = '/grundausstattung-schwer/';
+const ROUTER = '/grundausstattung-router/';
+const GRENZEN = '/grundausstattung-grenzen/';
 
 /** Alle Elemente, die einen Reveal-Vorzustand tragen können. */
 const REVEAL = '[data-motion-reveal], [data-motion-stagger], [data-motion-text-reveal]';
@@ -184,6 +192,30 @@ test('Klick ohne hashchange (Adresse trägt schon #ziel): der Klick-Handler alle
   expect(Math.abs(oben - (await sollOben(page)))).toBeLessThanOrEqual(2);
 });
 
+test('ClientRouter übernimmt den Klick (preventDefault, kein hashchange): das wartende Ziel steht trotzdem richtig', async ({ page }) => {
+  await page.goto(ROUTER);
+  await zweiFrames(page);
+  // Vorbedingungen: Router aktiv, Ziel wartet.
+  await expect(page.locator('meta[name="astro-view-transitions-enabled"]')).toHaveCount(1);
+  expect(await page.evaluate(() => !!document.getElementById('ziel')!.closest('[data-motion-wartet]'))).toBe(true);
+  let hashchange = false;
+  await page.exposeFunction('__hashchange', () => (hashchange = true));
+  await page.evaluate(() => {
+    const w = window as unknown as { __hashchange: () => void; __verhindert: boolean | null };
+    w.__verhindert = null;
+    addEventListener('hashchange', () => w.__hashchange());
+    // Bubble-Phase am window, also nach dem Handler des Routers am document.
+    addEventListener('click', (e) => (w.__verhindert = e.defaultPrevented));
+  });
+  await page.locator('[data-labor="hero"] a[href="#ziel"]').click();
+  await scrollSteht(page);
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => (window as unknown as { __verhindert: boolean | null }).__verhindert), 'Vorbedingung: der Router hat den Klick übernommen').toBe(true);
+  expect(hashchange, 'Vorbedingung: kein hashchange').toBe(false);
+  const oben = await page.evaluate(() => document.getElementById('ziel')!.getBoundingClientRect().top);
+  expect(Math.abs(oben - (await sollOben(page)))).toBeLessThanOrEqual(2);
+});
+
 test('Druck: nichts bleibt unsichtbar (cw-core#259, Punkt 1)', async ({ page }) => {
   await page.goto(GRUND);
   await zweiFrames(page);
@@ -265,6 +297,46 @@ test('Reduced Motion: nichts wartet, die Taste ist weg', async ({ page }) => {
   await zweiFrames(page);
   expect(await page.locator('[data-motion-wartet]').count()).toBe(0);
   await expect(laufband(page).taste).toBeHidden();
+});
+
+test('Grenzfälle: Reveal höher als sechs Bildschirme und Reveal am Seitenende warten nicht, ein gewöhnlicher schon', async ({ page }) => {
+  await page.goto(GRENZEN);
+  await zweiFrames(page);
+  const wartet = (name: string) => page.locator(`[data-labor="${name}"] [data-motion-wartet]`).count();
+  expect(await wartet('normal'), 'Gegenprobe: der gewöhnliche Reveal wartet').toBe(1);
+  expect(await wartet('hoch')).toBe(0);
+  expect(await wartet('ende')).toBe(0);
+  await expect(page.locator('[data-labor="hoch"] [data-motion-reveal]')).toHaveClass(/is-visible/);
+  await expect(page.locator('[data-labor="ende"] [data-motion-reveal]')).toHaveClass(/is-visible/);
+  // Ganz unten angekommen: auch der gewöhnliche ist dann eingeblendet, nichts wartet mehr.
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await page.locator('[data-labor="normal"]').scrollIntoViewIfNeeded();
+  await expect(page.locator('[data-labor="normal"] [data-motion-wartet]')).toHaveCount(0);
+});
+
+test('Pause-Taste wirkt auch ohne tokens-base.css', async ({ page }) => {
+  // Vorbedingung: Die Seite lädt tokens-base wirklich nicht (dessen weiches Scrollen fehlt),
+  // die Laborseite schon.
+  await page.goto(GRUND);
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe('smooth');
+  await page.goto(GRENZEN);
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe('auto');
+  const { taste, spur } = laufband(page);
+  await taste.scrollIntoViewIfNeeded();
+  expect(await spur.evaluate((el) => getComputedStyle(el).animationPlayState)).toBe('running');
+  await taste.click();
+  await expect(taste).toHaveAttribute('aria-pressed', 'true');
+  expect(await spur.evaluate((el) => getComputedStyle(el).animationPlayState)).toBe('paused');
+});
+
+test.describe('ohne JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+  test('keine Pause-Taste (sie täte nichts), das Laufband ist trotzdem da', async ({ page }) => {
+    await page.goto(GRUND);
+    await expect(laufband(page).abschnitt).toHaveCount(1);
+    await expect(laufband(page).taste).toHaveCount(1);
+    await expect(laufband(page).taste).toBeHidden();
+  });
 });
 
 /**

@@ -60,7 +60,7 @@ const REVEAL_SELECTOR = [
  *
  * ## Umgedreht (blitzsicht-ops#1479, 22.12.2026)
  *
- * Bis v0.203.1 stand der Vorzustand an jedem `[data-motion-reveal]` ab dem
+ * Bis v0.204.0 stand der Vorzustand an jedem `[data-motion-reveal]` ab dem
  * ersten Bild, und erst dieses Modul nahm ihn zurück. Weil es nach dem Parsen
  * läuft, war Inhalt im ersten Bildschirm so lange unsichtbar: gedrosselt
  * ~1 s (cw-core#259, Punkt 3), eine einzige Einblendung oben schob den LCP um
@@ -82,6 +82,10 @@ function zeigen(el: Element): void {
   el.classList.add('is-visible');
 }
 
+/** Schwelle und unterer Rand des Reveal-Beobachters. */
+const SCHWELLE = 0.15;
+const RAND_UNTEN = 0.1;
+
 let beobachter: IntersectionObserver | null = null;
 
 function io(): IntersectionObserver {
@@ -94,7 +98,7 @@ function io(): IntersectionObserver {
         }
       });
     },
-    { threshold: 0.15, rootMargin: '0px 0px -10% 0px' },
+    { threshold: SCHWELLE, rootMargin: `0px 0px -${RAND_UNTEN * 100}% 0px` },
   );
   return beobachter;
 }
@@ -137,13 +141,31 @@ function zielZeigen(ziel: Element | null): boolean {
 }
 
 /**
+ * Kann der Beobachter dieses Element je melden? Nicht, wenn es höher als sechs
+ * Bildschirme ist (mehr als 90 % der Höhe passen nie auf einmal hinein, die
+ * Schwelle von 15 % wird nie erreicht) oder so weit unten liegt, dass es auch
+ * ganz heruntergescrollt im unteren Rand von 10 % bleibt. Ein solches Element
+ * bliebe für immer unsichtbar: in Chromium gemessen, 7000 px hoch und 40 px am
+ * Seitenende melden nie, 400 px meldet bei 0,175 (Review cw-core#331, Befund 2).
+ * Der Faktor 1,1 gibt Luft für Rundung; im Zweifel bleibt das Element sichtbar.
+ *
+ * `oben` ist die Lage im Dokument, nicht im Bildschirm.
+ */
+function revealErreichbar(oben: number, hoehe: number, seite: number, bild: number): boolean {
+  if (!(hoehe >= 1)) return false;
+  const sichtbar = Math.min(hoehe, bild * (1 - RAND_UNTEN), seite - bild * RAND_UNTEN - oben);
+  return sichtbar >= hoehe * SCHWELLE * 1.1;
+}
+
+/**
  * Versteckt beim Start, was unterhalb des Bildschirms liegt, und blendet es
  * beim Eintritt ein. Alles andere bekommt sofort `.is-visible`: Kundenseiten
  * hängen eigene Vorzustände daran (blitzsicht `ablaufplan.css`), die blieben
  * sonst stehen.
  *
- * Fehlerrichtung „sichtbar“: Ohne `IntersectionObserver` und unter
- * `prefers-reduced-motion` wartet nichts.
+ * Fehlerrichtung „sichtbar“: Ohne `IntersectionObserver`, unter
+ * `prefers-reduced-motion` und wo der Beobachter nie melden könnte
+ * (`revealErreichbar`) wartet nichts.
  */
 function observeReveals(): void {
   const els = Array.from(document.querySelectorAll<HTMLElement>(REVEAL_SELECTOR));
@@ -154,8 +176,15 @@ function observeReveals(): void {
   const ziel = hashZiel();
 
   // Erst alles lesen, dann schreiben: ein Layout statt eines je Element.
+  const seite = document.documentElement.scrollHeight;
+  const y = window.scrollY;
   const unten = verstecken
-    ? els.map((el) => el.getBoundingClientRect().top >= hoehe && !(ziel && el.contains(ziel)))
+    ? els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return (
+          r.top >= hoehe && !(ziel && el.contains(ziel)) && revealErreichbar(r.top + y, r.height, seite, hoehe)
+        );
+      })
     : els.map(() => false);
 
   els.forEach((el, i) => {
@@ -171,7 +200,12 @@ function observeReveals(): void {
   });
 }
 
-/** Klick auf eine Sprungmarke derselben Seite: Ziel vor dem Sprung zeigen. */
+/**
+ * Klick auf eine Sprungmarke derselben Seite: Ziel vor dem Sprung zeigen.
+ * Läuft in der Capture-Phase (siehe `initMotion`): Astros ClientRouter ruft bei
+ * jedem Link derselben Seite `preventDefault()` auf und springt per
+ * `pushState` + `location.href`, ohne `hashchange` (Review cw-core#331, Befund 1).
+ */
 function onKlick(e: MouseEvent): void {
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   const a = (e.target as Element | null)?.closest?.('a[href*="#"]') as HTMLAnchorElement | null;
@@ -329,6 +363,7 @@ export function initMotion(): void {
   }
   // Nach einem View-Transition-Wechsel steht neues Markup im Dokument.
   document.addEventListener('astro:page-load', run);
-  document.addEventListener('click', onKlick);
+  // Capture: vor dem Klick-Handler von Astros ClientRouter, siehe `onKlick`.
+  document.addEventListener('click', onKlick, true);
   window.addEventListener('hashchange', onHash);
 }

@@ -1,6 +1,7 @@
 ---
 /**
- * BewegungPause — hält jede Bewegung in ihrem Abschnitt an (WCAG 2.2.2).
+ * BewegungPause — hält CSS-Animationen und laufende Videos ihres Abschnitts an
+ * (WCAG 2.2.2).
  *
  *   import BewegungPause from "@cw/core/components/motion/BewegungPause.astro";
  *   <section>
@@ -14,11 +15,20 @@
  *
  * Verhalten und Vertrag: `scripts/bewegung-pause.ts`. Kurz: CSS-Animationen und
  * laufende Videos des Abschnitts halten an, `aria-pressed` sagt den Zustand,
- * die Beschriftung bleibt gleich. Gespeichert wird nichts.
+ * die Beschriftung bleibt gleich. Gespeichert wird nichts. Die Regel, die
+ * anhält, bringt die Taste selbst mit (unten, `is:global`), sie wirkt also auch
+ * auf Seiten ohne `tokens-base.css` (Review cw-core#331, Befund 5).
  *
- * Sichtbar nur mit JavaScript und ohne Reduced Motion, und zwar per CSS
- * (`scripting: enabled`), nicht per Skript: So entsteht beim Laden kein
- * Layoutsprung. Unter Reduced Motion halten die cw-core-Laufbänder schon von
+ * Nicht erfasst: Bewegung aus JavaScript (ParallaxImage folgt dem Scrollen,
+ * CountUp läuft unter 5 s, beides fällt nicht unter 2.2.2) und Videos, die erst
+ * nach dem Drücken starten.
+ *
+ * Sichtbar nur ohne Reduced Motion und nicht ohne JavaScript, und zwar per CSS,
+ * nicht per Skript: So entsteht beim Laden kein Layoutsprung. Gezeigt wird über
+ * `prefers-reduced-motion` allein, versteckt ohne Skript über `scripting: none`:
+ * Ein Browser ohne `scripting` (Safari vor 17) verwirft die ganze Abfrage, und
+ * bei `scripting: enabled` als Bedingung fehlte dort die Taste, während das
+ * Laufband läuft (Review cw-core#331, Befund 3). Unter Reduced Motion halten die cw-core-Laufbänder schon von
  * selbst still, eine Taste ohne Wirkung wäre nur verwirrend.
  *
  * blitzsicht-ops#1479, 22.12.2026.
@@ -65,8 +75,11 @@ const { label = 'Bewegung anhalten', class: className } = Astro.props;
     line-height: 1.2;
     cursor: pointer;
   }
-  @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  @media (prefers-reduced-motion: no-preference) {
     .cw-bewegung-pause { display: inline-flex; }
+  }
+  @media (scripting: none) {
+    .cw-bewegung-pause { display: none; }
   }
   .cw-bewegung-pause:hover { background: var(--color-surface, #f8fafc); }
   .cw-bewegung-pause:focus-visible {
@@ -77,6 +90,19 @@ const { label = 'Bewegung anhalten', class: className } = Astro.props;
   .symbol-weiter { display: none; }
   .cw-bewegung-pause[aria-pressed='true'] .symbol-pause { display: none; }
   .cw-bewegung-pause[aria-pressed='true'] .symbol-weiter { display: block; }
+</style>
+
+<style is:global>
+  /* Hält jede CSS-Animation im angehaltenen Abschnitt an. `!important`, weil
+   * Laufbänder ihre Animation per Kurzschreibweise setzen, und die setzt
+   * `animation-play-state` mit höherer Spezifität (Scope-Attribut) auf
+   * `running` zurück. */
+  [data-bewegung-angehalten],
+  [data-bewegung-angehalten] *,
+  [data-bewegung-angehalten] *::before,
+  [data-bewegung-angehalten] *::after {
+    animation-play-state: paused !important;
+  }
 </style>
 
 <script>

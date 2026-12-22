@@ -72,11 +72,11 @@ const units = splitTextUnits(await Astro.slots.render('default'), { split, start
      derselbe Defekt D1, der auf blitzsicht.com 14 Elemente verschwinden liess.
      Ein Browser, der `scripting` nicht kennt, verwirft den Block und zeigt den
      Text — die richtige Seite, auf der man irren will. */
-  /* Seit blitzsicht-ops#1479 haengen Deckkraft und Versatz an `data-motion-wartet`,
+  /* Seit blitzsicht-ops#1479 hängen Deckkraft und Versatz an `data-motion-wartet`,
      das motion-runtime.ts nur unterhalb des ersten Bildschirms setzt. Eine Headline
      im Hero steht damit ab dem ersten Bild da, statt auf das Skript zu warten.
-     `display: inline-block` bleibt am Element: es aendert den Umbruch, und ein
-     Wechsel beim Einblenden waere ein Layoutsprung. */
+     `display: inline-block` bleibt am Element: es ändert den Umbruch, und ein
+     Wechsel beim Einblenden wäre ein Layoutsprung. */
   @media (min-width: 901px) and (scripting: enabled) {
     .motion-text-reveal :global([data-motion-text-unit]) {
       display: inline-block;

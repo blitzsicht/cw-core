@@ -11,8 +11,9 @@
  *
  * - Die Taste trägt `data-bewegung-pause` und steht im selben `<section>` wie
  *   die Bewegung. Ohne `<section>` gilt der Elternknoten.
- * - Gedrückt setzt sie `data-bewegung-angehalten` am Abschnitt;
- *   `tokens-base.css` hält damit jede CSS-Animation darin an.
+ * - Gedrückt setzt sie `data-bewegung-angehalten` am Abschnitt; die Regel in
+ *   `BewegungPause.astro` (`is:global`) hält damit jede CSS-Animation darin an.
+ *   Bewegung aus JavaScript erfasst sie nicht.
  * - Videos im Abschnitt, die gerade laufen, werden angehalten und beim
  *   Fortsetzen wieder gestartet. Ein Video, das schon stand (eigene Pause von
  *   HeroVideo, zu Ende gelaufen), bleibt stehen.

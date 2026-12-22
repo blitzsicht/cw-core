@@ -256,13 +256,13 @@ h1, h2, h3, h4, h5, h6 {
  *
  * UMGEDREHT SEIT blitzsicht-ops#1479 (22.12.2026)
  * -----------------------------------------------
- * Der Vorzustand haengt nicht mehr am Element, sondern an `[data-motion-wartet]`,
+ * Der Vorzustand hängt nicht mehr am Element, sondern an `[data-motion-wartet]`,
  * und das setzt `motion-runtime.ts` beim Start nur an Elemente UNTERHALB des
  * ersten Bildschirms. Vorher war jeder Reveal ab dem ersten Bild unsichtbar, bis
- * das Skript lief: gedrosselt ~1 s (cw-core#259), +151 ms LCP fuer eine einzige
+ * das Skript lief: gedrosselt ~1 s (cw-core#259), +151 ms LCP für eine einzige
  * Einblendung oben (Probe 3).
  *
- * Bei einem Zustandswechsel gilt der Uebergang des NEUEN Zustands. Deshalb steht
+ * Bei einem Zustandswechsel gilt der Übergang des NEUEN Zustands. Deshalb steht
  * die `transition` am Element (Einblenden animiert) und der Wartezustand hat
  * `transition-property: none`: Das Verstecken beim Start springt, statt unterhalb
  * des Bildschirms 0,6 s lang auszublenden. `none` statt der Kurzschreibweise,
@@ -359,8 +359,8 @@ h1, h2, h3, h4, h5, h6 {
   will-change: auto;
 }
 
-/* Sprungmarke: Ziel und wartende Vorfahren ohne Uebergang zeigen, sonst landet
- * der Sprung 32 px daneben (cw-core#259, Punkt 2). Setzt motion-runtime.ts fuer
+/* Sprungmarke: Ziel und wartende Vorfahren ohne Übergang zeigen, sonst landet
+ * der Sprung 32 px daneben (cw-core#259, Punkt 2). Setzt motion-runtime.ts für
  * zwei Frames. */
 [data-motion-sofort],
 [data-motion-sofort] > *,
@@ -368,8 +368,8 @@ h1, h2, h3, h4, h5, h6 {
   transition: none !important;
 }
 
-/* Druck: Was beim Drucken noch wartet, kaeme sonst als leere Seite heraus
- * (cw-core#259, Punkt 1: /forschung S. 3–4 leer, 321 nicht-weisse Pixel). */
+/* Druck: Was beim Drucken noch wartet, käme sonst als leere Seite heraus
+ * (cw-core#259, Punkt 1: /forschung S. 3–4 leer, 321 nicht-weiße Pixel). */
 @media print {
   [data-motion-reveal],
   [data-motion-stagger] > *,
@@ -378,17 +378,6 @@ h1, h2, h3, h4, h5, h6 {
     transform: none !important;
     transition: none !important;
   }
-}
-
-/* Pause-Baustein (motion/BewegungPause.astro, blitzsicht-ops#1479): haelt jede
- * CSS-Animation im Abschnitt an. `!important`, weil Laufbaender ihre Animation
- * per Kurzschreibweise setzen, und die setzt `animation-play-state` mit hoeherer
- * Spezifitaet (Scope-Attribut) auf `running` zurueck. */
-[data-bewegung-angehalten],
-[data-bewegung-angehalten] *,
-[data-bewegung-angehalten] *::before,
-[data-bewegung-angehalten] *::after {
-  animation-play-state: paused !important;
 }
 
 /* Scroll progress bar utility used by ScrollProgress. */
