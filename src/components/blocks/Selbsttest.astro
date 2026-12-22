@@ -62,7 +62,10 @@ export interface SelbsttestFrage {
   antworten: { text: string; punkte: number }[];
 }
 export interface SelbsttestErgebnis {
-  /** Ab dieser Punktsumme gilt das Ergebnis; das höchste erreichte gewinnt. */
+  /**
+   * Ab dieser Punktsumme gilt das Ergebnis; das höchste erreichte gewinnt. Das kleinste `ab` darf
+   * nicht über der kleinsten möglichen Summe liegen, sonst bricht der Build ab.
+   */
   ab: number;
   titel: string;
   text: string;
@@ -87,6 +90,19 @@ interface Props {
 
 const { fragen, ergebnisse, ueberschrift, einleitung, ereignisse, bewegung = true, id } = Astro.props;
 const sortiert = [...ergebnisse].sort((a, b) => b.ab - a.ab);
+
+// Jede erreichbare Punktsumme braucht ein Ergebnis. Läge die kleinste Summe unter dem kleinsten
+// `ab`, fände das Skript keinen Treffer: leere Karte, Fokus ins Leere, „fertig“ trotzdem gemeldet.
+// Lieber laut im Build als still beim Besucher (Review cw-core#321).
+if (sortiert.length === 0) throw new Error('Selbsttest: `ergebnisse` ist leer, mindestens ein Ergebnis nötig.');
+const kleinsteSumme = fragen.reduce((s, f) => s + Math.min(...f.antworten.map((a) => a.punkte)), 0);
+const kleinstesAb = sortiert[sortiert.length - 1].ab;
+if (kleinsteSumme < kleinstesAb) {
+  throw new Error(
+    `Selbsttest: kleinste mögliche Punktsumme ${kleinsteSumme} liegt unter dem kleinsten \`ab\` ${kleinstesAb}. ` +
+      `Ein Ergebnis mit \`ab: ${kleinsteSumme}\` oder kleiner ergänzen.`,
+  );
+}
 
 // Eindeutiges Präfix je Seitenaufruf: gleiche Radio-`name`s zweier Tests wären EINE Gruppe, die
 // Auswahl im einen löschte die im anderen. Hash der Fragen, bei zwei gleichen Tests ein Zähler

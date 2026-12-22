@@ -162,3 +162,16 @@ test('12. Das Formular trägt `data-cw-form-tracked`: „Weiter“ zählt nicht 
   assert.equal(befund.formViolation, false, 'cta-double-fire-check: submit-Listener ohne Marker');
   assert.equal(befund.violation, false);
 });
+
+test('13. Jede mögliche Punktsumme hat ein Ergebnis, sonst bricht der Build ab (Review #321)', async () => {
+  // Kleinste Summe hier 0 + 0 = 0. Ergebnisse erst ab 1: Wer zweimal „Nein“ wählt, sähe eine leere Karte.
+  await assert.rejects(
+    html({ ergebnisse: [{ ab: 1, titel: 'Etwas', text: 'x' }, { ab: 2, titel: 'Viel', text: 'y' }] }),
+    /Selbsttest: kleinste mögliche Punktsumme 0 liegt unter dem kleinsten `ab` 1/,
+  );
+  await assert.rejects(html({ ergebnisse: [] }), /Selbsttest: `ergebnisse` ist leer/);
+  // Grenzfall: kleinste Summe 2 (nur Antworten mit Punkten), kleinstes `ab` 2 ist gültig.
+  const nurPunkte = [{ text: 'F?', antworten: [{ text: 'A', punkte: 2 }, { text: 'B', punkte: 3 }] }];
+  const h = await html({ fragen: nurPunkte, ergebnisse: [{ ab: 2, titel: 'Zwei', text: 'z' }] });
+  assert.match(h, /data-ab="2"/);
+});
