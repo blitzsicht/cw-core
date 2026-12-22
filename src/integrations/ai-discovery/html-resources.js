@@ -290,6 +290,9 @@ function ressourcenVon(e, file, inline, refs) {
       // <source> in <picture> liefert srcset (Bild), in <video>/<audio> src (Medium).
       for (const u of srcsetUrls(attrs.srcset || '')) push('img-src', u);
       if (attrs.src) push(e.inMedia ? 'media-src' : 'img-src', attrs.src);
+      // HeroVideo setzt die Quelle erst per Skript (blitzsicht-ops#1476); geladen wird sie
+      // trotzdem und unterliegt `media-src`.
+      if (e.inMedia && attrs['data-src']) push('media-src', attrs['data-src']);
       break;
     case 'video':
       push('media-src', attrs.src);

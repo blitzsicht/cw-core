@@ -1,0 +1,40 @@
+---
+/**
+ * HeroVideo mit Probevideo: Grundlage für `e2e/hero-video.spec.ts`.
+ *
+ * Das Probevideo (2 s, 64 × 36, ohne Ton) ist mit ffmpeg aus `testsrc2` erzeugt, als WebM (VP9)
+ * und MP4 (H.264), je unter 5 KB; das Poster ist das erste Bild daraus. Es zeigt nichts, es muss
+ * nur laufen: Die Spec zählt Medienanfragen und Bilder, sie schaut nicht hin.
+ */
+import ExampleLayout from '../layouts/ExampleLayout.astro';
+import HeroVideo from '@cw/core/components/blocks/HeroVideo.astro';
+---
+<ExampleLayout
+  title="HeroVideo — Hintergrundvideo mit Pause"
+  description="Vollbild-Hero mit stummem Schleifenvideo. Lädt erst per Skript und nur ohne „Bewegung reduzieren“; Pause-Knopf, sobald das Video läuft."
+>
+  <div class="example-section">
+    <h2>Probevideo, WebM vor MP4</h2>
+    <HeroVideo
+      videoSrc="/videos/probe-hero.mp4"
+      videoSrcWebm="/videos/probe-hero.webm"
+      poster="/videos/probe-hero-poster.jpg"
+      badge="Beispielbetrieb · seit 2009"
+      headline="Sauberkeit.<br/>Zuverlässigkeit."
+      subtext="Ein kurzer Satz unter der Überschrift, damit der Abschnitt wie ein echter Kopfbereich aussieht."
+      ctaPrimary={{ label: 'Angebot anfragen', href: '#angebot' }}
+      ctaSecondary={{ label: 'Leistungen', href: '#leistungen' }}
+      usps={[{ icon: '✓', title: 'Festpreis' }, { icon: '✓', title: 'Termin in 48 h' }]}
+    />
+  </div>
+
+  <div class="example-section">
+    <h2>Code</h2>
+    <pre>{`<HeroVideo
+  videoSrc="/videos/hero.mp4"
+  videoSrcWebm="/videos/hero.webm"
+  poster="/videos/hero-poster.jpg"
+  headline="…"
+/>`}</pre>
+  </div>
+</ExampleLayout>

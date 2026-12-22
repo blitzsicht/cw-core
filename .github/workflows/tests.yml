@@ -211,13 +211,14 @@ jobs:
       - run: pnpm --dir examples build
 
       # 7 Formular-Tests + 4 ScrollProgress (kein scrollHeight beim Laden, Startwert im Rückfall, 09.11.2026)
-      - name: Formulare absenden und ScrollProgress (11 Tests erwartet)
+      # + 4 HeroVideo (kein Download unter Reduced Motion und ohne JS, Pause per Tastatur, Wechsel zur Laufzeit)
+      - name: Formulare absenden, ScrollProgress und HeroVideo (15 Tests erwartet)
         working-directory: e2e
         run: |
           set -euo pipefail
           pnpm exec playwright test | tee ausgabe.txt
           ANZAHL=$(grep -oE '[0-9]+ passed' ausgabe.txt | grep -oE '[0-9]+' || echo 0)
-          if [ "${ANZAHL:-0}" -ne 11 ]; then
-            echo "::error::Erwartet waren 11 bestandene Tests, gezählt: $ANZAHL"
+          if [ "${ANZAHL:-0}" -ne 15 ]; then
+            echo "::error::Erwartet waren 15 bestandene Tests, gezählt: $ANZAHL"
             exit 1
           fi

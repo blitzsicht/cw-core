@@ -24,6 +24,32 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 
 ## [Unreleased]
 
+- [kunde:sichtbar] Das Hintergrundvideo im Kopfbereich lässt sich anhalten und lädt nicht mehr, wenn auf dem Gerät „Bewegung reduzieren“ eingestellt ist.
+
+**Fix:** HeroVideo: Pause-Knopf, kein Download unter Reduced Motion, Poster als eigenes Bild (cw-core#254)
+
+Kontext: Das Video lief mit `autoplay loop` ohne Möglichkeit zum Anhalten (WCAG 2.2.2: Bewegung über 5 s braucht
+eine Pause). Unter Reduced Motion blendete `display:none` es nur aus; der Browser forderte die Videodatei trotzdem an
+(gemessen: 1 Anfrage). Das Poster hing nur am `<video poster>` und verschwand mit (cw-core#254).
+
+- `src/components/blocks/HeroVideo.astro`:
+  - Poster ist ein eigenes `<img alt="" fetchpriority="high">` hinter dem Video, sichtbar unter Reduced Motion,
+    ohne JavaScript und bis das Video läuft.
+  - Video ohne `autoplay`, `preload="none"`, Quellen als `<source data-src>`. Das Skript setzt sie nur bei
+    `prefers-reduced-motion: no-preference` und startet dann. Unter Reduced Motion geht keine Anfrage raus.
+  - Pause-Knopf (`aria-pressed`, „Hintergrundvideo anhalten“, 44 × 44 px), sichtbar erst bei `playing`.
+    Wechselt die Einstellung zur Laufzeit auf Reduced Motion, hält das Video an und der Knopf verschwindet.
+  - Das Video ist `aria-hidden`; `siteName` bleibt als Prop, hat aber keine Wirkung mehr.
+  - Markup-Vertrag für Guards: `data-hero-video`, `data-hero-video-pause`, `<source data-src>`.
+- `src/integrations/ai-discovery/ai-label-check.js` und `html-resources.js`: `data-src` an `<source>` in
+  `<video>`/`<audio>` zählt für die KI-Kennzeichnung bzw. als `media-src`. Sonst fiele die Videodatei still aus
+  beiden Prüfungen.
+- Tests: `tests/blocks/hero-video.test.js` (7 Fälle), `e2e/hero-video.spec.ts` (4 Fälle, Beispielseite
+  `/hero-video/` mit Probevideo), e2e-Zählung in `tests.yml` 11 → 15.
+
+**Migrations-Hinweis:** Keine Props-Änderung. Verhalten: Ohne JavaScript läuft das Video nicht mehr (vorher
+Autoplay), das Poster steht dann allein.
+
 **Fix:** `buildOutboundUrl()` entfernt Leerraum vorn und hinten, bevor die Kennung angehängt wird (Review cw-core#315)
 
 Kontext: Das Review zu v0.202.0 fand zwei Fälle mit kopierten Werten aus den Daten. Stand ein Leerzeichen am Ende

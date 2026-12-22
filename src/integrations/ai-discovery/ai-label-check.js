@@ -46,7 +46,9 @@ import { resolveBildHerkunft, istKennzeichnungspflichtig, ueberstimmteKennzeichn
  * eine Fundstelle ohne Betrachter, und die Pflicht knüpft am Betrachter an.
  *
  * Erfasst wird darum nur, was am Element hängt: `src`/`srcset` von `<img>` und
- * `<source>`, das `poster` eines `<video>`, und `url()` aus einem `style`-Attribut.
+ * `<source>`, das `data-src` einer `<source>` in `<video>`/`<audio>` (HeroVideo setzt die
+ * Quelle erst per Skript, blitzsicht-ops#1476), das `poster` eines `<video>`, und `url()`
+ * aus einem `style`-Attribut.
  * `<meta property="og:image">` bleibt außen vor — das generierte Vorschaubild trägt
  * sein Badge in den Pixeln (`src/og/ai-label.mjs`), ein DOM-Label gibt es dort nicht.
  *
@@ -67,11 +69,13 @@ export function bilderAusHtml(html) {
   // im Attributwert schnitt das Tag ab, und das KI-Bild fiel samt Pflicht heraus (Review von
   // #292, Befund 1). Bilder in `<noscript>` und `<template>` zählen, in Kommentaren und
   // Script-Strings nicht — die zeigen niemandem etwas.
-  for (const { tag, attrs } of elementeAusHtml(html)) {
+  for (const { tag, attrs, inMedia } of elementeAusHtml(html)) {
 
     if (tag === 'img' || tag === 'source') {
       nimm(attrs.src);
       for (const u of (attrs.srcset || '').split(',')) nimm(u.trim().split(/\s+/)[0]);
+      // Erst das Skript macht daraus `src`: ohne diese Zeile fiele das Video still heraus.
+      if (tag === 'source' && inMedia) nimm(attrs['data-src']);
     } else if (tag === 'video') {
       nimm(attrs.poster);
     }
