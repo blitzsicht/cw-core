@@ -39,13 +39,18 @@ eine Pause). Unter Reduced Motion blendete `display:none` es nur aus; der Browse
     `prefers-reduced-motion: no-preference` und startet dann. Unter Reduced Motion geht keine Anfrage raus.
   - Pause-Knopf (`aria-pressed`, „Hintergrundvideo anhalten“, 44 × 44 px), sichtbar erst bei `playing`.
     Wechselt die Einstellung zur Laufzeit auf Reduced Motion, hält das Video an und der Knopf verschwindet.
+  - Review #320: Der Knopf steht im Markup nach dem Inhalt (Tab erreicht erst die CTAs, dann den Knopf unten
+    rechts). Verschwindet er mit Fokus, geht der Fokus an die Section statt an `<body>`. Der `matchMedia`-Listener
+    löst sich bei `astro:before-swap`, sonst hielt er mit dem ClientRouter jedes alte `<video>` fest. Das Skript
+    fragt per `play()` ohne Quelle, ob es abspielen darf, und setzt die Quellen erst danach: Chromium forderte die
+    Datei mit `load()` trotz `preload="none"` an, auch wenn `play()` danach abgelehnt wurde (gemessen: 1 Anfrage).
   - Das Video ist `aria-hidden`; `siteName` bleibt als Prop, hat aber keine Wirkung mehr.
   - Markup-Vertrag für Guards: `data-hero-video`, `data-hero-video-pause`, `<source data-src>`.
 - `src/integrations/ai-discovery/ai-label-check.js` und `html-resources.js`: `data-src` an `<source>` in
   `<video>`/`<audio>` zählt für die KI-Kennzeichnung bzw. als `media-src`. Sonst fiele die Videodatei still aus
   beiden Prüfungen.
-- Tests: `tests/blocks/hero-video.test.js` (7 Fälle), `e2e/hero-video.spec.ts` (4 Fälle, Beispielseite
-  `/hero-video/` mit Probevideo), e2e-Zählung in `tests.yml` 11 → 15.
+- Tests: `tests/blocks/hero-video.test.js` (7 Fälle), `e2e/hero-video.spec.ts` (7 Fälle, Beispielseite
+  `/hero-video/` mit Probevideo), e2e-Zählung in `tests.yml` 11 → 18.
 
 **Migrations-Hinweis:** Keine Props-Änderung. Verhalten: Ohne JavaScript läuft das Video nicht mehr (vorher
 Autoplay), das Poster steht dann allein.

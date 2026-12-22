@@ -22,8 +22,11 @@
  *   - Ohne JavaScript läuft das Video nicht: Ohne Skript gäbe es keinen Pause-Knopf,
  *     und eine Schleife über 5 s ohne Pause verletzt WCAG 2.2.2.
  *   - Der Pause-Knopf erscheint erst, wenn das Video wirklich läuft (`playing`).
- *     Scheitert `play()` (z. B. Stromsparmodus), bleiben Poster und verborgener Knopf.
- *     Wechselt die Einstellung zur Laufzeit auf Reduced Motion, hält das Video an.
+ *     Das Skript fragt per `play()` ohne Quelle, ob es abspielen darf, und setzt die Quellen erst
+ *     danach: Verweigert der Browser (z. B. Stromsparmodus), geht keine Anfrage raus, Poster und
+ *     verborgener Knopf bleiben. Wechselt die Einstellung zur Laufzeit auf Reduced Motion, hält das
+ *     Video an; hatte der Knopf den Fokus, geht der an die Section. Der Knopf steht im Markup nach
+ *     dem Inhalt, damit Tab ihn in Bildreihenfolge erreicht.
  *
  * Markup-Vertrag (für Guards, die laufende Videos ohne `autoplay` erkennen müssen):
  * `data-hero-video` an der Section, `data-hero-video-pause` am Knopf, `<source data-src>`.
@@ -108,22 +111,6 @@ const {
     {videoSrcWebm && <source data-src={videoSrcWebm} type="video/webm" />}
     <source data-src={videoSrc} type="video/mp4" />
   </video>
-  <button
-    type="button"
-    class="hero-video-pause"
-    aria-pressed="false"
-    aria-label="Hintergrundvideo anhalten"
-    data-hero-video-pause
-    hidden
-  >
-    <svg class="hv-icon hv-icon--pause" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
-      <rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" />
-      <rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" />
-    </svg>
-    <svg class="hv-icon hv-icon--play" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
-      <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor" />
-    </svg>
-  </button>
   <div class="hero-video-overlay" aria-hidden="true"></div>
 
   <div class="hero-video-content">
@@ -151,6 +138,23 @@ const {
       </div>
     )}
   </div>
+  {/* Nach dem Inhalt: Tab erreicht erst die CTAs, dann den Knopf unten rechts (Fokusreihenfolge = Bildreihenfolge). */}
+  <button
+    type="button"
+    class="hero-video-pause"
+    aria-pressed="false"
+    aria-label="Hintergrundvideo anhalten"
+    data-hero-video-pause
+    hidden
+  >
+    <svg class="hv-icon hv-icon--pause" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+      <rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" />
+      <rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" />
+    </svg>
+    <svg class="hv-icon hv-icon--play" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+      <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor" />
+    </svg>
+  </button>
 </section>
 
 <script>
@@ -166,6 +170,10 @@ const {
       if (!video || !knopf) continue;
 
       const ruhe = window.matchMedia(RUHE);
+      // Mit dem ClientRouter lebt das Dokument weiter: Ohne Lösen hielte jeder besuchte Hero über den
+      // `matchMedia`-Listener sein altes `<video>` fest. Ohne ClientRouter feuert das Ereignis nie.
+      const aus = new AbortController();
+      document.addEventListener('astro:before-swap', () => aus.abort(), { once: true });
       const sichtbar = (an: boolean) => {
         video.classList.toggle('is-playing', an);
         knopf.hidden = !an;
@@ -174,11 +182,20 @@ const {
       video.addEventListener('play', () => knopf.setAttribute('aria-pressed', 'false'));
       video.addEventListener('pause', () => knopf.setAttribute('aria-pressed', 'true'));
       // Einstellung zur Laufzeit auf Reduced Motion: sofort Ruhe, kein Neustart beim Zurückwechseln.
-      ruhe.addEventListener('change', (e) => {
-        if (!e.matches) return;
-        video.pause();
-        sichtbar(false);
-      });
+      ruhe.addEventListener(
+        'change',
+        (e) => {
+          if (!e.matches) return;
+          video.pause();
+          // Hat der Knopf den Fokus, fiele der mit `hidden` auf <body>, und Tab begänne oben neu (WCAG 2.4.3).
+          if (document.activeElement === knopf) {
+            wurzel.tabIndex = -1;
+            wurzel.focus({ preventScroll: true });
+          }
+          sichtbar(false);
+        },
+        { signal: aus.signal },
+      );
       if (ruhe.matches) continue;
 
       video.addEventListener('playing', () => sichtbar(true), { once: true });
@@ -186,16 +203,35 @@ const {
         if (video.paused) video.play().catch(() => {});
         else video.pause();
       });
-      for (const quelle of video.querySelectorAll<HTMLSourceElement>('source[data-src]')) {
-        const url = quelle.dataset.src;
-        if (url) quelle.src = url;
-      }
       video.muted = true;
-      video.load();
-      // Verweigert (z. B. Stromsparmodus): Poster bleibt, Knopf bleibt verborgen.
-      video.play().catch(() => {});
+      void darfSpielen(video).then((darf) => {
+        // Verweigert (z. B. Stromsparmodus): keine Anfrage, Poster bleibt, Knopf bleibt verborgen.
+        if (!darf || ruhe.matches || aus.signal.aborted) return;
+        for (const quelle of video.querySelectorAll<HTMLSourceElement>('source[data-src]')) {
+          const url = quelle.dataset.src;
+          if (url) quelle.src = url;
+        }
+        video.load();
+        video.play().catch(() => {});
+      });
     }
   };
+
+  /**
+   * Darf das Video ohne Klick laufen? Erst fragen, dann laden: Chromium fordert die Datei mit `load()` trotz
+   * `preload="none"` an, auch wenn `play()` danach abgelehnt wird (gemessen 22.12.2026, e2e Fall 5).
+   * Ein Browser, der nicht darf, lehnt `play()` sofort mit `NotAllowedError` ab, auch ohne Quelle. Darf er,
+   * bleibt das Versprechen ohne Quelle offen, bis `load()` es mit `AbortError` beendet: Dann entscheidet
+   * der Zeitgeber, der erst nach den Mikroaufgaben läuft, also nach einer sofortigen Ablehnung.
+   */
+  const darfSpielen = (video: HTMLVideoElement) =>
+    Promise.race([
+      video.play().then(
+        () => true,
+        (e: unknown) => !(e instanceof DOMException && e.name === 'NotAllowedError'),
+      ),
+      new Promise<boolean>((fertig) => setTimeout(() => fertig(true), 0)),
+    ]);
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
@@ -266,6 +302,8 @@ const {
   }
   /* `display` oben würde das UA-`[hidden]` sonst überschreiben. */
   .hero-video-pause[hidden] { display: none !important; }
+  /* Fokusziel nur für den Fall oben (Knopf verschwindet mit Fokus), kein Bedienelement: kein Rahmen ums ganze Hero. */
+  .hero-video:focus { outline: none; }
   .hero-video-pause[aria-pressed='false'] .hv-icon--play,
   .hero-video-pause[aria-pressed='true'] .hv-icon--pause { display: none; }
   .hero-video-overlay {
