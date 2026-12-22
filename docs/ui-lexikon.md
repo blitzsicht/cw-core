@@ -157,7 +157,7 @@ und `opacity`, nicht Höhe, Breite oder Position.
 
 | Name | Bedeutung | Stand |
 |---|---|---|
-| accordion | aufklappbare Fragen | ✓ `src/components/blocks/FAQHonest.astro` |
+| accordion | aufklappbare Fragen | ✓ `src/components/blocks/FAQHonest.astro` (klappt weich auf), `src/components/blocks/FAQ.astro` (springt, nur der Pfeil dreht sich) |
 | breadcrumbs | Pfad zur aktuellen Seite | ✓ `src/components/blocks/Breadcrumbs.astro` |
 | table of contents | Sprungliste der Abschnitte | ✓ `src/components/blocks/PageTOC.astro` |
 | sticky CTA | Knopf, der beim Scrollen bleibt | ✓ `src/components/blocks/StickyMobileCTA.astro` |
