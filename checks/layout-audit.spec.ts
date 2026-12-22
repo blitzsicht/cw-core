@@ -13,6 +13,11 @@ const PAGES = seitenAusBuild();
 // Kontrolle wäre ein grüner Lauf auch dann grün, wenn die Messung nie etwas findet —
 // „kann nicht rot werden" ist der teuerste Fehler eines Guards (claim-verification.md).
 test('layout-audit Positivkontrolle', async ({ page }) => {
+  // Einziges Spec in allen drei Projekten: Fehlt Reduced Motion in einem (etwa weil ein Projekt eigene
+  // `contextOptions` setzt und damit die oberen ersetzt), misst layout-befunde Vorzustände (cw-core #202).
+  const reduziert = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+  expect(reduziert, 'prefers-reduced-motion: reduce muss im Browser ankommen (use.contextOptions.reducedMotion)').toBe(true);
+
   await page.setContent(KAPUTT);
   await bereiteVor(page);
   const kaputt = await page.evaluate(layoutBefunde);
