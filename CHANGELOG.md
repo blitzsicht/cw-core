@@ -36,11 +36,17 @@ Live-Startseiten gab es solche Stellen.
 - `checks/a11y-audit.spec.ts`: je Seite Annotation `kontrast-unentscheidbar` und Log mit Anzahl, Grund und zwei
   Beispielen. Nie rot, auch kein Schalter dafür: Emojis bleiben für axe immer unentscheidbar. Neue Gegenprobe im
   selben Lauf: `::before` → 0 Verstöße und 5 × `pseudoContent`, echtes Element → 5 Verstöße.
-- `checks/kontrast-unentscheidbar.test.mjs` (neu, `pnpm test:kontrast`): 6 Fälle zur Zähllogik, läuft im
+- Sichtbar auf der Laufseite: je Seite und Projekt eine Zeile in `GITHUB_STEP_SUMMARY` (nur im ersten Versuch). Der
+  Reporter `github` zeigt Annotationen nicht, und der a11y-Schritt ist in den meisten Kundenrepos `continue-on-error`;
+  ohne die Zeile stünde die Warnung nur im Roh-Log (Review). Beispiel-Selektoren trennen Frame-Stufen mit `→`.
+- `checks/kontrast-unentscheidbar.test.mjs` (neu, `pnpm test:kontrast`): 8 Fälle zur Zähllogik, läuft im
   node:test-Schritt von `tests.yml`.
 - `tests.yml`: Playwright-Zählwert 30 → 32 (Gegenprobe je in mobile und tablet).
 
-**Migrations-Hinweis:** Keiner. Kundenläufe werden nicht röter; neu ist nur die Warnung im Log.
+**Migrations-Hinweis:** Keiner. Die Seitenprüfung wird nicht röter, neu ist nur die Warnung. Die Gegenprobe läuft
+auch in den Kundenläufen mit (wie die formular-kontrast-Fixture) und hängt nur am axe aus `checks/pnpm-lock.yaml`,
+den cw-core-CI und Kundenläufe gleich installieren: grün im cw-core-CI heißt grün beim Kunden. In den 7 Repos mit
+`.github/a11y-blocking` würde sie erst nach einem neuen axe-Stand in cw-core rot, und den fängt der cw-core-CI vorher.
 
 ---
 

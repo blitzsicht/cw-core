@@ -11,7 +11,8 @@ import AxeBuilder from '@axe-core/playwright';
 // dieselbe Lücke wie beim mobile-audit. Siehe tests/seiten.ts.
 import { seitenAusBuild } from './seiten';
 import { formularKontrastBefunde, unterSchwelle, WEISS_AUF_WEISS, LESBAR } from './formular-kontrast.mjs';
-import { unentscheidbareKontraste, kurzfassung, PSEUDO_BLASS, ECHT_BLASS } from './kontrast-unentscheidbar.mjs';
+import { appendFileSync } from 'node:fs';
+import { unentscheidbareKontraste, kurzfassung, zusammenfassungsZeile, PSEUDO_BLASS, ECHT_BLASS } from './kontrast-unentscheidbar.mjs';
 
 const PAGES = seitenAusBuild();
 
@@ -104,6 +105,10 @@ for (const route of PAGES) {
       console.log(`\n[${route}] ${unentscheidbar.anzahl} Kontraststellen für axe unentscheidbar:`);
       for (const e of unentscheidbar.jeGrund) console.log(`  ${e.grund} ${e.anzahl}: ${e.beispiele.join(' | ')}`);
       test.info().annotations.push({ type: 'kontrast-unentscheidbar', description: `${route}: ${kurzfassung(unentscheidbar)}` });
+      // Sichtbar auf der Laufseite: der Reporter `github` zeigt Annotationen nicht, der Schritt ist meist
+      // continue-on-error (Review #327). Nur im ersten Versuch, sonst stünde eine Seite mit Wiederholung doppelt da.
+      const zusammenfassung = process.env.GITHUB_STEP_SUMMARY;
+      if (zusammenfassung && test.info().retry === 0) appendFileSync(zusammenfassung, zusammenfassungsZeile(test.info().project.name, route, unentscheidbar));
     }
 
     expect(critical, `${route}: ${critical.length} critical a11y violations: ${critical.map(v => v.id).join(', ')}`).toHaveLength(0);
@@ -182,6 +187,9 @@ test('formular-kontrast: Fixture weiß-auf-weiß meldet, Fixture lesbar nicht', 
 // bisher). Kippt der erste Fall, hat sich axe geändert und das Gate muss neu kalibriert werden; zählt die
 // Messung nichts, wäre die Warnung oben stumm, ohne dass es jemand merkt.
 // Gemessen 22.12.2026 mit axe-core 4.13.0: ::before 0 Verstöße und 5 × pseudoContent, echtes Element 5 Verstöße.
+// Die Probe läuft auch in den Kundenläufen mit (wie die formular-kontrast-Fixture oben). Sie hängt nur am axe aus
+// checks/pnpm-lock.yaml, den cw-core-CI und Kundenläufe gleich mit --frozen-lockfile installieren: ist sie im
+// cw-core-CI vor dem Tag grün, ist sie es beim Kunden auch. Rot wird sie erst mit einem neuen axe-Stand in cw-core.
 test('kontrast-unentscheidbar: ::before-Hintergrund warnt, echtes Element ist Verstoß', async ({ page }) => {
   const messen = async (html: string) => {
     await page.setContent(html);

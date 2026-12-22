@@ -43,11 +43,13 @@ export function grundVon(knoten) {
 }
 
 /**
- * Selektor eines Knotens als Text; Shadow-DOM-Ziele (verschachtelte Arrays) mit `>>>`.
+ * Selektor eines Knotens als Text. In `target` steht je Frame-Stufe ein Eintrag (`['iframe.karte', 'p']`: Absatz
+ * im iframe), ein verschachteltes Array ist ein Pfad durch Shadow-DOM. Frame-Stufen trennt `→`, Shadow-Grenzen `>>>`.
+ * Ein Leerzeichen zwischen Frame-Stufen sähe aus wie ein Nachfahren-Selektor, der nichts trifft (Review #327).
  * @param {any} knoten
  */
-function selektor(knoten) {
-  return (knoten?.target ?? []).map((t) => (Array.isArray(t) ? t.join(' >>> ') : String(t))).join(' ');
+export function selektor(knoten) {
+  return (knoten?.target ?? []).map((t) => (Array.isArray(t) ? t.join(' >>> ') : String(t))).join(' → ');
 }
 
 /**
@@ -83,11 +85,24 @@ export function kurzfassung(befund) {
   return `${befund.anzahl} (${befund.jeGrund.map((e) => `${e.grund} ${e.anzahl}`).join(', ')})`;
 }
 
+/**
+ * Eine Zeile für die Zusammenfassung des CI-Schritts (`GITHUB_STEP_SUMMARY`). Der Reporter `github` zeigt
+ * Annotationen nicht an, und der a11y-Schritt ist in den meisten Kundenrepos `continue-on-error`: ohne diese Zeile
+ * stünde die Warnung nur im Roh-Log (Review #327). Je Zeile vollständig, weil mehrere Worker parallel anhängen.
+ * @param {string} projekt Playwright-Projekt (mobile, tablet)
+ * @param {string} route
+ * @param {UnentscheidbarBefund} befund
+ */
+export function zusammenfassungsZeile(projekt, route, befund) {
+  return `- ⚠️ Kontrast für axe unentscheidbar · ${projekt} · \`${route}\`: ${kurzfassung(befund)}\n`;
+}
+
 // Gegenprobe im selben Lauf (a11y-audit.spec.ts): derselbe blasse Text (#3a3b55 auf #1d1e3b, rund 1,5:1),
 // einmal auf einem Hintergrund aus `::before`, einmal auf dem Element selbst. axe muss den ersten Fall als
 // unentscheidbar (pseudoContent) melden und den zweiten als Verstoß. Kippt das, hat sich axe geändert, und
 // das Gate muss neu kalibriert werden.
 const ABSAETZE = Array.from({ length: 5 }, (_, i) => `<p>Absatz ${i + 1}: zu blasser Text auf dunklem Grund.</p>`).join('');
+/** @param {string} stil */
 const KOPF = (stil) => `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Kontrastprobe</title><style>
 body { margin: 0; background: #fff; font: 16px/1.5 system-ui, sans-serif; }
 .buehne { position: relative; z-index: 0; padding: 24px; }

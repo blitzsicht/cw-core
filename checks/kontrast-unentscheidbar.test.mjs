@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  unentscheidbareKontraste, grundVon, kurzfassung, GRUND_UNBEKANNT, BEISPIELE_JE_GRUND,
+  unentscheidbareKontraste, grundVon, kurzfassung, selektor, zusammenfassungsZeile, GRUND_UNBEKANNT, BEISPIELE_JE_GRUND,
 } from './kontrast-unentscheidbar.mjs';
 
 /** Knoten, wie axe ihn in `incomplete` liefert: Grund im ersten `any`-Check. */
@@ -77,4 +77,18 @@ test('Verstöße fließen nicht in die Zählung ein', () => {
     incomplete: [],
   };
   assert.equal(unentscheidbareKontraste(ergebnis).anzahl, 0);
+});
+
+test('Review #327: Frame-Stufen getrennt, Shadow-DOM im Frame lesbar', () => {
+  assert.equal(selektor({ target: ['iframe.karte', 'p'] }), 'iframe.karte → p');
+  assert.equal(selektor({ target: ['iframe.buchung', ['cw-widget', '.preis']] }), 'iframe.buchung → cw-widget >>> .preis');
+  assert.equal(selektor({ target: ['main p'] }), 'main p');
+  assert.equal(selektor({}), '');
+});
+
+test('Review #327: Zeile für die Schritt-Zusammenfassung, je Zeile vollständig', () => {
+  const befund = unentscheidbareKontraste({ incomplete: [{ id: 'color-contrast', nodes: [knoten('nonBmp'), knoten('nonBmp'), knoten('bgGradient')] }] });
+  const zeile = zusammenfassungsZeile('mobile', '/leistungen/', befund);
+  assert.equal(zeile, '- ⚠️ Kontrast für axe unentscheidbar · mobile · `/leistungen/`: 3 (nonBmp 2, bgGradient 1)\n');
+  assert.equal(zeile.split('\n').length, 2, 'genau ein Zeilenende, damit parallele Worker keine Zeilen zerreißen');
 });
