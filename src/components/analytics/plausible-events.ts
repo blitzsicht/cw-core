@@ -7,11 +7,11 @@
  * Verwendung in inline `<script>`-Blöcken oder externen Astro-Components:
  *
  * @example
- *   import { trackPlausible } from '@cw/core/components/analytics/plausible-events';
+ *   import { trackPlausible } from '@cw/core/components/analytics/plausible-events.ts';
  *   trackPlausible('CTA Click', { name: 'hero-primary' });
  *
  * @example Default-event-Konstanten
- *   import { PlausibleEvents } from '@cw/core/components/analytics/plausible-events';
+ *   import { PlausibleEvents } from '@cw/core/components/analytics/plausible-events.ts';
  *   trackPlausible(PlausibleEvents.PhoneClick, { location: 'header' });
  */
 
