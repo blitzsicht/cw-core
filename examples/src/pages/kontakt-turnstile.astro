@@ -1,0 +1,18 @@
+---
+/**
+ * Kontaktformular mit Turnstile, Prüfstand für `e2e/turnstile.spec.ts` (cw-core#324).
+ * Der Site-Key ist Cloudflares öffentlicher Testschlüssel (besteht immer). Der Test
+ * ersetzt api.js, es geht nichts an Cloudflare.
+ */
+import ExampleLayout from '../layouts/ExampleLayout.astro';
+import ContactForm from '@cw/core/components/forms/ContactForm.astro';
+---
+<ExampleLayout
+  title="ContactForm mit Turnstile"
+  description="Kontaktformular mit eigenem Endpoint: Name, E-Mail, Nachricht und Bot-Prüfung."
+>
+  <div class="example-section">
+    <h2>Formular formType="contact"</h2>
+    <ContactForm formType="contact" actionUrl="/api/contact" siteName="Beispiel" fallbackEmail="info@example.org" turnstileSiteKey="1x00000000000000000000AA" />
+  </div>
+</ExampleLayout>

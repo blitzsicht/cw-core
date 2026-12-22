@@ -22,6 +22,22 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 
 ---
 
+## v0.203.1 (2026-12-22)
+
+- [kunde] Das Kontaktformular lässt sich nach einer Fehlermeldung erneut absenden, und die Bestätigung ist am Handy sofort zu sehen.
+
+**Fix:** ContactForm: zweiter Versuch nach einem Fehler, Meldung im Bild, kein Zoom am iPhone
+
+Kontext: Review des Formulars auf digital-direkt.com am 22.12.2026. Ein Turnstile-Token gilt für eine Prüfung, nach einer
+Fehlermeldung schickte das Formular ihn trotzdem noch einmal. Jetzt fordert es einen neuen an und wartet vor dem Absenden
+bis zu 8 s auf den ersten, außer Turnstile konnte nicht laden (Werbeblocker). Eine noch nicht mitgeschickte Prüfung bleibt
+erhalten. Die Erfolgsmeldung stand am Handy über dem Bildrand und wird ins Bild geholt. Felder haben auf
+Touch-Geräten 16px Schrift, darunter zoomt iOS hinein. Keine Änderung an Props oder Markup.
+
+**Migrations-Hinweis:** Keiner.
+
+---
+
 ## v0.203.0 (2026-12-22)
 
 - [kunde] Neuer Baustein: ein kurzer Selbsttest mit Fragen, Fortschrittsanzeige und einem Ergebnis, das zur passenden Seite oder Anfrage führt. Antworten werden weder gespeichert noch gesendet.

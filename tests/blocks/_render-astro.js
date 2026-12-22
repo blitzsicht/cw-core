@@ -102,5 +102,8 @@ export function normalize(html) {
     // Versions-Bump die Schnappschüsse (v0.162.0: release/cw-core war rot, weil
     // die Fixture 0.160.0 enthielt und der Kopf schon auf 0.161.0 stand).
     .replace(/(cwCoreVersion = )"\d+\.\d+\.\d+[^"]*"/g, '$1"<VERSION>"')
+    // Fehlermerker im Turnstile-Lader (cw-core#324), jünger als die Schnappschüsse. Sein
+    // Verhalten prüft tests/utils/formular-absenden.test.js am ausgeführten Lader.
+    .replace(/\n *s\.onerror = function \(\) \{ load\.gescheitert = true; \};/g, '')
     .split(ROOT).join('<ROOT>');
 }

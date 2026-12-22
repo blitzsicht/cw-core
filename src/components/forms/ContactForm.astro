@@ -583,6 +583,7 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
             var s = document.createElement('script');
             s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
             s.async = true;
+            s.onerror = function () { load.gescheitert = true; };
             document.head.appendChild(s);
           });
         var el = document.querySelector('.cf-turnstile');
@@ -614,6 +615,7 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
 <script>
   import { track } from '../../utils/analytics/track';
   import { honeypotGefuellt, submitMeldung } from '../../utils/forms/submit-meldung.js';
+  import { aufTokenWarten, insBildHolen, tokenErneuern } from '../../utils/forms/absenden.js';
 
   // Ad-Attribution: aktuelle URL-Parameter cookielos persistieren (Standalone-Fall:
   // Formular direkt auf einer ?gclid-Landing, ohne dass PlausibleEvents zuvor lief).
@@ -695,8 +697,18 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
       // gemeldet wird er als `Form Bot`, nicht als Conversion (blitzsicht-ops#968).
       const bot = honeypotGefuellt(new FormData(form));
 
+      let gesendeterToken = '';
+      // Von den Inline-Ladern (hier und TurnstilePreClearance) und von api.js gesetzt.
+      const ts = window as unknown as {
+        __cwTsLoad?: { gescheitert?: boolean };
+        turnstile?: { reset(w: Element): void };
+      };
+
       try {
+        // Erst danach die Felder lesen: der Token steht in einem Feld, das Turnstile befüllt.
+        await aufTokenWarten(form, { gescheitert: () => ts.__cwTsLoad?.gescheitert === true });
         const data = new FormData(form);
+        gesendeterToken = String(data.get('cf-turnstile-response') ?? '');
         const submitUrl = form.dataset.submitUrl ?? 'https://api.web3forms.com/submit';
         const isCustomEndpoint = !!form.dataset.submitUrl && !submitUrl.includes('web3forms.com');
 
@@ -717,7 +729,10 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
         const json = await res.json() as { success?: boolean; ok?: boolean; message?: string; error?: string };
         if (json.success || json.ok) {
           (form as HTMLElement).hidden = true;
-          if (success) success.hidden = false;
+          if (success) {
+            success.hidden = false;
+            insBildHolen(success, window.innerHeight);
+          }
           formSubmitted = true;
           const m = submitMeldung(true, bot);
           track(m.event, { type: formType, status: m.status });
@@ -736,7 +751,11 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
         if (btn) { btn.disabled = false; }
         if (btnLabel) btnLabel.hidden = false;
         if (btnLoading) btnLoading.hidden = true;
-        if (error) error.hidden = false;
+        if (error) {
+          error.hidden = false;
+          insBildHolen(error, window.innerHeight);
+        }
+        tokenErneuern(form, ts.turnstile, gesendeterToken);
         delete form.dataset.submitting;
         const m = submitMeldung(false, bot);
         track(m.event, { type: formType, status: m.status });
@@ -794,6 +813,13 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
   }
 
   .contact-form textarea { resize: vertical; }
+
+  /* iOS zoomt beim Antippen in jedes Feld unter 16px Schrift hinein und nicht zurück. */
+  @media (pointer: coarse) {
+    .contact-form input,
+    .contact-form textarea,
+    .contact-form select { font-size: 1rem; }
+  }
 
   /* Hinweiszeile unter/zwischen Feldern (formType="empfehlung"). */
   .contact-form .form-hint {
