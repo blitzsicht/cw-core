@@ -17,10 +17,18 @@ export declare const VIDEO_EREIGNISSE: Readonly<{
 }>;
 
 /** Media-Events, auf die der Handler hört. Sie blubbern nicht: Bindung nur in der Capture-Phase. */
-export declare const MEDIEN_EREIGNISSE: readonly ['play', 'timeupdate', 'ended'];
+export declare const MEDIEN_EREIGNISSE: readonly ['playing', 'timeupdate', 'ended'];
+
+/** Ab diesem gespielten Anteil zählt die Halbzeit. */
+export declare const ANTEIL_HALBZEIT: number;
+/** Ab diesem gespielten Anteil zählt `ended` als gesehen. */
+export declare const ANTEIL_ENDE: number;
+
+/** Wirklich gespielter Anteil der Laufzeit (0 bis 1) aus `video.played`; Springen zählt nicht. */
+export declare function gespielterAnteil(el: Pick<HTMLMediaElement, 'duration' | 'played'>): number;
 
 /**
- * Handler für `play`, `timeupdate` und `ended`. Zählt nur Elemente mit `data-video-zaehlen`,
+ * Handler für `playing`, `timeupdate` und `ended`. Zählt nur Elemente mit `data-video-zaehlen`,
  * jede Art höchstens einmal je Element (Zustand in einer `WeakMap`).
  */
 export declare function erstelleVideoZaehler(track: VideoTrack): (e: Event) => void;

@@ -4,11 +4,15 @@
  *
  * Drei Ereignisse je Video-Element, jedes höchstens einmal pro Seitenaufruf, mit der Prop
  * `{ video: <title> }`:
- *   - „Video Play“ beim ersten `play`,
- *   - „Video Halbzeit“, sobald bei `timeupdate` `currentTime / duration >= 0.5` gilt
- *     (nichts, solange `duration` NaN, 0, negativ oder Infinity ist, etwa vor den Metadaten
- *     oder bei einem Livestream),
- *   - „Video Ende“ bei `ended`.
+ *   - „Video Play“ beim ersten `playing`, also wenn das Bild wirklich läuft. `play` feuert schon
+ *     beim Klick, auch wenn die Datei fehlt oder nicht abspielbar ist (`preload="none"`),
+ *   - „Video Halbzeit“, sobald mindestens die Hälfte der Laufzeit gespielt wurde,
+ *   - „Video Ende“ bei `ended`, wenn mindestens 90 % der Laufzeit gespielt wurden.
+ *
+ * Gemessen wird die gespielte Zeit aus `video.played`, nicht die Abspielposition: Wer den Regler
+ * ans Ende zieht, löst `timeupdate` und `ended` aus, hat aber nichts gesehen. Der Browser führt in
+ * `played` nur Abschnitte, die wirklich liefen, und zählt Wiederholtes nicht doppelt. Solange
+ * `duration` NaN, 0, negativ oder Infinity ist (vor den Metadaten, Livestream), zählt nichts davon.
  *
  * Gezählt werden nur Elemente mit `data-video-zaehlen`; den Namen liefert `data-video-name`.
  * Der Zustand je Element liegt in einer `WeakMap`: Ein erneutes Abspielen zählt nicht noch
@@ -29,7 +33,12 @@ export const VIDEO_EREIGNISSE = Object.freeze({
 });
 
 /** Media-Events, auf die der Handler hört. Sie blubbern nicht: Bindung nur in der Capture-Phase. */
-export const MEDIEN_EREIGNISSE = Object.freeze(/** @type {const} */ (['play', 'timeupdate', 'ended']));
+export const MEDIEN_EREIGNISSE = Object.freeze(/** @type {const} */ (['playing', 'timeupdate', 'ended']));
+
+/** Ab diesem gespielten Anteil zählt die Halbzeit. */
+export const ANTEIL_HALBZEIT = 0.5;
+/** Ab diesem gespielten Anteil zählt `ended` als gesehen. Unter 1, weil Browser am Anfang und Ende Bruchteile auslassen. */
+export const ANTEIL_ENDE = 0.9;
 
 /** Marke am Ziel (meist `document`): Symbol aus der globalen Registry, gilt also auch über zwei Kopien des Moduls hinweg. */
 const GEBUNDEN = Symbol.for('@cw/core/video-zaehlen');
@@ -37,8 +46,22 @@ const GEBUNDEN = Symbol.for('@cw/core/video-zaehlen');
 /**
  * @typedef {(event: string, props: { video: string }) => void} VideoTrack
  * @typedef {{ play: boolean, halbzeit: boolean, ende: boolean }} Stand
- * @typedef {{ hasAttribute(name: string): boolean, getAttribute(name: string): string | null, currentTime?: number, duration?: number }} VideoArtig
+ * @typedef {{ hasAttribute(name: string): boolean, getAttribute(name: string): string | null, duration?: number, played?: { length: number, start(i: number): number, end(i: number): number } }} VideoArtig
  */
+
+/**
+ * Wirklich gespielter Anteil der Laufzeit, 0 bis 1. 0, solange die Laufzeit nicht feststeht.
+ * @param {VideoArtig} el
+ * @returns {number}
+ */
+export function gespielterAnteil(el) {
+  const dauer = Number(el.duration);
+  const abschnitte = el.played;
+  if (!Number.isFinite(dauer) || dauer <= 0 || !abschnitte) return 0;
+  let summe = 0;
+  for (let i = 0; i < abschnitte.length; i += 1) summe += abschnitte.end(i) - abschnitte.start(i);
+  return Math.min(summe / dauer, 1);
+}
 
 /**
  * Welche Meldung gehört zu diesem Ereignis? `null` heißt: keine.
@@ -47,17 +70,14 @@ const GEBUNDEN = Symbol.for('@cw/core/video-zaehlen');
  * @returns {keyof Stand | null}
  */
 function art(typ, el) {
-  if (typ === 'play') return 'play';
-  if (typ === 'ended') return 'ende';
-  if (typ !== 'timeupdate') return null;
-  const dauer = Number(el.duration);
-  const stelle = Number(el.currentTime);
-  if (!Number.isFinite(dauer) || dauer <= 0) return null;
-  return stelle / dauer >= 0.5 ? 'halbzeit' : null;
+  if (typ === 'playing') return 'play';
+  if (typ === 'ended') return gespielterAnteil(el) >= ANTEIL_ENDE ? 'ende' : null;
+  if (typ === 'timeupdate') return gespielterAnteil(el) >= ANTEIL_HALBZEIT ? 'halbzeit' : null;
+  return null;
 }
 
 /**
- * Handler für `play`, `timeupdate` und `ended`. Merkt sich je Element, was schon gemeldet ist.
+ * Handler für `playing`, `timeupdate` und `ended`. Merkt sich je Element, was schon gemeldet ist.
  * @param {VideoTrack} track z. B. `trackPlausible`
  * @returns {(e: Event) => void}
  */

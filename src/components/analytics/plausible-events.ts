@@ -41,11 +41,11 @@ export const PlausibleEvents = {
   SelbsttestGestartet: 'Selbsttest gestartet',
   /** Selbsttest-Baustein: Ergebnis erscheint. Nur Name, nie Props (kein Ergebnis, keine Punkte). Optional-Goal. */
   SelbsttestFertig: 'Selbsttest fertig',
-  /** VideoClip mit `zaehlen`: erstes `play` je Video und Seitenaufruf. Prop `video` = Titel. Optional-Goal. */
+  /** VideoClip mit `zaehlen`: Bild läuft zum ersten Mal (`playing`), einmal je Video und Seitenaufruf. Prop `video` = Titel. Optional-Goal. */
   VideoPlay: 'Video Play',
-  /** VideoClip mit `zaehlen`: Hälfte erreicht (`currentTime / duration >= 0.5`), einmal je Video und Seitenaufruf. Prop `video` = Titel. Optional-Goal. */
+  /** VideoClip mit `zaehlen`: Hälfte der Laufzeit gespielt (`video.played`, Vorspulen zählt nicht), einmal je Video und Seitenaufruf. Prop `video` = Titel. Optional-Goal. */
   VideoHalbzeit: 'Video Halbzeit',
-  /** VideoClip mit `zaehlen`: `ended`, einmal je Video und Seitenaufruf. Prop `video` = Titel. Optional-Goal. */
+  /** VideoClip mit `zaehlen`: Schluss erreicht und mindestens 90 % gespielt, einmal je Video und Seitenaufruf. Prop `video` = Titel. Optional-Goal. */
   VideoEnde: 'Video Ende',
 } as const;
 

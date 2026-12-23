@@ -66,9 +66,9 @@ export const OPTIONAL_GOALS = [
   { type: 'event', value: 'Referral Share',      note: 'Empfehlungsseite: Link geteilt (Prop `kanal`: whatsapp | mail | link) — kein Kontakt, zählt deshalb nicht als WhatsApp/Email Click' },
   { type: 'event', value: 'Selbsttest gestartet', note: 'Selbsttest-Baustein: erstes gültiges „Weiter“, einmal je Seitenaufruf (keine Props, nie Antworten). Nur wenn die Seite `ereignisse` setzt' },
   { type: 'event', value: 'Selbsttest fertig',    note: 'Selbsttest-Baustein: Ergebnis erscheint, einmal je Seitenaufruf (keine Props, nie Antworten oder Ergebnis). Nur wenn die Seite `ereignisse` setzt' },
-  { type: 'event', value: 'Video Play',           note: 'VideoClip/VideoEmbed (src) mit `zaehlen`: erstes Abspielen, einmal je Video und Seitenaufruf (Prop `video` = Titel). Die YouTube-Facade von VideoEmbed meldet denselben Namen mit Prop `id`' },
-  { type: 'event', value: 'Video Halbzeit',       note: 'VideoClip/VideoEmbed (src) mit `zaehlen`: Hälfte erreicht, einmal je Video und Seitenaufruf (Prop `video` = Titel)' },
-  { type: 'event', value: 'Video Ende',           note: 'VideoClip/VideoEmbed (src) mit `zaehlen`: bis zum Ende gesehen, einmal je Video und Seitenaufruf (Prop `video` = Titel)' },
+  { type: 'event', value: 'Video Play',           note: 'VideoClip/VideoEmbed (src) mit `zaehlen`: Bild läuft zum ersten Mal, einmal je Video und Seitenaufruf (Prop `video` = Titel). Die YouTube-Facade von VideoEmbed meldet denselben Namen mit Prop `id`, aber nie Halbzeit oder Ende: Quoten nur mit Filter auf die Prop `video` rechnen' },
+  { type: 'event', value: 'Video Halbzeit',       note: 'VideoClip/VideoEmbed (src) mit `zaehlen`: Hälfte der Laufzeit gespielt (Vorspulen zählt nicht), einmal je Video und Seitenaufruf (Prop `video` = Titel)' },
+  { type: 'event', value: 'Video Ende',           note: 'VideoClip/VideoEmbed (src) mit `zaehlen`: Schluss erreicht und mindestens 90 % gespielt, einmal je Video und Seitenaufruf (Prop `video` = Titel)' },
 ];
 
 /**
