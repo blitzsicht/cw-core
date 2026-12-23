@@ -55,10 +55,12 @@ function gewinner(css, token) {
 }
 
 const MARKE = ['--h2-size', '--ecke', '--knopf-ecke', '--linie', '--hover-schatten'];
+// Färben ganze Flächen und werden bewusst nicht verankert, siehe tokens-base.css. Umstellen ist eine eigene Entscheidung.
+const FLAECHEN = ['footer-bg', 'header-bg', 'header-bg-mobile', 'hero-gradient-end', 'primary-dark', 'primary-light'].map((f) => `--color-${f}`);
 // Aus den Bausteinen gelesen statt aufgezählt: Eine neue Farbe ohne Eintrag in gestaltung.css wird rot.
 const FARBEN = [...new Set(['src/components', 'src/layouts'].flatMap((o) =>
   readdirSync(o, { recursive: true, encoding: 'utf8' }).filter((n) => n.endsWith('.astro')).flatMap((n) =>
-    [...readFileSync(`${o}/${n}`, 'utf8').matchAll(/var\((--(?:color|font)-[a-z0-9-]+)/g)].map((m) => m[1]))))];
+    [...readFileSync(`${o}/${n}`, 'utf8').matchAll(/var\((--(?:color|font)-[a-z0-9-]+)/g)].map((m) => m[1]))))].filter((f) => !FLAECHEN.includes(f));
 
 test('Standardwerte kommen an und sind die, gegen die der Wächter misst', async () => {
   const css = await bauen('');
@@ -80,4 +82,9 @@ test('Gegenprobe: Tailwind wirft einen unbenutzten @theme-Wert wirklich weg', as
 
 test('Gegenprobe: ein Standard ohne Schicht schlüge den Kunden', async () => {
   assert.equal(gewinner(await bauen('@theme { --ecke: 7px; } :where(:root) { --ecke: 1px; }'), '--ecke'), '1px');
+});
+
+test('Flächenfarben bleiben unverankert: 1.0 färbt keine Fußzeile und keine Kopfzeile um', async () => {
+  const css = await bauen(`@theme { ${FLAECHEN.map((f) => `${f}: 7px;`).join(' ')} }`);
+  assert.deepEqual(FLAECHEN.filter((f) => css.includes(`${f}: 7px`)), []);
 });

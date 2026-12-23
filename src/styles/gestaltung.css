@@ -130,7 +130,9 @@ h2 > :is(b, strong) { font-weight: var(--section-heading-em-weight, 900); }
 /* ── Rollenfarben, die nur Bausteine lesen ────────────────────────────────────
  * Tailwind lässt einen @theme-Wert weg, den kein CSS liest, das es selbst verarbeitet. Dann gewinnt im Baustein der Ersatzwert,
  * und die Seite zeigt eine fremde Farbe (cw-core#83). Diese Regel trifft kein Element, sie hält die Werte nur im CSS.
- * Neue Farbe in einem Baustein: hier eintragen, tests/gestaltung/tokens.test.js verlangt es. */
+ * Neue Farbe in einem Baustein: hier eintragen, tests/gestaltung/tokens.test.js verlangt es.
+ * NICHT hier: --color-footer-bg, -header-bg(-mobile), -hero-gradient-end, -primary-dark, -primary-light. Sie färben ganze
+ * Flächen und würden bei Kunden, die sie bisher verlieren, Fußzeile oder Kopfzeile umfärben (Begründung: tokens-base.css). */
 .cw-tokens-behalten {
   --cw-gelesen:
     var(--color-accent-foreground)
@@ -139,20 +141,14 @@ h2 > :is(b, strong) { font-weight: var(--section-heading-em-weight, 900); }
     var(--color-bg-surface)
     var(--color-border)
     var(--color-danger)
-    var(--color-footer-bg)
     var(--color-footer-credit-link)
     var(--color-footer-text-bottom)
     var(--color-footer-text-muted)
-    var(--color-header-bg)
-    var(--color-header-bg-mobile)
     var(--color-header-line)
     var(--color-header-line-strong)
     var(--color-header-link)
     var(--color-header-text)
-    var(--color-hero-gradient-end)
     var(--color-muted-dark)
-    var(--color-primary-dark)
-    var(--color-primary-light)
     var(--color-primary-text)
     var(--color-surface)
     var(--color-surface-elevated)
