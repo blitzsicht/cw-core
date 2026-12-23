@@ -1,0 +1,27 @@
+---
+/**
+ * Zwei Add-on-Sektionen auf einer Seite: Der Filter der einen darf die Karten der anderen
+ * nicht anfassen. Bis v0.204.0 sammelte das Skript alle Knöpfe und Karten der ganzen Seite.
+ * Geprüft von `e2e/faq-filter.spec.ts`.
+ */
+import ExampleLayout from '../layouts/ExampleLayout.astro';
+import AddOnsSection, { type AddOnItem } from '@cw/core/components/blocks/AddOnsSection.astro';
+
+const erste: AddOnItem[] = [
+  { slug: 'termin', name: 'Termin-Buchung', description: 'Online-Termine im Starter-Paket.', price: '29 €', priceModel: 'monthly', category: 'booking' },
+  { slug: 'artikel', name: 'Blog-Artikel', description: 'Ein Artikel mit Bild.', price: '80 €', priceModel: 'one-time', category: 'content' },
+  { slug: 'artikel-5', name: 'Blog-Bündel', description: 'Fünf Artikel.', price: '350 €', priceModel: 'tiered', category: 'content' },
+  { slug: 'standort', name: 'Weiterer Standort', description: 'Eigene Ortsseite.', price: '200 €', priceModel: 'one-time', category: 'seo' },
+];
+const zweite: AddOnItem[] = [
+  { slug: 'avv', name: 'Vertragsprüfung', description: 'Durch die Partner-Kanzlei.', price: '150 €', priceModel: 'one-time', category: 'legal' },
+  { slug: 'umzug', name: 'Umzug der alten Seite', description: 'Mit Weiterleitungen.', price: 'ab 490 €', priceModel: 'tiered', category: 'support' },
+];
+---
+<ExampleLayout
+  title="AddOnsSection: Filter"
+  description="Filterknöpfe mit gemeldetem Zustand (aria-pressed), je Sektion unabhängig."
+>
+  <div id="sektion-1"><AddOnsSection items={erste} heading="Zusatzleistungen" subheading="Vier Einträge, drei Themen." /></div>
+  <div id="sektion-2"><AddOnsSection id="addons-2" items={zweite} heading="Weitere Leistungen" subheading="Zwei Einträge, zwei Themen." /></div>
+</ExampleLayout>

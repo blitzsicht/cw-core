@@ -13,6 +13,7 @@
  *   <FAQ items={siteData.faqs} />
  */
 import { linkifyPhones } from '../../utils/text/linkify-phones';
+import '../../styles/aufklappen.css';
 
 export interface FAQItem {
   /** Question text. */
@@ -77,7 +78,7 @@ const faqSchema = items.length > 0
 
     <div class="faq-list">
       {items.map((item) => (
-        <details class="faq-item" name="faq">
+        <details class="faq-item" name="faq" data-aufklappen>
           <summary>
             {showQuestionIcon && (
               <svg class="faq-frage-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" focusable="false">
@@ -91,7 +92,9 @@ const faqSchema = items.length > 0
               <polyline points="6 9 12 15 18 9"/>
             </svg>
           </summary>
-          <div class="faq-answer" set:html={linkifyPhones(item.a)} />
+          <div class="aufklappen-rahmen">
+            <div class="faq-answer" set:html={linkifyPhones(item.a)} />
+          </div>
         </details>
       ))}
     </div>
