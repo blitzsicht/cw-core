@@ -130,11 +130,11 @@ test('Rettungsmeldung: kein Text endet mitten im Escape, und die ganze Nachricht
     const r = await lauf({ resend: () => antwort(422), body: { name: 'E'.repeat(l - 300), company: '-'.repeat(80), message: '-'.repeat(l) } });
     assert.equal(/(^|[^\\])(\\\\)*\\$/.test(r.telegram[0].text), false, `Länge ${l}`);
   }
-  // Bis an die Obergrenze: Rettungsmeldung (4000) und normale Meldung (1024), beide Paritäten.
-  for (const l of [1, 2]) for (const status of [200, 422]) {
-    const r = await lauf({ resend: () => antwort(status), body: { name: 'E'.repeat(l), company: '-'.repeat(400), message: '-'.repeat(3000) } });
-    assert.ok(r.telegram[0].text.length >= (status === 200 ? 1023 : 3999), 'Obergrenze erreicht');
-    assert.equal(/(^|[^\\])(\\\\)*\\$/.test(r.telegram[0].text), false, `Status ${status}, Versatz ${l}`);
+  // Bis an die Obergrenze der normalen Meldung (1024), beide Paritäten.
+  for (const l of [1, 2]) {
+    const r = await lauf({ body: { name: 'E'.repeat(l), company: '-'.repeat(400), message: '-'.repeat(3000) } });
+    assert.ok(r.telegram[0].text.length >= 1023, 'Obergrenze erreicht');
+    assert.equal(/(^|[^\\])(\\\\)*\\$/.test(r.telegram[0].text), false, `Versatz ${l}`);
   }
   const lang = await lauf({ resend: () => antwort(422), body: { message: `${'Wort '.repeat(300)}ENDE` } });
   assert.match(lang.telegram[0].text, /ENDE/);
@@ -330,7 +330,33 @@ test('Bot-Schutz gestört: die Meldung ist auch bei einer Absage vor der Antwort
     assert.ok(r.gemeldetVorAntwort >= 1, JSON.stringify(body));
   }
   const spam = await lauf({ siteverify: GESTOERT, body: { message: 'casino' } });
-  assert.deepEqual(spam.glitchtip, ['contact-turnstile-gestoert:invalid-input-secret', 'contact-drop:spam:keyword']);
+  assert.deepEqual(spam.glitchtip, ['contact-turnstile-gestoert:invalid-input-secret']);
+});
+
+test('Bot-Schutz gestört und Spamverdacht → kommt mit Vermerk an, Cloudflare nur einmal gefragt', async () => {
+  for (const body of [{ message: 'https://a.example https://b.example' }, { url_honey: 'x' }]) {
+    let fragen = 0;
+    const r = await lauf({ siteverify: () => { fragen += 1; return GESTOERT(); }, body });
+    assert.deepEqual([r.status, r.resend.length, fragen], [200, 1, 1], JSON.stringify(body));
+    assert.match(r.resend[0].subject, /^\[Spamverdacht\] /);
+    assert.deepEqual(r.glitchtip, ['contact-turnstile-gestoert:invalid-input-secret']);
+  }
+});
+
+test('Rettungsmeldung: lange Zusatzfelder kommen vollständig an, in mehreren Teilen', async () => {
+  const config = { extraFields: ['a', 'b', 'c'] };
+  const body = { message: `${'.'.repeat(2900)}M-ENDE`, a: `${'a'.repeat(1900)}A-ENDE`, b: `${'b'.repeat(1900)}B-ENDE`, c: `${'c'.repeat(1900)}C-ENDE` };
+  const r = await lauf({ config, resend: () => antwort(422), body });
+  assert.ok(r.telegram.length > 1);
+  assert.ok(r.telegram.every((t) => t.text.length <= 4096 && !t.parse_mode));
+  const alles = r.telegram.map((t) => t.text.replace(/^\(\d+\/\d+\) /, '')).join('');
+  for (const m of ['M-ENDE', 'A-ENDE', 'B-ENDE', 'C-ENDE', 'eva@example.org']) assert.ok(alles.includes(m), m);
+});
+
+test('Telegram antwortet immer langsam mit Fehler → nach 5 s ist Schluss', async () => {
+  const start = Date.now();
+  await lauf({ telegram: (_n) => new Promise((f) => { setTimeout(() => f(antwort(_n < 2 ? 429 : 400)), 2_300); }) });
+  assert.ok(Date.now() - start < 5_800, `${Date.now() - start} ms`);
 });
 
 test('gleicher Vorgang: auch die Bestätigung trägt denselben Schlüssel, geänderter Text einen neuen', async () => {
@@ -371,7 +397,7 @@ test('Rettungsmeldung: Zusatzfelder drin, volle Länge, kein halbes Emoji, keine
   assert.match(r.glitchtip.join(), /<adresse>/);
   for (const versatz of [0, 1]) for (const resend of [kaputt, () => antwort(200)]) {
     const e = await lauf({ resend, body: { message: 'x'.repeat(versatz) + '😀'.repeat(2500) } });
-    assert.ok(e.telegram[0].text.isWellFormed(), `Versatz ${versatz}`);
+    for (const t of e.telegram) assert.ok(t.text.isWellFormed() && t.text.length <= 4096, `Versatz ${versatz}`);
   }
   assert.doesNotMatch((await lauf({ config, body: { paket: 'Business' } })).telegram[0].text, /Business/, 'im Normalfall wie bisher');
 });

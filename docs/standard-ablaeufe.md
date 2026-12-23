@@ -17,7 +17,7 @@ Quellen: `src/components/forms/ContactForm.astro` (Browser), `src/api/contact-ha
 | Server lehnt ab (400, z. B. „Telefonnummer ist ungültig") | Fehlerbox mit **der Meldung des Servers**, darunter „Etwas ist schiefgelaufen. Bitte schreiben Sie uns direkt an …" mit `mailto:`; wird vorgelesen (`role="alert"`) | **bleiben**, Button wieder aktiv | `Form Submit` `status: error` |
 | Versand scheitert (Resend lehnt ab → 400 „Email konnte nicht gesendet werden.“; nicht erreichbar → 500 ohne Meldung) | Fehlerbox, bei 500 nur der allgemeine Text; der Lead geht mit Hinweis „manuell bearbeiten" an Telegram (falls konfiguriert) | **bleiben** | `Form Submit` `status: error` |
 | Zu viele Anfragen (429, Standard 3 je 10 min je IP) | Fehlerbox mit „Zu viele Anfragen. Bitte später erneut versuchen.“ | bleiben | `status: error` |
-| Honeypot ausgefüllt | **Erfolgsmeldung** — bewusst, Bots sollen nichts lernen. Mit bestandenem Turnstile kommt die Anfrage mit `[Spamverdacht]` im Betreff an, sonst wird sie verworfen | — | `Form Bot` statt `Form Submit` (der Browser prüft die Felder vor dem Absenden, blitzsicht-ops#968) |
+| Honeypot ausgefüllt | **Erfolgsmeldung** — bewusst, Bots sollen nichts lernen. Mit bestandenem oder gestörtem Turnstile kommt die Anfrage mit `[Spamverdacht]` im Betreff an, sonst wird sie verworfen | — | `Form Bot` statt `Form Submit` (der Browser prüft die Felder vor dem Absenden, blitzsicht-ops#968) |
 | Inhaltsfilter schlägt an (Spam-Wörter, Links) | **Erfolgsmeldung**; Zustellung wie beim Honeypot | — | `status: success` — Lücke: der Browser kennt den Filter nicht, solche Absendungen zählen weiter als Erfolg |
 | Kein JavaScript | Normales HTML-POST an den Endpoint; die Antwort ist die rohe JSON-Antwort des Servers (? ungeprüft im Browser) | — | — |
 | Kein Formular-Backend konfiguriert | Statt Formular: „Kontaktieren Sie uns direkt per E-Mail" + Adresse | — | — |
@@ -33,7 +33,7 @@ Konfiguration) bleiben beim allgemeinen Text. Geprüft in `e2e/formulare.spec.ts
   `role="alert"` (blitzsicht-ops#916).
 - Behoben in v0.206.0, soweit Turnstile aktiv ist: Eine Anfrage, die den Filter trifft, kommt mit
   `[Spamverdacht]` im Betreff an. **Ohne Turnstile** sieht der Mensch weiter „Vielen Dank“, und die
-  Anfrage ist weg. Ist Turnstile gestört, meldet der Handler den Grund an GlitchTip.
+  Anfrage ist weg.
 
 ## Bot-Schutz
 

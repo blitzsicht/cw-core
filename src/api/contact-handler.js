@@ -501,12 +501,17 @@ export function createContactHandler(config) {
     // Browser davor (Autofill oder ein KI-Agent, der das versteckte Feld mitfüllt). Bis v0.205.0
     // sah dieser Mensch „Vielen Dank“, und die Anfrage war weg. Jetzt kommt sie mit dem Vermerk
     // „Spamverdacht“ an. GlitchTip hatte seit September 2026 genau einen solchen Fall (Inhaltsfilter).
+    // Antwortet Cloudflare nicht, gilt dasselbe: lieber ein Spam zu viel im Postfach.
     let verdacht = '';
+    /** @type {Awaited<ReturnType<typeof pruefeTurnstile>> | undefined} */
+    let pruefung;
     if (body.botcheck || body.url_honey) {
       console.log('[contact-handler] honeypot triggered, ip=', ip);
       const secret = process.env.TURNSTILE_SECRET_KEY;
       const token = typeof body['cf-turnstile-response'] === 'string' ? body['cf-turnstile-response'] : '';
-      if (secret && token && (await pruefeTurnstile(secret, token, ip)).urteil === 'gueltig') {
+      // Ein Token gilt nur einmal: Das Ergebnis gilt auch für die Turnstile-Schicht unten.
+      if (secret && token) pruefung = await pruefeTurnstile(secret, token, ip);
+      if (pruefung && pruefung.urteil !== 'ungueltig') {
         verdacht = `honeypot:${body.url_honey ? 'url_honey' : 'botcheck'}`;
       } else {
         res.status(200).json({ ok: true });
@@ -523,10 +528,7 @@ export function createContactHandler(config) {
     let turnstileBestanden = false;
     /** @type {Promise<void> | undefined} */
     let stoerungsmeldung;
-    // Ein Token gilt nur einmal: Nach der Prüfung am Honeypot darf es nicht noch einmal zu Cloudflare.
-    if (verdacht) {
-      turnstileBestanden = true;
-    } else if (turnstileSecret) {
+    if (turnstileSecret) {
       const token = typeof body['cf-turnstile-response'] === 'string'
         ? body['cf-turnstile-response'] : '';
       if (!token) {
@@ -548,7 +550,7 @@ export function createContactHandler(config) {
         res.status(400).json({ ok: false, error: 'Bot-Schutz-Prüfung fehlt.' });
         return;
       }
-      const { urteil, grund: stoerung } = await pruefeTurnstile(turnstileSecret, token, ip);
+      const { urteil, grund: stoerung } = pruefung ?? await pruefeTurnstile(turnstileSecret, token, ip);
       if (urteil === 'ungueltig') {
         res.status(400).json({ ok: false, error: 'Bot-Schutz-Prüfung fehlgeschlagen.' });
         return;
@@ -691,22 +693,13 @@ export function createContactHandler(config) {
       : undefined;
 
     // Content-Filter. Nach bestandenem Turnstile saß ein Browser davor: Die Anfrage kommt mit dem
-    // Vermerk „Spamverdacht“ an, denn zwei Links schreibt auch ein Interessent. Sonst silent drop,
-    // bei gestörtem Turnstile mit Meldung. Weder Log noch Meldung tragen Inhalte.
+    // Vermerk „Spamverdacht“ an, denn zwei Links schreibt auch ein Interessent. Bei
+    // gestörtem Turnstile genauso. Ohne Turnstile silent drop. Das Log trägt keine Inhalte.
     const haystack = [name, company, studio, message, website, zeitfenster, telefon, empfohlen, ...extras.map(([, v]) => v)].filter(Boolean).join(' ');
     const grund = spamGrund(haystack, extraSpamKeywords);
     if (grund) console.log('[contact-handler] spam pattern matched, ip=', ip, 'grund=', grund);
-    if (grund && turnstileBestanden) verdacht ||= `inhalt:${grund}`;
+    if (grund && (turnstileBestanden || stoerungsmeldung)) verdacht ||= `inhalt:${grund}`;
     else if (grund) {
-      // Bei gestörtem Turnstile melden: Dann läuft ein echter Lead ohne bestandene Prüfung hier hinein.
-      if (stoerungsmeldung) {
-        await stoerungsmeldung;
-        await captureError(new Error(`contact-drop:spam:${grund}`), {
-          project: projektSlug(),
-          where: 'contact-handler:content-filter',
-          extra: { grund, formular: kind },
-        });
-      }
       res.status(200).json({ ok: true });
       return;
     }

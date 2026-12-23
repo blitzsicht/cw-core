@@ -33,7 +33,7 @@ still; der Mailversand bleibt davon unberührt.
 | bcc `LEAD_BCC_EMAIL` | Komplette Anfrage | Blitzsicht | Postfach-Aufbewahrung Blitzsicht |
 | Resend | Mail-Metadaten und -Inhalt | Blitzsicht (Konto) | Resend-Log-Aufbewahrung |
 | Telegram | Name, Kontaktdaten, Nachricht | Chat aus `TELEGRAM_CHAT_ID` | Chat-Verlauf |
-| GlitchTip | Zustellfehler, nicht freigeschaltete Formulare; Spam-Grund nur bei gestörtem Turnstile — **kein** Anfrageinhalt | Blitzsicht | GlitchTip-Aufbewahrung |
+| GlitchTip | Zustellfehler, nicht freigeschaltete Formulare — **kein** Anfrageinhalt | Blitzsicht | GlitchTip-Aufbewahrung |
 | Upstash Redis* | IP-Zähler fürs Rate-Limit | — | Fensterlänge (Standard 10 min) |
 | `conversion_queue`* | Klick-ID, Zeitpunkt, utm_*, Einwilligungs-Version | Blitzsicht (cw-ads) | bis zum Upload |
 | Plausible | Ereignisse `Form Start`/`Form Submit`/`Form Abandoned` mit Formularart und Status, **keine** Feldinhalte | Blitzsicht, ggf. Kunde | Plausible-Aufbewahrung |
@@ -62,7 +62,8 @@ weiter und GlitchTip meldet die Störung. Eine verlorene Anfrage wiegt schwerer 
 `/api/contact?selbsttest` (GET oder POST, ab v0.204.0) prüft Empfänger, Resend-Schlüssel und
 Absender-Domain, Turnstile-Secret, Telegram (Token und Chat) und ob GlitchTip eingerichtet ist. 200 = gesund, 503 = Defekt, je Teil ein Befund.
 Sendet nichts und nennt keine Werte. cw-uptime fragt ihn alle 5 Minuten ab.
-**Nicht** abgedeckt: ob die Mail im Postfach des Kunden landet.
+**Nicht** abgedeckt: ob die Mail im Postfach des Kunden landet. Und mit einem Schlüssel, der nur senden darf,
+ob die Absender-Domain noch verifiziert ist: Resend verrät das nur einem Schlüssel mit vollem Zugriff.
 
 ## Für die PROJEKT.md
 
