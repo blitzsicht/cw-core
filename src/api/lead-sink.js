@@ -61,27 +61,57 @@ export async function emitLead(lead, ctx) {
   const chatId = process.env.TELEGRAM_CHAT_ID;
   if (!token || !chatId) return false;
 
+  // Eine Frist für alle Versuche: Danach kann Vercel die Function beenden (Zeitbudget in zustellung.js).
+  const ende = Date.now() + 5_000;
   const text = formatTelegramMessage(lead, ctx);
+  // Die Grenze von Telegram zählt ohne die Escapes.
+  const roh = text.replace(/\\(.)/g, '$1');
+  if (roh.length > TELEGRAM_MAX) {
+    // Nur bei gescheitertem Versand: Dann ist das die einzige Kopie, und nichts darf fehlen. Ohne
+    // Formatierung, weil ein Schnitt mitten in einem Escape die ganze Nachricht kippen kann.
+    const teile = roh.match(TEIL) ?? [];
+    const ok = await Promise.all(teile.map((t, i) => zustellen(token,
+      { chat_id: chatId, text: `(${i + 1}/${teile.length}) ${t}` }, ende)));
+    return ok.every((s) => s === 200);
+  }
   // Lehnt Telegram die Formatierung ab, kommt dieselbe Meldung ohne Formatierung. Vorher las
   // niemand die Antwort: Ein abgewiesener Text war weg, auch der Rettungsweg bei Mailausfall.
-  // Nur bei 400: Nach einer Zeitüberschreitung kann sie längst im Chat stehen.
-  const status = await sende(token, { chat_id: chatId, text, parse_mode: 'MarkdownV2' });
+  const status = await zustellen(token, { chat_id: chatId, text, parse_mode: 'MarkdownV2' }, ende);
   if (status !== 400) return status === 200;
-  return 200 === await sende(token, { chat_id: chatId, text: text.replace(/\\(.)/g, '$1') });
+  return 200 === await sende(token, { chat_id: chatId, text: roh }, ende);
+}
+
+const TELEGRAM_MAX = 4096;
+/** Mit `u` zerschneidet es kein Emoji. 2000 Zeichen sind höchstens 4000 Einheiten. */
+const TEIL = /[^]{1,2000}/gu;
+
+/**
+ * 429 und 5xx: sicher nicht im Chat, also einmal neu. Nach einer Zeitüberschreitung (0) nicht:
+ * Dann kann die Meldung längst im Chat stehen.
+ * @param {string} token @param {Record<string, unknown>} nachricht @param {number} ende
+ */
+async function zustellen(token, nachricht, ende) {
+  const status = await sende(token, nachricht, ende);
+  if (status !== 429 && status < 500) return status;
+  await new Promise((fertig) => { setTimeout(fertig, 400); });
+  return sende(token, nachricht, ende);
 }
 
 /**
  * @param {string} token
  * @param {Record<string, unknown>} nachricht
+ * @param {number} ende  Zeitpunkt in ms, danach kein Versuch mehr
  * @returns {Promise<number>} HTTP-Status, 0 wenn nicht erreichbar
  */
-async function sende(token, nachricht) {
+async function sende(token, nachricht, ende) {
+  const rest = ende - Date.now();
+  if (rest < 100) return 0;
   try {
     const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ ...nachricht, disable_web_page_preview: true }),
-      signal: AbortSignal.timeout(2_500),
+      signal: AbortSignal.timeout(Math.min(2_500, rest)),
     });
     if (!r.ok) console.error('[lead-sink] Telegram lehnte ab, status=', r.status);
     return r.ok ? 200 : r.status;
@@ -97,13 +127,12 @@ async function sende(token, nachricht) {
  * Auch ein Emoji bleibt ganz: Ein halbes ist kein gültiges Zeichen mehr.
  * @param {string} s
  * @param {number} max
- * @param {boolean} [sichtbar] – Escapes nicht mitzählen, so wie Telegram seine Grenze von 4096 zählt
  */
-function kuerzen(s, max, sichtbar = false) {
+function kuerzen(s, max) {
   let laenge = 0;
   let ende = 0;
   for (const zeichen of s.match(/\\[^]|[^]/gu) ?? []) {
-    laenge += zeichen.length - (sichtbar && zeichen.length > 1 && zeichen[0] === '\\' ? 1 : 0);
+    laenge += zeichen.length;
     if (laenge > max) break;
     ende += zeichen.length;
   }
@@ -208,8 +237,8 @@ function formatTelegramMessage(lead, ctx) {
   if (lead.zeitfenster) lines.push(`*Zeitfenster:* ${esc(lead.zeitfenster)}`);
   if (lead.empfohlen) lines.push(`*Empfohlen:* ${esc(lead.empfohlen)}`);
   if (lead.message) {
-    // Kam die Mail nicht an, ist diese Meldung die einzige Kopie: dann nicht auf 400 kürzen.
-    const max = ctx.deliveryError ? 3000 : 400;
+    // Kam die Mail nicht an, ist diese Meldung die einzige Kopie: dann nicht kürzen, emitLead teilt sie.
+    const max = ctx.deliveryError ? 20_000 : 400;
     const trimmed = lead.message.length > max
       ? lead.message.slice(0, max).replace(/[\uD800-\uDBFF]$/, '') + '…'
       : lead.message;
@@ -229,5 +258,5 @@ function formatTelegramMessage(lead, ctx) {
     if (bits.length) lines.push('', `📣 ${bits.join(' · ')}`);
   }
   lines.push('', `_${esc(stamp + ' UTC')} · ${esc(ctx.origin || '')}_`);
-  return ctx.deliveryError ? kuerzen(lines.join('\n'), 4000, true) : kuerzen(lines.join('\n'), 1024);
+  return ctx.deliveryError ? lines.join('\n') : kuerzen(lines.join('\n'), 1024);
 }

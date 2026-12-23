@@ -20,7 +20,7 @@ import { erstelleRateLimit } from './rate-limit.js';
  *   3. Rate-Limit      — pro IP (Upstash Redis wenn konfiguriert, sonst in-memory)
  *   4. Body-Parsing
  *   5. Honeypot        — botcheck + url_honey -> silent drop (200 ok); mit gültigem
- *                        Turnstile-Token zusätzlich GlitchTip-Meldung (Feld, kein Inhalt)
+ *                        Turnstile-Token Zustellung mit Betreff „[Spamverdacht] …“
  *   6. Turnstile       — optional: erzwungen NUR wenn TURNSTILE_SECRET_KEY gesetzt ist,
  *                        sonst übersprungen (Schichten 1-5 + 7-9 bleiben aktiv). Antwortet
  *                        Cloudflare nicht oder ist das Secret falsch, läuft die Anfrage weiter
@@ -37,8 +37,8 @@ import { erstelleRateLimit } from './rate-limit.js';
  *                        `requiredFields` (Kontaktformular, nicht Rückruf/Empfehlung):
  *                        jedes genannte Feld muss Text enthalten, sonst 400.
  *   8. Content-Filter  — Spam-Keywords / mehrere URLs / BTC/ETH / Cyrillic-Anteil
- *                        -> silent drop (200 ok); mit Turnstile-Secret zusätzlich
- *                        GlitchTip-Meldung (nur der Grund, kein Inhalt)
+ *                        -> nach bestandenem Turnstile Zustellung mit Betreff
+ *                        „[Spamverdacht] …“, sonst silent drop (200 ok)
  *   9. Resend-Versand  — bis zu drei Versuche, s. zustellung.js
  *
  * `?selbsttest` (GET oder POST) prüft die Konfiguration, ohne zu senden (200 gesund, 503 defekt).
@@ -447,7 +447,9 @@ export function createContactHandler(config) {
         letzterSelbsttest = {
           bis: Date.now() + 4 * 60_000,
           ergebnis: selbsttest({
-            empfaengerDa: resolveRecipients(kind).recipients.length > 0,
+            // Je Lead-Art dieses Endpoints eine Liste: Eine gefüllte darf eine leere nicht verdecken.
+            empfaenger: [kind, ...(allowRueckruf ? ['rueckruf'] : []), ...(allowEmpfehlung ? ['empfehlung'] : [])]
+              .map((art) => resolveRecipients(art).recipients),
             fromEmail,
             telegram: leadSink !== false,
           }),
@@ -495,23 +497,26 @@ export function createContactHandler(config) {
         })();
     const vorgang = typeof body.cw_vorgang === 'string' ? body.cw_vorgang.slice(0, 64) : undefined;
 
-    // Honeypot — silent drop. Ein echter Bot bleibt still. Bringt die Anfrage aber ein
-    // gültiges Turnstile-Token mit, saß ein Browser davor (Autofill oder ein KI-Agent, der
-    // das versteckte Feld mitfüllt) — dann ist gerade ein echter Lead verloren gegangen.
-    // Das melden wir an GlitchTip, ohne Inhalt: nur welches Feld. Die Antwort bleibt 200.
+    // Honeypot — silent drop. Bringt die Anfrage aber ein gültiges Turnstile-Token mit, saß ein
+    // Browser davor (Autofill oder ein KI-Agent, der das versteckte Feld mitfüllt). Bis v0.205.0
+    // sah dieser Mensch „Vielen Dank“, und die Anfrage war weg. Jetzt kommt sie mit dem Vermerk
+    // „Spamverdacht“ an. GlitchTip hatte seit September 2026 genau einen solchen Fall (Inhaltsfilter).
+    // Antwortet Cloudflare nicht, gilt dasselbe: lieber ein Spam zu viel im Postfach.
+    let verdacht = '';
+    /** @type {Awaited<ReturnType<typeof pruefeTurnstile>> | undefined} */
+    let pruefung;
     if (body.botcheck || body.url_honey) {
       console.log('[contact-handler] honeypot triggered, ip=', ip);
       const secret = process.env.TURNSTILE_SECRET_KEY;
       const token = typeof body['cf-turnstile-response'] === 'string' ? body['cf-turnstile-response'] : '';
-      if (secret && token && (await pruefeTurnstile(secret, token, ip)).urteil === 'gueltig') {
-        await captureError(new Error('contact-drop:honeypot-bei-gueltigem-turnstile'), {
-          project: projektSlug(),
-          where: 'contact-handler:honeypot',
-          extra: { feld: body.url_honey ? 'url_honey' : 'botcheck', formular: kind },
-        });
+      // Ein Token gilt nur einmal: Das Ergebnis gilt auch für die Turnstile-Schicht unten.
+      if (secret && token) pruefung = await pruefeTurnstile(secret, token, ip);
+      if (pruefung && pruefung.urteil !== 'ungueltig') {
+        verdacht = `honeypot:${body.url_honey ? 'url_honey' : 'botcheck'}`;
+      } else {
+        res.status(200).json({ ok: true });
+        return;
       }
-      res.status(200).json({ ok: true });
-      return;
     }
 
     // Turnstile — OPTIONAL: nur erzwingen, wenn TURNSTILE_SECRET_KEY gesetzt ist.
@@ -545,7 +550,7 @@ export function createContactHandler(config) {
         res.status(400).json({ ok: false, error: 'Bot-Schutz-Prüfung fehlt.' });
         return;
       }
-      const { urteil, grund: stoerung } = await pruefeTurnstile(turnstileSecret, token, ip);
+      const { urteil, grund: stoerung } = pruefung ?? await pruefeTurnstile(turnstileSecret, token, ip);
       if (urteil === 'ungueltig') {
         res.status(400).json({ ok: false, error: 'Bot-Schutz-Prüfung fehlgeschlagen.' });
         return;
@@ -687,23 +692,14 @@ export function createContactHandler(config) {
       ? body.marketing_consent_version
       : undefined;
 
-    // Content-Filter — silent drop. Mit gesetztem Turnstile-Secret hat die Anfrage die
-    // Prüfung oben bestanden, ein Browser saß also davor. Dann melden wir den Drop — ein
-    // KI-Agent, der zwei Links in die Nachricht schreibt, verschwindet sonst spurlos. Ohne
-    // Secret bleibt es still, sonst meldet jeder Bot. Weder Log noch Meldung tragen Inhalte.
+    // Content-Filter. Nach bestandenem Turnstile saß ein Browser davor: Die Anfrage kommt mit dem
+    // Vermerk „Spamverdacht“ an, denn zwei Links schreibt auch ein Interessent. Bei
+    // gestörtem Turnstile genauso. Ohne Turnstile silent drop. Das Log trägt keine Inhalte.
     const haystack = [name, company, studio, message, website, zeitfenster, telefon, empfohlen, ...extras.map(([, v]) => v)].filter(Boolean).join(' ');
     const grund = spamGrund(haystack, extraSpamKeywords);
-    if (grund) {
-      console.log('[contact-handler] spam pattern matched, ip=', ip, 'grund=', grund);
-      // Bei gestörtem Turnstile auch melden: Dann läuft ein echter Lead ohne bestandene Prüfung hier hinein.
-      if (turnstileBestanden || stoerungsmeldung) {
-        await stoerungsmeldung;
-        await captureError(new Error(`contact-drop:spam:${grund}`), {
-          project: projektSlug(),
-          where: 'contact-handler:content-filter',
-          extra: { grund, formular: kind },
-        });
-      }
+    if (grund) console.log('[contact-handler] spam pattern matched, ip=', ip, 'grund=', grund);
+    if (grund && (turnstileBestanden || stoerungsmeldung)) verdacht ||= `inhalt:${grund}`;
+    else if (grund) {
       res.status(200).json({ ok: true });
       return;
     }
@@ -807,7 +803,7 @@ export function createContactHandler(config) {
       leadCallbackSlot: zeitfenster,
       leadEmpfohlen: empfohlen,
       leadAttribution: attribution,
-      subject,
+      subject: verdacht ? `[Spamverdacht] ${subject}` : subject,
       ...(extras.length
         ? { extraFields: extras.filter(([, v]) => v).map(([k, v]) => /** @type {[string, string]} */ ([labelFuer(k), v])) }
         : {}),
@@ -847,7 +843,7 @@ export function createContactHandler(config) {
       }
       // Beleg, welche Liste gegriffen hat (nur der Variablenname, keine Adresse). „Übergeben“,
       // nicht „zugestellt“: Resend hat angenommen, ein Bounce beim Empfänger kommt erst später.
-      console.log(`[contact-handler] an Resend übergeben, Empfänger aus ${recipientVar}`);
+      console.log(`[contact-handler] an Resend übergeben, Empfänger aus ${recipientVar}${verdacht ? `, Spamverdacht ${verdacht}` : ''}`);
       // emitLead BEFORE res.json — sonst killt Vercel die Function bevor der Telegram-fetch
       // fertig ist. AbortSignal in lead-sink begrenzt das auf max 5s, normal ~200ms.
       // Alle Side-Channels parallel + gekapselt: Promise.allSettled rejected nie, also
@@ -856,12 +852,12 @@ export function createContactHandler(config) {
       // recordConversion ist No-op ohne CW_CONVERSION_STORE_URL oder ohne Consent.
       await Promise.allSettled([
         emit(leadData, leadCtx),
-        recordConversion(leadData, { ...leadCtx, marketingConsent, consentVersion }),
+        ...(verdacht ? [] : [recordConversion(leadData, { ...leadCtx, marketingConsent, consentVersion })]),
         // Bestätigung erst NACH erfolgreicher Postfach-Mail, nur mit Absender-Adresse (Rückruf
         // ohne E-Mail: nichts zu bestätigen). Honeypot/Spam/Turnstile-Fehler kehren weiter oben
         // zurück und erreichen diese Stelle nie.
         // Bei gestörtem Turnstile keine: Bots könnten sonst über uns Mails an fremde Adressen schicken.
-        ...(confirmation && email && !stoerungsmeldung ? [sendConfirmation({
+        ...(confirmation && email && !stoerungsmeldung && !verdacht ? [sendConfirmation({
           confirmation, apiKey, fromName, fromEmail, to: email, defaultReplyTo: recipients[0], vorgang,
           fields: { name, email, company, phone, message, website, ...Object.fromEntries(extras) },
         })] : []),
