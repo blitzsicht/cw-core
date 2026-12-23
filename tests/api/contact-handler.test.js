@@ -265,32 +265,24 @@ test('kind nicht gesetzt → Default contact-form bleibt (🆕-Header, abwärtsk
 });
 
 // ===========================================================================
-// Stille Verluste melden (14.09.2026). Ein Drop antwortet weiter 200 — Spammer sollen
-// nichts merken. Kommt die Anfrage aber aus einer bestandenen Turnstile-Sitzung, war ein
-// Browser dran (Mensch, Autofill oder KI-Agent). Dann geht ein GlitchTip-Event raus, damit
-// ein verlorener Lead auffällt. Das Event traegt nur den Grund, keinen Lead-Inhalt.
+// Keine stillen Verluste. Ein Drop antwortet 200, Spammer sollen nichts merken. Nach
+// bestandenem Turnstile war aber ein Browser dran (Mensch, Autofill oder KI-Agent): Seit
+// v0.206.0 kommt die Anfrage dann mit dem Vermerk „Spamverdacht“ an.
 // ===========================================================================
 
 const DSN = 'https://k@errors.example/1';
 const MIT_TURNSTILE = { CONTACT_EMAIL: 'info@testkunde.de', TURNSTILE_SECRET_KEY: 'ts-secret', GLITCHTIP_DSN: DSN };
 const TOKEN = { 'cf-turnstile-response': 'tok' };
 const glitchtip = (calls) => calls.filter((c) => c.url.includes('/api/1/store/')).map((c) => c.body);
-const ohnePii = (event) => {
-  const roh = JSON.stringify(event);
-  return !roh.includes('Michaela') && !roh.includes('lead@example') && !roh.includes('https://a.example');
-};
 
-test('Inhaltsfilter (2 URLs) nach bestandenem Turnstile → 200, kein Versand, ein Event mit Grund', async () => {
+test('Inhaltsfilter (2 URLs) nach bestandenem Turnstile → kommt mit Vermerk an', async () => {
   const { res, resend, calls } = await run(MIT_TURNSTILE, {
     ...validLead, ...TOKEN, message: 'Unsere Seiten: https://a.example und https://b.example',
   });
   assert.equal(res.statusCode, 200);
-  assert.equal(resend, null);
-  const events = glitchtip(calls);
-  assert.equal(events.length, 1);
-  assert.equal(events[0].exception.values[0].value, 'contact-drop:spam:urls');
-  assert.equal(events[0].extra.grund, 'urls');
-  assert.ok(ohnePii(events[0]), 'kein Lead-Inhalt im Event');
+  assert.match(resend.subject, /^\[Spamverdacht\] /);
+  assert.match(resend.text, /https:\/\/b\.example/);
+  assert.equal(glitchtip(calls).length, 0, 'nichts verloren, also kein Alarm');
 });
 
 test('Inhaltsfilter ohne Turnstile-Secret → still, kein Event (sonst meldet jeder Bot)', async () => {
@@ -307,26 +299,29 @@ test('Honeypot ohne Token → 200, kein Event (echter Bot)', async () => {
   assert.equal(glitchtip(calls).length, 0);
 });
 
-test('Honeypot mit gueltigem Turnstile-Token → 200, genau ein Event, Feld benannt, ohne PII', async () => {
+test('Honeypot mit gueltigem Turnstile-Token → kommt mit Vermerk an, Token nur einmal geprüft', async () => {
   const { res, resend, calls } = await run(MIT_TURNSTILE, { ...validLead, ...TOKEN, url_honey: 'x' });
   assert.equal(res.statusCode, 200);
-  assert.equal(resend, null, 'der Drop bleibt ein Drop');
-  const events = glitchtip(calls);
-  assert.equal(events.length, 1);
-  assert.equal(events[0].exception.values[0].value, 'contact-drop:honeypot-bei-gueltigem-turnstile');
-  assert.equal(events[0].extra.feld, 'url_honey');
-  assert.ok(ohnePii(events[0]));
+  assert.match(resend.subject, /^\[Spamverdacht\] /);
+  assert.equal(calls.filter((c) => c.url.includes('siteverify')).length, 1, 'ein zweites Mal lehnt Cloudflare es ab');
 });
 
-test('Honeypot mit ungueltigem Turnstile-Token → kein Event', async () => {
-  const { calls } = await run(MIT_TURNSTILE, { ...validLead, ...TOKEN, botcheck: 'on' }, { turnstileOk: false });
+test('Honeypot mit gueltigem Token, aber ohne E-Mail → normale Absage statt falschem „Danke“', async () => {
+  const { res, resend } = await run(MIT_TURNSTILE, { ...validLead, ...TOKEN, email: '', url_honey: 'x' });
+  assert.equal(res.statusCode, 400);
+  assert.equal(resend, null);
+});
+
+test('Honeypot mit ungueltigem Turnstile-Token → kein Versand, kein Event', async () => {
+  const { resend, calls } = await run(MIT_TURNSTILE, { ...validLead, ...TOKEN, botcheck: 'on' }, { turnstileOk: false });
+  assert.equal(resend, null);
   assert.equal(glitchtip(calls).length, 0);
 });
 
 test('normaler Lead mit Turnstile → Versand, kein Drop-Event', async () => {
   const { res, resend, calls } = await run(MIT_TURNSTILE, { ...validLead, ...TOKEN });
   assert.equal(res.statusCode, 200);
-  assert.ok(resend);
+  assert.doesNotMatch(resend.subject, /Spamverdacht/);
   assert.equal(glitchtip(calls).length, 0);
 });
 

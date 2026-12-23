@@ -22,6 +22,22 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 
 ---
 
+## v0.206.0 (2026-12-23)
+
+- [kunde] Anfragen mit mehreren Links oder auffälligen Wörtern gehen nicht mehr verloren, sondern kommen mit dem Hinweis „Spamverdacht“ im Betreff an.
+
+**Feature:** Keine Anfrage verschwindet mehr nach bestandenem Bot-Schutz, und der Selbsttest prüft auch die Meldewege
+
+- **Spamverdacht**: Schlagen Inhaltsfilter oder Honeypot an, obwohl Turnstile bestanden ist, kommt die Anfrage mit
+  `[Spamverdacht]` im Betreff an, ohne Bestätigungsmail und ohne Conversion. Vorher sah der Mensch „Vielen Dank“, und
+  die Anfrage war weg (ein Fall seit September, 21.10.2026). Ohne bestandenes Turnstile bleibt es beim stillen Verwerfen.
+- **Selbsttest, Empfänger**: Eine Adresse in falscher Form ist jetzt `ungueltig` (503). Am 01.12.2026 scheiterte so eine
+  Anfrage, obwohl die Variable gesetzt war. Jede freigeschaltete Lead-Art braucht einen Empfänger.
+- **Selbsttest, Meldewege**: `meldeweg` fragt Telegram per `getChat`, ob Token und Chat gelten, ohne etwas zu senden.
+  Neu ist `fehlermeldung` für GlitchTip: `ok`, `aus` oder `ungueltig`.
+- **Telegram**: Bei 429 und 5xx ein zweiter Versuch. Nach einer Zeitüberschreitung nicht, die Meldung kann angekommen sein.
+- **GlitchTip**: Eine abgelehnte Meldung steht jetzt im Log. Vorher sah sie aus wie eine angekommene.
+
 ## v0.205.0 (2026-12-23)
 
 - [kunde:sichtbar] Antworten in den häufigen Fragen klappen jetzt weich auf, statt aufzuspringen, auch auf iPhones.

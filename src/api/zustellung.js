@@ -1,5 +1,6 @@
 // @ts-check
 import { createHash, randomUUID } from 'node:crypto';
+import { dsnLesbar } from './error-sink.js';
 
 /**
  * @cw/core – Zustellung einer Anfrage: Mailversand mit Wiederholung, Bot-Prüfung mit
@@ -114,7 +115,7 @@ export async function pruefeTurnstile(secret, token, ip) {
 
 /**
  * @typedef {'ok' | 'aus' | 'fehlt' | 'ungueltig' | 'absender-nicht-verifiziert' | 'nicht-pruefbar'} Befund
- * @typedef {{ ok: boolean, pruefungen: { empfaenger: Befund, mail: Befund, botschutz: Befund, meldeweg: Befund } }} Selbsttest
+ * @typedef {{ ok: boolean, pruefungen: { empfaenger: Befund, mail: Befund, botschutz: Befund, meldeweg: Befund, fehlermeldung: Befund } }} Selbsttest
  */
 
 /**
@@ -150,16 +151,50 @@ async function pruefeMail(apiKey, fromEmail) {
 }
 
 /**
+ * Käme eine Telegram-Meldung an? `getChat` sendet nichts, scheitert aber bei falschem Token,
+ * falscher Chat-ID und wenn der Bot aus dem Chat geworfen wurde.
+ * @param {string | undefined} token
+ * @param {string | undefined} chat
+ * @returns {Promise<Befund>}
+ */
+async function pruefeTelegram(token, chat) {
+  // Optional: Fehlen beide Variablen, ist es nicht eingerichtet. Eine allein ist ein Fehler.
+  if (!token && !chat) return 'aus';
+  if (!token || !chat) return 'fehlt';
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${token}/getChat?chat_id=${encodeURIComponent(chat)}`, { signal: AbortSignal.timeout(4000) });
+    if (r.ok) return 'ok';
+    return [400, 401, 403, 404].includes(r.status) ? 'ungueltig' : 'nicht-pruefbar';
+  } catch {
+    return 'nicht-pruefbar';
+  }
+}
+
+/**
+ * Sieht jede Adresse aus wie eine? Am 01.12.2026 stand bei einem Kunden eine ungültige
+ * Adresse in CONTACT_EMAIL: Resend lehnte die erste Anfrage mit 422 ab. Der Selbsttest hätte
+ * „ok“ gemeldet, weil er nur sah, dass etwas eingetragen war.
+ * @param {string[][]} empfaenger  je Lead-Art eine Liste
+ * @returns {Befund}
+ */
+function pruefeEmpfaenger(empfaenger) {
+  if (empfaenger.some((liste) => liste.length === 0)) return 'fehlt';
+  return empfaenger.flat().every((a) => /^(?:[^<>]*<)?[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;".]{2,}>?$/.test(a)
+    && a.includes('<') === a.endsWith('>')) ? 'ok' : 'ungueltig';
+}
+
+/**
  * Prüft, ob eine Anfrage jetzt ankäme, ohne eine zu senden. Nennt nur Befunde, keine Werte
  * und keine Adressen. `nicht-pruefbar` (fremder Dienst antwortet nicht) zählt nicht als Fehler.
- * @param {{ empfaengerDa: boolean, fromEmail: string, telegram: boolean }} lage
+ * @param {{ empfaenger: string[][], fromEmail: string, telegram: boolean }} lage
  * @returns {Promise<Selbsttest>}
  */
-export async function selbsttest({ empfaengerDa, fromEmail, telegram }) {
+export async function selbsttest({ empfaenger, fromEmail, telegram }) {
   const { TURNSTILE_SECRET_KEY: secret, TELEGRAM_BOT_TOKEN: tgToken, TELEGRAM_CHAT_ID: tgChat } = process.env;
-  const [mail, bot] = await Promise.all([
+  const [mail, bot, meldeweg] = await Promise.all([
     pruefeMail(process.env.RESEND_API_KEY, fromEmail),
     secret ? pruefeTurnstile(secret, 'selbsttest') : undefined,
+    telegram ? pruefeTelegram(tgToken, tgChat) : /** @type {Befund} */ ('aus'),
   ]);
   /** @type {Befund} */
   let botschutz = 'aus';
@@ -167,11 +202,12 @@ export async function selbsttest({ empfaengerDa, fromEmail, telegram }) {
     botschutz = bot.urteil !== 'gestoert' ? 'ok' : bot.grund.endsWith('-input-secret') ? 'ungueltig' : 'nicht-pruefbar';
   }
   const pruefungen = {
-    empfaenger: /** @type {Befund} */ (empfaengerDa ? 'ok' : 'fehlt'),
+    empfaenger: pruefeEmpfaenger(empfaenger),
     mail,
     botschutz,
-    // Telegram ist optional: Fehlen beide Variablen, ist es nicht eingerichtet. Eine allein ist ein Fehler.
-    meldeweg: /** @type {Befund} */ (!telegram || (!tgToken && !tgChat) ? 'aus' : tgToken && tgChat ? 'ok' : 'fehlt'),
+    meldeweg,
+    // Sind `meldeweg` und `fehlermeldung` beide aus, erfährt niemand von einem gescheiterten Versand.
+    fehlermeldung: /** @type {Befund} */ (!process.env.GLITCHTIP_DSN ? 'aus' : dsnLesbar(process.env.GLITCHTIP_DSN) ? 'ok' : 'ungueltig'),
   };
   const ok = Object.values(pruefungen).every((b) => b === 'ok' || b === 'aus' || b === 'nicht-pruefbar');
   return { ok, pruefungen };

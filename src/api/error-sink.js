@@ -47,6 +47,9 @@ function parseDsn(dsn) {
   }
 }
 
+/** @param {string} dsn */
+export const dsnLesbar = (dsn) => parseDsn(dsn) !== null;
+
 /**
  * Meldet einen Fehler an GlitchTip. Schluckt jeden eigenen Fehler — Monitoring darf
  * niemals der Grund sein, warum eine Anfrage scheitert.
@@ -93,7 +96,7 @@ export async function captureError(err, ctx = {}) {
   };
 
   try {
-    await fetch(parsed.storeUrl, {
+    const r = await fetch(parsed.storeUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -102,8 +105,11 @@ export async function captureError(err, ctx = {}) {
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(3_000),
     });
+    // Ohne diese Zeile sah eine abgelehnte Meldung (falscher Schlüssel, Kontingent) aus wie eine angekommene.
+    if (!r.ok) console.error('[error-sink] GlitchTip lehnte ab, status=', r.status);
   } catch {
     // Monitoring-Ausfall darf die Anfrage nicht kippen.
+    console.error('[error-sink] GlitchTip nicht erreichbar');
   }
 }
 

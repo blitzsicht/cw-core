@@ -65,7 +65,13 @@ export async function emitLead(lead, ctx) {
   // Lehnt Telegram die Formatierung ab, kommt dieselbe Meldung ohne Formatierung. Vorher las
   // niemand die Antwort: Ein abgewiesener Text war weg, auch der Rettungsweg bei Mailausfall.
   // Nur bei 400: Nach einer Zeitüberschreitung kann sie längst im Chat stehen.
-  const status = await sende(token, { chat_id: chatId, text, parse_mode: 'MarkdownV2' });
+  const mitFormat = { chat_id: chatId, text, parse_mode: 'MarkdownV2' };
+  let status = await sende(token, mitFormat);
+  // 429 und 5xx: sicher nicht im Chat, also einmal neu. Bei 0 (Zeitüberschreitung) nicht, s. o.
+  if (status === 429 || status >= 500) {
+    await new Promise((fertig) => { setTimeout(fertig, 400); });
+    status = await sende(token, mitFormat);
+  }
   if (status !== 400) return status === 200;
   return 200 === await sende(token, { chat_id: chatId, text: text.replace(/\\(.)/g, '$1') });
 }

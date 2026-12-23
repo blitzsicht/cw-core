@@ -34,19 +34,20 @@ afterEach(() => {
 let ip = 0;
 /**
  * @param {{ env?: Record<string, string | undefined>, config?: object, req?: object, body?: object,
- *   handler?: (req: any, res: any) => Promise<void>, langsam?: number, upstash?: (befehle: any[][]) => Response, siteverify?: () => Response, resend?: (n: number) => Response, domains?: () => Response,
+ *   handler?: (req: any, res: any) => Promise<void>, langsam?: number, upstash?: (befehle: any[][]) => Response, siteverify?: () => Response, resend?: (n: number) => Response, domains?: () => Response, chat?: () => Response, glitchtip?: () => Response,
  *   telegram?: (n: number, b: any) => Response }} [o]
  */
 async function lauf(o = {}) {
   for (const k of ['KV_REST_API_URL', 'UPSTASH_REDIS_REST_URL', 'KV_REST_API_TOKEN']) delete process.env[k];
   for (const [k, v] of Object.entries({ ...ENV, ...o.env })) if (v === undefined) delete process.env[k]; else process.env[k] = v;
-  /** @type {{ resend: any[], schluessel: string[], telegram: any[], glitchtip: string[] }} */
-  const z = { resend: [], schluessel: [], telegram: [], glitchtip: [] };
+  /** @type {{ resend: any[], schluessel: string[], telegram: any[], glitchtip: string[], getChat: number }} */
+  const z = { resend: [], schluessel: [], telegram: [], glitchtip: [], getChat: 0 };
   globalThis.fetch = /** @type {any} */ (async (/** @type {any} */ u, /** @type {any} */ init) => {
     const url = String(u);
     if (url.includes('upstash')) return (o.upstash ?? (() => antwort(200, [{ result: 1 }, { result: 1 }])))(JSON.parse(init.body));
     if (url.includes('siteverify')) return (o.siteverify ?? (() => antwort(200, { success: true })))();
     if (url.endsWith('/domains')) return (o.domains ?? (() => antwort(401, { name: 'restricted_api_key' })))();
+    if (url.includes('/getChat')) { z.getChat += 1; return (o.chat ?? (() => antwort(200, { ok: true })))(); }
     const b = JSON.parse(init.body);
     if (url.includes('api.resend.com')) {
       z.resend.push(b); z.schluessel.push(init.headers['Idempotency-Key']);
@@ -55,7 +56,7 @@ async function lauf(o = {}) {
     if (url.includes('telegram')) { z.telegram.push(b); return (o.telegram ?? (() => antwort(200)))(z.telegram.length, b); }
     if (o.langsam) await new Promise((r) => { setTimeout(r, o.langsam); });
     z.glitchtip.push(b.exception.values[0].value);
-    return antwort(200);
+    return (o.glitchtip ?? (() => antwort(200)))();
   });
   ip += 1;
   /** @type {{ status: number, json: any, html: string, kopf: Record<string, string>, gemeldetVorAntwort: number }} */
@@ -158,7 +159,7 @@ const probe = (/** @type {any} */ o = {}) => lauf({ ...o, body: {}, req: { metho
 test('Selbsttest: gesund → 200, sendet nichts', async () => {
   const r = await probe({ siteverify: () => antwort(200, { success: false, 'error-codes': ['invalid-input-response'] }) });
   assert.equal(r.status, 200);
-  assert.deepEqual(r.json, { ok: true, pruefungen: { empfaenger: 'ok', mail: 'ok', botschutz: 'ok', meldeweg: 'ok' } });
+  assert.deepEqual(r.json, { ok: true, pruefungen: { empfaenger: 'ok', mail: 'ok', botschutz: 'ok', meldeweg: 'ok', fehlermeldung: 'ok' } });
   assert.deepEqual([r.resend.length, r.telegram.length, r.glitchtip.length], [0, 0, 0]);
 });
 
@@ -170,7 +171,14 @@ test('Selbsttest: jeder Defekt macht genau sein Feld rot', async () => {
     [{ domains: domains('failed') }, 'mail', 'absender-nicht-verifiziert'],
     [{ env: { CONTACT_EMAIL: ' ' } }, 'empfaenger', 'fehlt'],
     [{ siteverify: () => antwort(400, { success: false, 'error-codes': ['invalid-input-secret'] }) }, 'botschutz', 'ungueltig'],
+    [{ env: { CONTACT_EMAIL: 'info@kunde' } }, 'empfaenger', 'ungueltig'],
+    [{ env: { CONTACT_EMAIL: 'a@kunde.de, b kunde.de' } }, 'empfaenger', 'ungueltig'],
+    [{ env: { CONTACT_EMAIL: '"info@kunde.de"' } }, 'empfaenger', 'ungueltig'],
     [{ env: { TELEGRAM_CHAT_ID: undefined } }, 'meldeweg', 'fehlt'],
+    [{ chat: () => antwort(401) }, 'meldeweg', 'ungueltig'],
+    [{ chat: () => antwort(400, { description: 'Bad Request: chat not found' }) }, 'meldeweg', 'ungueltig'],
+    [{ chat: () => antwort(403) }, 'meldeweg', 'ungueltig'],
+    [{ env: { GLITCHTIP_DSN: 'kaputt' } }, 'fehlermeldung', 'ungueltig'],
   ])) {
     const r = await probe(o);
     assert.equal(r.status, 503, feld);
@@ -180,10 +188,43 @@ test('Selbsttest: jeder Defekt macht genau sein Feld rot', async () => {
   assert.equal((await probe({ domains: domains('verified') })).status, 200);
 });
 
+test('Selbsttest: gültige Schreibweisen des Empfängers sind kein Fehlalarm', async () => {
+  for (const e of ['info@kunde.de', 'a@kunde.de, b@sub.kunde.versicherung', 'Kunde GmbH <info@kunde.de>', "o'neil+web@kunde.de"]) {
+    assert.equal((await probe({ env: { CONTACT_EMAIL: e } })).json.pruefungen.empfaenger, 'ok', e);
+  }
+});
+
+test('Selbsttest: eine gesetzte Rückruf-Adresse verdeckt kein leeres CONTACT_EMAIL', async (t) => {
+  process.env.CONTACT_EMAIL_RUECKRUF = 'a@kunde.de';
+  t.after(() => { delete process.env.CONTACT_EMAIL_RUECKRUF; });
+  const r = await probe({ env: { CONTACT_EMAIL: undefined }, config: { allowRueckruf: true } });
+  assert.deepEqual([r.status, r.json.pruefungen.empfaenger], [503, 'fehlt']);
+});
+
+test('Selbsttest: kein GlitchTip → benannt, aber kein Defekt', async () => {
+  const r = await probe({ env: { GLITCHTIP_DSN: undefined } });
+  assert.deepEqual([r.status, r.json.pruefungen.fehlermeldung], [200, 'aus']);
+});
+
+test('Spamverdacht: keine Bestätigung an die fremde Adresse', async () => {
+  const r = await lauf({ config: { confirmation: { subject: 'Danke', text: () => 'Angekommen' } }, body: { message: 'casino' } });
+  assert.deepEqual([r.status, r.resend.length], [200, 1]);
+  assert.match(r.resend[0].subject, /^\[Spamverdacht\] /);
+});
+
+test('GlitchTip lehnt die Meldung ab → steht im Log, Besucher merkt nichts', async () => {
+  /** @type {string[]} */ const log = [];
+  console.error = (...a) => { log.push(a.join(' ')); };
+  const echtLauf = lauf({ siteverify: netzfehler, glitchtip: () => antwort(403) });
+  assert.equal((await echtLauf).status, 200);
+  assert.ok(log.some((z) => z.includes('GlitchTip lehnte ab, status= 403')), log.join('\n'));
+});
+
 test('Selbsttest: fremder Dienst antwortet nicht → kein Fehlalarm', async () => {
-  const r = await probe({ siteverify: netzfehler, domains: netzfehler });
+  const r = await probe({ siteverify: netzfehler, domains: netzfehler, chat: netzfehler });
   assert.equal(r.status, 200);
-  assert.deepEqual([r.json.pruefungen.mail, r.json.pruefungen.botschutz], ['nicht-pruefbar', 'nicht-pruefbar']);
+  assert.deepEqual([r.json.pruefungen.mail, r.json.pruefungen.botschutz, r.json.pruefungen.meldeweg], ['nicht-pruefbar', 'nicht-pruefbar', 'nicht-pruefbar']);
+  assert.equal((await probe({ chat: () => antwort(429) })).status, 200);
 });
 
 test('ohne Skript abgeschickt → lesbare Seite statt JSON, Name maskiert', async () => {
@@ -211,8 +252,14 @@ test('gleiche Anfrage später noch einmal → zweite Mail; neuer Versuch derselb
   assert.notEqual((await lauf()).schluessel[0], (await lauf()).schluessel[0], 'ohne Vorgang nie gleich');
 });
 
-test('Telegram antwortet zu spät oder mit 429 → keine doppelte Meldung', async () => {
-  for (const telegram of [netzfehler, () => antwort(429)]) assert.equal((await lauf({ telegram })).telegram.length, 1);
+test('Telegram antwortet zu spät → keine doppelte Meldung; 429 und 502 → genau ein neuer Versuch', async () => {
+  assert.equal((await lauf({ telegram: netzfehler })).telegram.length, 1);
+  for (const s of [429, 502]) {
+    const r = await lauf({ resend: () => antwort(422), telegram: (n) => antwort(n === 1 ? s : 200) });
+    assert.equal(r.telegram.length, 2, `Status ${s}`);
+    assert.match(r.telegram[1].text, /eva@example/);
+    assert.equal((await lauf({ telegram: () => antwort(s) })).telegram.length, 2, 'nicht endlos');
+  }
 });
 
 test('Turnstile lässt sich nicht mit einem kaputten Token umgehen', async () => {
@@ -339,7 +386,8 @@ test('Datenschutz-Modus: bei Ausfall kein Verweis auf eine Mail, die nie kam', a
 
 test('Krypto-Adresse: jede Nachricht wird erkannt, nicht nur jede zweite', async () => {
   for (let i = 0; i < 4; i++) {
-    assert.equal((await lauf({ body: { message: 'an 0x52908400098527886E0F7030069857D2E4169EE7' } })).resend.length, 0, `Lauf ${i}`);
+    const r = await lauf({ body: { message: 'an 0x52908400098527886E0F7030069857D2E4169EE7' } });
+    assert.match(r.resend[0].subject, /^\[Spamverdacht\] /, `Lauf ${i}`);
   }
 });
 
