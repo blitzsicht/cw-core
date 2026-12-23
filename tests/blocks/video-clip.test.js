@@ -14,6 +14,8 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderer, schliessen, normalize } from './_render-astro.js';
 import { bilderAusHtml, zaehleLabels } from '../../src/integrations/ai-discovery/ai-label-check.js';
+import { VIDEO_EREIGNISSE } from '../../src/utils/analytics/video-zaehlen.js';
+import { OPTIONAL_GOALS, CORE_GOALS } from '../../scripts/onboard/plausible-goals.mjs';
 
 after(schliessen);
 
@@ -96,4 +98,45 @@ test('10. VideoEmbed YouTube-Modus unverändert: Facade-Button, kein <video>', a
   const h = await html(EMBED, { youtubeId: 'airgjR6JN0Y', title: 'Film', poster: '/videos/p.webp' });
   assert.match(h, /<button[^>]*class="video-facade"[^>]*data-youtube-id="airgjR6JN0Y"/);
   assert.doesNotMatch(h, /<video\b/);
+});
+
+// ---------------------------------------------------------------------------
+// Zählung (ops#1490, AC 4): opt-in über `zaehlen`, Default aus
+// ---------------------------------------------------------------------------
+
+test('11. zaehlen: <video> trägt data-video-zaehlen und data-video-name = title', async () => {
+  const v = videoTag(await html(CLIP, { ...BASIS, zaehlen: true }));
+  assert.match(v, /\sdata-video-zaehlen(?:=""|(?=[\s>]))/, v);
+  assert.match(v, /\sdata-video-name="Reel: So prüfen wir"/, v);
+});
+
+test('12. Gegenprobe: ohne zaehlen (Default) und mit zaehlen={false} keins der beiden Attribute', async () => {
+  for (const props of [BASIS, { ...BASIS, zaehlen: false }]) {
+    const v = videoTag(await html(CLIP, props));
+    assert.doesNotMatch(v, /data-video-zaehlen/, v);
+    assert.doesNotMatch(v, /data-video-name/, v);
+  }
+});
+
+test('13. VideoEmbed src-Modus reicht zaehlen an VideoClip durch, ohne zaehlen nichts', async () => {
+  const mit = videoTag(await html(EMBED, { ...BASIS, zaehlen: true }));
+  assert.match(mit, /\sdata-video-zaehlen/, mit);
+  assert.match(mit, /\sdata-video-name="Reel: So prüfen wir"/, mit);
+  const ohne = videoTag(await html(EMBED, BASIS));
+  assert.doesNotMatch(ohne, /data-video-(?:zaehlen|name)/, ohne);
+});
+
+test('14. Plausible-SSOT: Konstanten, Modul und optionale Goals tragen dieselben drei Namen, kein Kern-Goal', async () => {
+  const { PlausibleEvents } = await (await renderer()).laden('src/components/analytics/plausible-events.ts');
+  assert.equal(PlausibleEvents.VideoPlay, 'Video Play');
+  assert.equal(PlausibleEvents.VideoHalbzeit, 'Video Halbzeit');
+  assert.equal(PlausibleEvents.VideoEnde, 'Video Ende');
+  assert.deepEqual(
+    [VIDEO_EREIGNISSE.play, VIDEO_EREIGNISSE.halbzeit, VIDEO_EREIGNISSE.ende],
+    [PlausibleEvents.VideoPlay, PlausibleEvents.VideoHalbzeit, PlausibleEvents.VideoEnde],
+  );
+  for (const name of [PlausibleEvents.VideoPlay, PlausibleEvents.VideoHalbzeit, PlausibleEvents.VideoEnde]) {
+    assert.ok(OPTIONAL_GOALS.some((g) => g.type === 'event' && g.value === name), `${name} fehlt in OPTIONAL_GOALS`);
+    assert.ok(!CORE_GOALS.some((g) => g.value === name), `${name} darf kein Kern-Goal sein`);
+  }
 });

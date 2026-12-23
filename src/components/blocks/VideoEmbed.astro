@@ -11,6 +11,8 @@
  *    MP4-Quelle — KEIN Dritt-Request, kein iframe, nur `media-src 'self'` nötig. Mit Ton.
  *    Gerendert über `VideoClip.astro` (die eine Stelle für native Videos); ohne eigene
  *    Section neben Text steht derselbe Player als `<VideoClip>` direkt zur Verfügung.
+ *    Mit `zaehlen` meldet er „Video Play“, „Video Halbzeit“ und „Video Ende“ an Plausible
+ *    (siehe `VideoClip`); im YouTube-Modus wirkt `zaehlen` nicht.
  *
  * Genau EINES von `youtubeId` / `src` angeben. Kein Autoplay, kein Hero-Einsatz
  * (Blueprint v2.2: Video gehört in „Lösung/Prozess" oder „Proof", click-to-play).
@@ -47,9 +49,11 @@ interface Props {
   bildHerkunft?: unknown[];
   /** Nur im `src`-Modus: Seitenverhältnis des Videos, siehe `VideoClip`. Default `16/9`. */
   seitenverhaeltnis?: '16/9' | '9/16' | '4/5' | '1/1' | '4/3';
+  /** Nur im `src`-Modus: Plausible-Zählung, siehe `VideoClip`. Default `false`. */
+  zaehlen?: boolean;
 }
 
-const { youtubeId, src, title, poster, heading, sub, bildHerkunft, seitenverhaeltnis } = Astro.props;
+const { youtubeId, src, title, poster, heading, sub, bildHerkunft, seitenverhaeltnis, zaehlen } = Astro.props;
 
 const posterLabel = await bildLabel({ bildHerkunft }, poster);
 ---
@@ -64,7 +68,7 @@ const posterLabel = await bildLabel({ bildHerkunft }, poster);
 
     {src ? (
       <div class="video-native-buehne">
-        <VideoClip src={src} title={title} poster={poster} bildHerkunft={bildHerkunft} seitenverhaeltnis={seitenverhaeltnis} />
+        <VideoClip src={src} title={title} poster={poster} bildHerkunft={bildHerkunft} seitenverhaeltnis={seitenverhaeltnis} zaehlen={zaehlen} />
       </div>
     ) : (
       <div class="video-frame">
