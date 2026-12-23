@@ -100,7 +100,8 @@ Bauart der Seite. Eine Seite, die überall gleich falsch ist, fällt dann nicht 
 **Ausnahmen:** `data-gestaltung="<grund>"`, `data-hover="<grund>"`, `data-knopf="chip"`. Ein leerer Grund zählt nicht.
 
 **Grenzen:** Karte heißt Kind eines Rasters oder einer Zeile, 150 bis 760 px breit, mit eigener Fläche, Rand oder Schatten.
-Eine einzelne Karte außerhalb eines Rasters sieht die Regel nicht. Je Seite werden höchstens 12 Kartenbauarten überfahren.
+Eine einzelne Karte außerhalb eines Rasters sieht die Regel nicht. Je Seite werden höchstens 30 Kartenbauarten überfahren.
+Was verdeckt ist oder darüber liegt, meldet die Regel als `NICHT GEPRÜFT`.
 
 ```bash
 pnpm test:gestaltung-logik                            # Messlogik: jeder Fehler wird gemeldet, keine Ausnahme
@@ -109,7 +110,7 @@ node flotte-gestaltung.mjs --registry --out <ordner>  # Bestand aller Live-Seite
 ```
 
 In cw-core selbst liest `scripts/gestaltung-bausteine.mjs` (in `pnpm test`) jeden Block. `scripts/gestaltung-bestand.json`
-hält die heutigen eigenen Maße fest: Neue sind rot, entfernte werden mit `--senken` nachgezogen. Ziel ist eine leere Liste.
+hält jede heutige Stelle mit ihrem Wert fest: Neue sind rot, entfernte werden mit `--senken` nachgezogen. Ziel ist eine leere Liste.
 
 ## layout-regeln — Gestaltung, die man nur sieht (meldend)
 

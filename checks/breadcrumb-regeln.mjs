@@ -17,6 +17,7 @@
 export function breadcrumbLesen() {
   const nav = [...document.querySelectorAll('nav[aria-label]')].find((n) => /breadcrumb|brotkr/i.test(n.getAttribute('aria-label') || ''));
   return {
+    canonical: document.querySelector('link[rel="canonical"]')?.getAttribute('href') || '',
     noindex: /noindex/i.test(document.querySelector('meta[name="robots"]')?.getAttribute('content') || ''),
     ausBaum: !!nav?.hasAttribute('data-seitenpfad'),
     eigenstaendig: nav?.getAttribute('data-eigenstaendig') || '',
@@ -44,4 +45,18 @@ export async function breadcrumbBefunde(pfad, b, gibtEs) {
   }
   if (b.ausBaum && b.stufen.length === 2 && !b.eigenstaendig) zeilen.push(`unbegruendet-flach: ${pfad} hat keine Elternseite und keinen Grund dafür`);
   return zeilen;
+}
+
+/**
+ * Adresse, unter der ein Breadcrumb-Ziel im Build liegt. Die eigene Domain (aus canonical) wird auf den lokalen Server
+ * umgelegt: Eine neue Seite gibt es live noch nicht. `null` = liegt nicht im Build (fremde Seite, mailto, kaputte Adresse).
+ * @param {string} href @param {string} seite Adresse der gerade geprüften Seite @param {string} canonical
+ */
+export function imBuild(href, seite, canonical) {
+  if (!URL.canParse(href, seite)) return null;
+  const ziel = new URL(href, seite);
+  const hier = new URL(seite);
+  const domain = (/** @type {URL} */ u) => u.hostname.replace(/^www\./, '');
+  const eigene = ziel.origin === hier.origin || (URL.canParse(canonical) && domain(ziel) === domain(new URL(canonical)));
+  return eigene && /^https?:$/.test(ziel.protocol) ? hier.origin + ziel.pathname + ziel.search : null;
 }

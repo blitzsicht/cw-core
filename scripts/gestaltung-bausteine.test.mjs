@@ -9,8 +9,8 @@ import { einordnen, funde, pruefe } from './gestaltung-bausteine.mjs';
 test('Repo: Bestand stimmt genau (kein neues eigenes Maß, keine veraltete Zahl)', () => {
   const r = pruefe();
   assert.ok(r.geprueft > 50, `nur ${r.geprueft} Dateien gelesen`);
-  assert.deepEqual(r.zuViel.map((z) => `${z.schluessel}: ${z.ist} statt ${z.erlaubt}`), []);
-  assert.deepEqual(r.zuHoch.map((z) => `${z.schluessel}: ${z.ist} statt ${z.erlaubt} (node scripts/gestaltung-bausteine.mjs --senken)`), []);
+  assert.deepEqual(r.zuViel, []);
+  assert.deepEqual(r.zuHoch, [], 'node scripts/gestaltung-bausteine.mjs --senken');
   assert.deepEqual(r.ohneGrund, []);
 });
 
@@ -23,6 +23,17 @@ test('Sabotage: ein neues Maß in einem echten Block wird rot, ein entferntes ve
   assert.equal(pruefe(ordner, bestand).zuViel.length, 0);
   writeFileSync(datei, alt.replace('</style>', '.neu-card { border-radius: 17px; }\n</style>'));
   assert.deepEqual(pruefe(ordner, bestand).zuViel.map((z) => z.schluessel), ['src/components/blocks/LeistungenSection.astro|rundung']);
+  // Tausch: ein bekanntes Maß weg, ein neues dazu. Die Zahl bleibt gleich, gemeldet wird trotzdem beides.
+  const usp = join(ordner, 'src/components/blocks/CTAHeroBlock.astro');
+  const uspAlt = readFileSync(usp, 'utf8');
+  const bekannt = pruefe(ordner, bestand).je['src/components/blocks/CTAHeroBlock.astro|kopf'][0];
+  const zeile = `${bekannt.eigenschaft}: ${bekannt.wert};`;
+  assert.ok(uspAlt.includes(zeile));
+  writeFileSync(usp, uspAlt.replace(zeile, 'margin-bottom: 9rem;'));
+  const tausch = pruefe(ordner, bestand);
+  assert.ok(tausch.zuViel.some((z) => z.schluessel.endsWith('CTAHeroBlock.astro|kopf')));
+  assert.ok(tausch.zuHoch.some((z) => z.schluessel.endsWith('CTAHeroBlock.astro|kopf')));
+  writeFileSync(usp, uspAlt);
   const hero = join(ordner, 'src/components/blocks/HeroVideo.astro');
   writeFileSync(hero, readFileSync(hero, 'utf8').replace(/<style[\s\S]*<\/style>/, ''));
   assert.ok(pruefe(ordner, bestand).zuHoch.length > 0);
@@ -65,6 +76,14 @@ test('H2-Größe und Abstand unter dem Abschnittskopf', () => {
   assert.equal(D('.link-grid-intro', 'margin', '0 auto 2.5rem'), 'kopf');
   assert.equal(D('.section-header', 'margin-bottom', 'var(--kopf-abstand)'), null);
   assert.equal(D('.usp-header h2', 'margin', '0 0 0.75rem'), null);
+});
+test('verschachtelte @-Regeln und & verdecken den Baustein nicht', () => {
+  const typen = (/** @type {string} */ css) => funde(css, 'x.css').map((f) => f.typ);
+  assert.deepEqual(typen('.usp-card { @media (min-width: 640px) { padding: 2rem; } }'), ['karte']);
+  assert.deepEqual(typen('.paket-cta { @media (min-width: 40.5rem) and (hover: hover) { font-size: 1.2rem; } }'), ['knopf']);
+  assert.deepEqual(typen('.x { @container karte (min-width: 20rem) { h3 { font-size: 2rem; } } }'), ['titel']);
+  assert.deepEqual(typen('.usp-card { &:hover { padding: 2rem; } }'), ['karte']);
+  assert.deepEqual(typen('@media (hover:hover) { .x { transform: scale(1.1); } }'), []);
 });
 test('Kommentare zählen nicht', () => {
   assert.equal(funde('<style>/* .a { border-radius: 1rem; } */ .b { color: red; }</style>', 'x.astro').length, 0);

@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import { chromium } from '@playwright/test';
 import { bereiteVor } from './layout-befunde.mjs';
 import { gestaltungsRegeln, befundZeilen, hoverBefunde, SOLL_TOKENS, HEIL, KAPUTT, OHNE_TOKEN, HOVER } from './gestaltung-regeln.mjs';
-import { breadcrumbLesen, breadcrumbBefunde } from './breadcrumb-regeln.mjs';
+import { breadcrumbLesen, breadcrumbBefunde, imBuild } from './breadcrumb-regeln.mjs';
+import { istMessung } from './flotte-gestaltung.mjs';
 
 /** @type {import('@playwright/test').Browser} */
 let browser;
@@ -61,14 +62,14 @@ test('leerer Grund ist keine Ausnahme', async () => {
   assert.deepEqual(b.befunde.map((x) => x.typ), ['karte']);
 });
 
-for (const [fall, { soll, html }] of Object.entries(HOVER)) {
+for (const [fall, { soll, html, nichtsGeprueft }] of Object.entries(HOVER)) {
   test(`Überfahren: ${fall}`, async () => {
     await page.setContent(html);
     await bereiteVor(page);
     const { geprueft, zeilen } = await hoverBefunde(page);
     if (soll) assert.match(zeilen.join('\n'), new RegExp(soll));
     else assert.deepEqual(zeilen, []);
-    assert.equal(geprueft > 0, fall !== 'begründete Ausnahme');
+    assert.equal(geprueft > 0, !nichtsGeprueft);
   });
 }
 
@@ -100,4 +101,23 @@ test('Breadcrumb: vier Fehler werden gemeldet', async () => {
   assert.match((await brotkrumen('/s/a', nav('<li><a href="/#studios">Studios</a></li>'))).join(), /^eltern-nur-anker/);
   assert.match((await brotkrumen('/s/a', nav('<li><a href="/weg">Weg</a></li>'))).join(), /^eltern-fehlt/);
   assert.match((await brotkrumen('/muster', nav('', 'data-seitenpfad'))).join(), /^unbegruendet-flach/);
+});
+
+test('Breadcrumb: Ziel wird im Build gesucht, nie auf der Live-Seite', () => {
+  const hier = 'http://localhost:4173/leistungen/stick';
+  const ziel = (/** @type {string} */ href, canonical = 'https://www.example.com/leistungen/stick') => imBuild(href, hier, canonical);
+  assert.equal(ziel('/leistungen'), 'http://localhost:4173/leistungen');
+  assert.equal(ziel('../ablauf'), 'http://localhost:4173/ablauf');
+  assert.equal(ziel('https://example.com/leistungen?x=1'), 'http://localhost:4173/leistungen?x=1');
+  assert.equal(ziel('https://fremd.example/leistungen'), null);
+  assert.equal(ziel('https://example.com/leistungen', ''), null);
+  assert.equal(ziel('mailto:a@example.com'), null);
+  assert.equal(ziel('http://['), null);
+});
+test('Flottenscan: Statistik bleibt draußen, Kundenseiten nicht', () => {
+  assert.equal(istMessung('https://kunde.example/leistungen/google-ads', 'document'), false);
+  assert.equal(istMessung('https://kunde.example/_astro/google-ads.css', 'stylesheet'), false);
+  assert.equal(istMessung('https://plausible.io/js/script.js', 'script'), true);
+  assert.equal(istMessung('https://www.googletagmanager.com/gtm.js', 'script'), true);
+  assert.equal(istMessung('https://kunde.example/api/event', 'fetch'), true);
 });

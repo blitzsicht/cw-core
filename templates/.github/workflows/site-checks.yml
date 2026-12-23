@@ -325,6 +325,15 @@ jobs:
       # NICHT GEPRÜFT in der Meldung. Die Positivkontrolle ist immer hart.
       - name: Gestaltungsregeln
         run: |
+          # Aeltere Pins kennen die Pruefung nicht. "No tests found" waere rot, obwohl nichts gemessen wurde.
+          if [ ! -f gestaltung-regeln.spec.ts ]; then
+            if [ '${{ steps.webroot.outputs.gestaltung }}' = hart ]; then
+              echo "::error::Gestaltungsregeln stehen auf blockierend, ${CW_CORE_PIN} enthaelt die Pruefung aber nicht."
+              exit 1
+            fi
+            echo "::warning::Gestaltungsregeln NICHT GEPRUEFT: ${CW_CORE_PIN} enthaelt die Pruefung noch nicht."
+            exit 0
+          fi
           DIST_DIR='${{ steps.webroot.outputs.dir }}' \
           GESTALTUNG_REGELN='${{ steps.webroot.outputs.gestaltung }}' \
           pnpm exec playwright test gestaltung-regeln.spec.ts \

@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import { seitenAusBuild } from './seiten';
 import { bereiteVor } from './layout-befunde.mjs';
 import { gestaltungsRegeln, befundZeilen, hoverBefunde, SOLL_TOKENS, HEIL, KAPUTT, HOVER } from './gestaltung-regeln.mjs';
-import { breadcrumbLesen, breadcrumbBefunde } from './breadcrumb-regeln.mjs';
+import { breadcrumbLesen, breadcrumbBefunde, imBuild } from './breadcrumb-regeln.mjs';
 
 /**
  * Karte, Kartentitel, Knopf, Abschnitt, Überfahren und Breadcrumb (Anlass und Maßstab: gestaltung-regeln.mjs).
@@ -32,13 +32,13 @@ test('gestaltung-regeln Positivkontrolle', async ({ page }, info) => {
   }
   if (info.project.name !== 'desktop') return;
   expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: no-preference) and (hover: hover)').matches), 'Hover-Messung braucht Maus und Bewegung').toBe(true);
-  for (const [fall, { soll, html }] of Object.entries(HOVER)) {
+  for (const [fall, { soll, html, nichtsGeprueft }] of Object.entries(HOVER)) {
     await page.setContent(html);
     await bereiteVor(page);
     const { geprueft, zeilen } = await hoverBefunde(page);
     if (soll) expect(zeilen.join('\n'), `Hover-Kontrolle „${fall}“ nicht erkannt`).toContain(soll);
     else expect(zeilen, `Hover-Gegenprobe „${fall}“ meldet etwas`).toEqual([]);
-    if (fall !== 'begründete Ausnahme') expect(geprueft, `Hover-Kontrolle „${fall}“ hat nichts geprüft`).toBeGreaterThan(0);
+    if (!nichtsGeprueft) expect(geprueft, `Hover-Kontrolle „${fall}“ hat nichts geprüft`).toBeGreaterThan(0);
   }
 });
 
@@ -54,7 +54,10 @@ for (const route of PAGES) {
     if (info.project.name === 'desktop') {
       zeilen.push(...(await hoverBefunde(page)).zeilen);
       const pfad = await page.evaluate(breadcrumbLesen);
-      zeilen.push(...(await breadcrumbBefunde(route, pfad, async (href) => (await page.request.get(href)).ok())));
+      zeilen.push(...(await breadcrumbBefunde(route, pfad, async (href) => {
+        const ziel = imBuild(href, page.url(), pfad.canonical);
+        return !!ziel && (await page.request.get(ziel)).ok();
+      })));
     }
 
     const breite = page.viewportSize()?.width;

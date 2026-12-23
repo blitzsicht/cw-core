@@ -193,7 +193,8 @@ export async function bereiteVor(page) {
   await page.addStyleTag({
     content: `
       *, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; }
-      [data-reveal] { opacity: 1 !important; transform: none !important; }
+      [data-reveal] { opacity: 1 !important; }
+      :root:not([data-hover-messung]) [data-reveal] { transform: none !important; }
     `,
   });
   await page.waitForLoadState('load');

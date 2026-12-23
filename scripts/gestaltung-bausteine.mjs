@@ -18,12 +18,13 @@
  * Karte, Knopf und Titel erkennt der Wächter am Klassennamen. Ein Block mit ungewöhnlichen Namen rutscht durch; dafür
  * gibt es die Browserregel.
  *
- * BESTAND: gestaltung-bestand.json nennt je Datei und Typ die erlaubte Zahl und den Grund. Mehr ist rot, weniger auch: Dann
- * ist die Zahl nachzuziehen, sonst könnte dieselbe Datei wieder zunehmen. Ein Eintrag ohne Grund ist rot.
+ * BESTAND: gestaltung-bestand.json nennt je Datei und Typ jede erlaubte Stelle mit Wert und den Grund. Eine Stelle, die dort
+ * nicht steht, ist rot, auch wenn eine andere dafür wegfiel. Eine Stelle, die es nicht mehr gibt, auch: Dann ist der Bestand
+ * nachzuziehen. Ein Eintrag ohne Grund ist rot.
  *
  *   node scripts/gestaltung-bausteine.mjs             Abweichungen vom Bestand; Exit 1, wenn es welche gibt
  *   node scripts/gestaltung-bausteine.mjs --alle      jeden Fund mit Selektor und Wert
- *   node scripts/gestaltung-bausteine.mjs --senken    Bestand auf den kleineren Stand nachziehen (erhöht nie)
+ *   node scripts/gestaltung-bausteine.mjs --senken    verschwundene Stellen aus dem Bestand streichen (nimmt nie neue auf)
  */
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -35,7 +36,7 @@ const WURZEL = join(dirname(fileURLToPath(import.meta.url)), '..');
 const BESTAND = join(WURZEL, 'scripts', 'gestaltung-bestand.json');
 
 /** @typedef {'rundung' | 'karte' | 'knopf' | 'titel' | 'h2' | 'kopf' | 'abschnitt' | 'hover'} Typ */
-/** @typedef {Record<string, { anzahl: number, grund: string }>} Bestand */
+/** @typedef {Record<string, { stellen: string[], grund: string }>} Bestand */
 /** @typedef {{ typ: Typ, selektor: string, eigenschaft: string, wert: string }} Fund */
 
 const LAENGE = /\d(?:rem|em|px|vw|vh|ch)\b/;
@@ -43,6 +44,11 @@ const KARTE = /[.-](?:[\w-]*(?:card|karte|kachel|tile|box|item))$/i;
 const KNOPF = /(?:\bbutton|\.[\w-]*(?:btn|button|knopf|cta)(?:-(?:primary|secondary|outline|accent))?)$/i;
 const KOPF = /\.[\w-]*(?:header|head|kopf|intro|sub|subheading)$/i;
 const TITEL = /(?:\bh3|\.[\w-]*(?:card|karte|tile|item)[\w-]*(?:title|titel))$/i;
+
+/** So steht ein Fund im Bestand. @param {Fund} f */
+const stelle = (f) => `${f.selektor} { ${f.eigenschaft}: ${f.wert} }`;
+/** Was in `a` steht und in `b` fehlt; doppelte zählen einzeln. @param {string[]} a @param {string[]} b */
+const ohne = (a, b) => { const rest = [...b]; return a.filter((x) => { const i = rest.indexOf(x); if (i >= 0) rest.splice(i, 1); return i < 0; }); };
 
 /** Größte feste Länge eines Werts in rem. @param {string} wert */
 const groessteRem = (wert) => Math.max(0, ...[...ohneVar(wert).matchAll(/(\d*\.?\d+)(rem|px)\b/g)].map((m) => (m[2] === 'px' ? Number(m[1]) / 16 : Number(m[1]))));
@@ -56,7 +62,7 @@ export function einordnen({ selektor, eigenschaft, wert }, h3Klassen = new Set()
   }
   if (/:hover/.test(selektor) && /^(?:transform|translate|scale|rotate)$/.test(eigenschaft) && !/^(?:none|0|1)$/.test(w)) return 'hover';
   // Letzter Teil jeder Selektorliste, ohne Zustände: „.a .leistung-card:hover, .b“ → .leistung-card, .b
-  const enden = selektor.replace(/@[^.#a-z]*\([^)]*\)/g, '').split(',').map((s) => s.trim().replace(/::?[\w-]+(?:\([^)]*\))?/g, '').split(/[\s>+~]+/).pop() || '');
+  const enden = selektor.split(',').map((s) => s.trim().replace(/::?[\w-]+(?:\([^)]*\))?/g, '').split(/[\s>+~]+/).pop() || '');
   const passt = (/** @type {RegExp} */ re) => enden.some((e) => re.test(e));
   const fest = LAENGE.test(ohneVar(w));
   if (!fest) return null;
@@ -89,8 +95,8 @@ export function funde(inhalt, datei) {
   const h3Klassen = klassenAuf(tags);
   const h2Klassen = klassenAuf(new Set(['h2']));
   return css.flatMap(deklarationen).flatMap((d) => {
-    const typ = einordnen(d, h3Klassen, h2Klassen);
-    return typ ? [{ typ, ...d }] : [];
+    const typ = einordnen({ ...d, selektor: d.regel }, h3Klassen, h2Klassen);
+    return typ ? [{ typ, selektor: d.selektor, eigenschaft: d.eigenschaft, wert: d.wert }] : [];
   });
 }
 
@@ -103,8 +109,8 @@ export function pruefe(wurzel = WURZEL, bestand = JSON.parse(readFileSync(BESTAN
   /** @type {Record<string, Fund[]>} */
   const je = {};
   for (const d of dateien) for (const f of funde(readFileSync(join(wurzel, d), 'utf8'), d)) (je[`${d}|${f.typ}`] ??= []).push(f);
-  const zuViel = Object.entries(je).filter(([k, v]) => v.length > (bestand[k]?.anzahl ?? 0)).map(([k, v]) => ({ schluessel: k, ist: v.length, erlaubt: bestand[k]?.anzahl ?? 0, funde: v }));
-  const zuHoch = Object.entries(bestand).filter(([k, b]) => (je[k]?.length ?? 0) < b.anzahl).map(([k, { anzahl: n }]) => ({ schluessel: k, ist: je[k]?.length ?? 0, erlaubt: n }));
+  const zuViel = Object.entries(je).map(([k, v]) => ({ schluessel: k, stellen: ohne(v.map(stelle), bestand[k]?.stellen ?? []) })).filter((z) => z.stellen.length);
+  const zuHoch = Object.entries(bestand).map(([k, b]) => ({ schluessel: k, stellen: ohne(b.stellen, (je[k] ?? []).map(stelle)) })).filter((z) => z.stellen.length);
   const ohneGrund = Object.entries(bestand).filter(([, b]) => !b.grund?.trim()).map(([k]) => k);
   return { geprueft: dateien.length, gesamt: Object.values(je).reduce((n, v) => n + v.length, 0), je, zuViel, zuHoch, ohneGrund };
 }
@@ -112,18 +118,19 @@ export function pruefe(wurzel = WURZEL, bestand = JSON.parse(readFileSync(BESTAN
 if (istDirektAufruf(import.meta.url)) {
   const bestand = /** @type {Bestand} */ (JSON.parse(readFileSync(BESTAND, 'utf8')));
   const r = pruefe(WURZEL, bestand);
-  if (process.argv.includes('--alle')) for (const [k, v] of Object.entries(r.je)) for (const f of v) console.log(`${k}  ${f.selektor} { ${f.eigenschaft}: ${f.wert} }`);
-  for (const z of r.zuViel) {
-    console.log(`eigenes Maß: ${z.schluessel} ${z.ist} Funde, erlaubt ${z.erlaubt}`);
-    for (const f of z.funde) console.log(`    ${f.selektor} { ${f.eigenschaft}: ${f.wert} }`);
-  }
+  if (process.argv.includes('--alle')) for (const [k, v] of Object.entries(r.je)) for (const f of v) console.log(`${k}  ${stelle(f)}`);
+  for (const z of r.zuViel) console.log([`eigenes Maß, nicht im Bestand: ${z.schluessel}`, ...z.stellen].join('\n    '));
   if (process.argv.includes('--senken')) {
-    for (const z of r.zuHoch) { if (z.ist) bestand[z.schluessel].anzahl = z.ist; else delete bestand[z.schluessel]; }
+    for (const z of r.zuHoch) {
+      const b = bestand[z.schluessel];
+      b.stellen = ohne(b.stellen, z.stellen);
+      if (!b.stellen.length) delete bestand[z.schluessel];
+    }
     writeFileSync(BESTAND, `${JSON.stringify(bestand, null, 2)}\n`);
     r.zuHoch.length = 0;
   }
-  for (const z of r.zuHoch) console.log(`Bestand zu hoch: ${z.schluessel} ${z.ist} Funde, Liste sagt ${z.erlaubt} (mit --senken nachziehen)`);
+  for (const z of r.zuHoch) console.log([`Bestand veraltet: ${z.schluessel} (mit --senken nachziehen)`, ...z.stellen].join('\n    '));
   for (const k of r.ohneGrund) console.log(`Ausnahme ohne Grund: ${k}`);
-  console.log(`${r.geprueft} Dateien, ${r.gesamt} begründete Ausnahmen, ${r.zuViel.length} Stellen darüber`);
+  console.log(`${r.geprueft} Dateien, ${r.gesamt} Funde, ${r.zuViel.reduce((n, z) => n + z.stellen.length, 0)} nicht im Bestand`);
   process.exit(r.zuViel.length + r.zuHoch.length + r.ohneGrund.length ? 1 : 0);
 }

@@ -99,12 +99,13 @@ export function gestaltungsRegeln(soll) {
     const kinder = [...g.children].filter(sichtbar);
     if (kinder.length < 2) continue;
     for (let e of kinder) {
-      // Eine Hülle ohne eigene Gestalt (li, div) zählt nicht, die Karte steckt darin.
-      if (e.matches('li, div') && e.children.length === 1 && !px(cs(e).borderTopWidth) && cs(e).backgroundColor === 'rgba(0, 0, 0, 0)' && cs(e).boxShadow === 'none') e = e.children[0];
+      // Hüllen ohne eigene Gestalt (li, div) zählen nicht, die Karte steckt darin. TiltCard legt zwei davon herum.
+      while (e.matches('li, div') && e.children.length === 1 && !px(cs(e).borderTopWidth) && cs(e).backgroundColor === 'rgba(0, 0, 0, 0)' && cs(e).boxShadow === 'none') e = e.children[0];
       // Aufklappzeilen (details) sind eine Liste, keine Karten.
       if (e.matches('button, input, select, textarea, img, picture, form, fieldset, label, details')) continue;
       const r = e.getBoundingClientRect();
       if (r.width < 150 || r.width > 760 || r.height < 90 || !e.querySelector('h2, h3, h4, strong, p')) continue;
+      e.setAttribute('data-karten-kandidat', ''); // für hoverBefunde, damit beide dasselbe für eine Karte halten
       const s = cs(e);
       const raender = ['Top', 'Right', 'Bottom', 'Left'].filter((x) =>
         px(s.getPropertyValue(`border-${x.toLowerCase()}-width`)) > 0 && s.getPropertyValue(`border-${x.toLowerCase()}-color`) !== 'rgba(0, 0, 0, 0)').length;
@@ -229,72 +230,78 @@ export function befundZeilen(b) {
  * Je Bauart (Klasse + anklickbar) eine Karte. Ob sie anklickbar ist, entscheidet der Treffer unter dem Mauszeiger in
  * ihrer Ecke, nicht eine Klasse: So zählt ein über die Karte gespannter Link (`::after`) mit, ein Textlink darin nicht.
  * @param {import('@playwright/test').Page} page
+ * Was sich nicht überfahren lässt (verdeckt, über `hoechstens`), steht als NICHT GEPRÜFT in den Zeilen, nie als grün.
  * @param {number} [hoechstens]
  * @returns {Promise<{ geprueft: number, zeilen: string[] }>}
  */
-export async function hoverBefunde(page, hoechstens = 12) {
-  const kandidaten = await page.evaluate((max) => {
-    const main = document.querySelector('main') || document.body;
+export async function hoverBefunde(page, hoechstens = 30) {
+  await page.evaluate(gestaltungsRegeln, SOLL_TOKENS); // markiert die Kandidaten
+  const { kandidaten, darueber } = await page.evaluate((max) => {
+    // Hebt die Vorgabe aus bereiteVor auf: `transform: none !important` verdeckte sonst das Anheben eingeblendeter Karten.
+    document.documentElement.setAttribute('data-hover-messung', '');
     const gesehen = new Set();
     let i = 0;
-    for (const g of main.querySelectorAll('*')) {
-      if (!/grid|flex/.test(getComputedStyle(g).display) || g.children.length < 2) continue;
-      for (let e of g.children) {
-        const huelle = e.matches('li, div') && e.children.length === 1 && getComputedStyle(e).borderTopWidth === '0px' && getComputedStyle(e).backgroundColor === 'rgba(0, 0, 0, 0)';
-        if (huelle) e = e.children[0];
-        const r = e.getBoundingClientRect();
-        const s = getComputedStyle(e);
-        if (!e.checkVisibility() || r.width < 150 || r.width > 760 || r.height < 90 || !e.querySelector('h2, h3, h4, strong, p')) continue;
-        if (e.closest('[data-hover]:not([data-hover=""])')) continue;
-        if (s.borderTopWidth === '0px' && s.boxShadow === 'none' && s.backgroundColor === 'rgba(0, 0, 0, 0)') continue;
-        const art = `${e.tagName}.${[...e.classList].filter((c) => !c.startsWith('astro-')).join('.')}|${!!e.querySelector('a')}`;
-        if (gesehen.has(art) || i >= max) continue;
-        gesehen.add(art);
-        e.setAttribute('data-hover-probe', String(i++));
-      }
+    for (const e of document.querySelectorAll('[data-karten-kandidat]')) {
+      const s = getComputedStyle(e);
+      if (e.closest('[data-hover]:not([data-hover=""])')) continue;
+      if (s.borderTopWidth === '0px' && s.boxShadow === 'none' && s.backgroundColor === 'rgba(0, 0, 0, 0)') continue;
+      const art = `${e.tagName}.${[...e.classList].filter((c) => !c.startsWith('astro-')).join('.')}|${!!e.querySelector('a')}`;
+      if (gesehen.has(art)) continue;
+      gesehen.add(art);
+      if (i < max) e.setAttribute('data-hover-probe', String(i++));
     }
-    return i;
+    return { kandidaten: i, darueber: gesehen.size - i };
   }, hoechstens);
 
-  /** Karte, ihre Hülle und direkte Kinder: Eine Neigung sitzt oft an der Hülle. @param {number} i */
+  /** Karte, ihre Hüllen und direkte Kinder: Eine Neigung sitzt oft an der Hülle. @param {number} i */
   const zustand = (i) => page.evaluate((nr) => {
     const e = document.querySelector(`[data-hover-probe="${nr}"]`);
     if (!e) return null;
     const lage = (/** @type {Element} */ x) => { const s = getComputedStyle(x); return [s.transform, s.translate, s.rotate, s.scale].join(' '); };
+    const huellen = [];
+    for (let h = e.parentElement; h; h = h.children.length === 1 ? h.parentElement : null) huellen.push(h);
     const s = getComputedStyle(e);
     return {
       name: e.tagName.toLowerCase() + [...e.classList].filter((c) => !c.startsWith('astro-')).slice(0, 2).map((c) => `.${c}`).join(''),
-      lage: [e, e.parentElement, ...e.children].filter((x) => x instanceof Element).map((x) => lage(/** @type {Element} */ (x))).join('|'),
+      lage: [...huellen, e, ...e.children].map(lage).join('|'),
       rand: s.borderTopColor,
       schatten: s.boxShadow,
       flaeche: s.backgroundColor,
     };
   }, i);
 
+  /** @type {string[]} */
   const zeilen = [];
+  /** @type {string[]} */
+  const verdeckt = [];
   let geprueft = 0;
   for (let i = 0; i < kandidaten; i++) {
     await page.mouse.move(0, 0);
     const el = page.locator(`[data-hover-probe="${i}"]`);
     await el.evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
     const box = await el.boundingBox();
-    if (!box) continue;
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    // Beim Scrollen blenden Skripte die Karte ein. Das muss vor der ersten Messung fertig sein, sonst sähe es wie Hover aus.
+    await page.waitForTimeout(80);
     const vorher = await zustand(i);
-    // Ecke statt Mitte: Die Mitte liegt oft auf einem Textlink. 12 px liegen innerhalb jeder Rundung.
-    const [x, y] = [box.x + 12, Math.max(box.y + 12, 2)];
-    await page.mouse.move(x, y);
-    await page.mouse.move(x + 2, y + 2);
-    const klickbar = await page.evaluate(([mx, my, nr]) => {
+    // Linker Rand statt Mitte: Die Mitte liegt oft auf einem Textlink. 12 px liegen innerhalb jeder Rundung. Drei Höhen, weil
+    // bei hohen Karten die obere Ecke unter dem klebenden Kopf liegt.
+    const punkt = box && await page.evaluate(([links, oben, hoehe, nr]) => {
       const karte = document.querySelector(`[data-hover-probe="${nr}"]`);
-      const treffer = document.elementFromPoint(mx, my);
-      if (!karte || !treffer || !(karte.contains(treffer) || treffer.contains(karte))) return null; // verdeckt (Sticky-Kopf)
-      return !!treffer.closest('a[href], button, summary, label, [role="button"]');
-    }, [x + 2, y + 2, i]);
+      const imBild = (/** @type {number} */ v) => Math.min(Math.max(v, 4), innerHeight - 4);
+      for (const y of [oben + 14, oben + hoehe / 2, oben + hoehe - 14].map(imBild)) {
+        const treffer = document.elementFromPoint(links + 14, y);
+        if (karte && treffer && (karte.contains(treffer) || treffer.contains(karte))) return { x: links + 14, y, klickbar: !!treffer.closest('a[href], button, summary, label, [role="button"]') };
+      }
+      return null;
+    }, [box.x, box.y, box.height, i]);
+    if (!punkt || !vorher) { verdeckt.push(vorher?.name ?? `Karte ${i}`); continue; }
+    const { klickbar } = punkt;
+    await page.mouse.move(punkt.x - 2, punkt.y - 2);
+    await page.mouse.move(punkt.x, punkt.y);
     // Skripte (TiltCard) schreiben die Lage erst im nächsten Bild, Übergänge hat bereiteVor auf 0 gesetzt.
     await page.waitForTimeout(80);
     const nachher = await zustand(i);
-    if (klickbar === null || !vorher || !nachher) continue;
+    if (!nachher) { verdeckt.push(vorher.name); continue; }
     geprueft++;
     const bewegt = vorher.lage !== nachher.lage;
     const rand = vorher.rand !== nachher.rand;
@@ -306,6 +313,9 @@ export async function hoverBefunde(page, hoechstens = 12) {
     if (klickbar && (bewegt || !(rand || ring) || !schatten)) zeilen.push(`hover: ${nachher.name} ist anklickbar: ${reaktion}, soll Rand + Schatten ohne Bewegung`);
   }
   await page.mouse.move(0, 0);
+  await page.evaluate(() => document.documentElement.removeAttribute('data-hover-messung'));
+  if (verdeckt.length) zeilen.push(`hover: NICHT GEPRÜFT, verdeckt: ${verdeckt.join(', ')}`);
+  if (darueber) zeilen.push(`hover: NICHT GEPRÜFT, ${darueber} Kartenbauarten über der Grenze von ${hoechstens}`);
   return { geprueft, zeilen };
 }
 
@@ -343,6 +353,8 @@ export const KAPUTT = {
   'karte: Rundung': { typ: 'karte', html: seite(TOKENS, GUT.replace('class="karte"', 'class="karte" style="border-radius:16px"')) },
   'karte: Rand': { typ: 'karte', html: seite(TOKENS, GUT.replace('class="karte"', 'class="karte" style="border-width:2px"')) },
   'karte: Innenabstand': { typ: 'karte', html: seite(TOKENS, GUT.replace('class="karte"', 'class="karte" style="padding:20px"')) },
+  // TiltCard legt zwei Hüllen um die Karte.
+  'karte: in doppelter Hülle': { typ: 'karte', html: seite(TOKENS, GUT.replace(karte('div'), `<div><div>${karte('div', 'style="border-radius:30px"')}</div></div>`)) },
   kartentitel: { typ: 'kartentitel', html: seite(TOKENS, GUT.replace('<h3 >', '<h3 style="font-size:22px">')) },
   'knopf: Innenabstand': { typ: 'knopf', html: seite(TOKENS, GUT.replace('class="knopf"', 'class="knopf" style="padding-inline:28px"')) },
   'knopf: Höhe': { typ: 'knopf', html: seite(TOKENS, GUT.replace('class="knopf"', 'class="knopf" style="min-height:0;padding-block:8px"')) },
@@ -353,7 +365,8 @@ export const KAPUTT = {
 /** Ohne Tokens: Maßstab ist die häufigste Bauart. Eine Ausreißerkarte muss auffallen, und die Tokens müssen als ungeprüft dastehen. */
 export const OHNE_TOKEN = seite('', GUT.replace('class="karte"', 'class="karte" style="border-radius:16px"'));
 
-/** Überfahren: je Fall eine Seite. `soll` = Textstück, das im Befund stehen muss; null = darf nichts melden. */
+/** Überfahren: je Fall eine Seite. `soll` = Textstück, das im Befund stehen muss; null = darf nichts melden.
+ * @type {Record<string, { soll: string | null, html: string, nichtsGeprueft?: boolean }>} */
 export const HOVER = {
   heil: { soll: null, html: HEIL },
   'Info-Karte hebt sich': { soll: 'nicht anklickbar', html: seite(`${TOKENS} div.karte:hover { transform: translateY(-2px); }`, GUT) },
@@ -367,5 +380,23 @@ export const HOVER = {
     html: seite(`${TOKENS} .ganz { position: relative; } .ganz a::after { content: ''; position: absolute; inset: 0; } .ganz:hover { box-shadow: 0 0 0 1px #c00, 0 4px 12px rgb(0 0 0 / 15%); }`,
       `<section><div class="raster">${'<div class="karte ganz"><h3><a href="#x">Titel</a></h3><p>Text</p></div>'.repeat(2)}</div></section>`),
   },
-  'begründete Ausnahme': { soll: null, html: seite(`${TOKENS} div.karte:hover { transform: translateY(-2px); }`, `<div data-hover="ablauf">${GUT}</div>`) },
+  'Aufklappzeile und Auswahlkachel sind keine Karten': {
+    soll: null,
+    html: seite(TOKENS, `${GUT}<div class="raster">${'<details open style="border:1px solid #ccc"><summary style="padding:20px">Frage</summary><p style="min-height:80px">Antwort</p></details>'.repeat(2)}</div>
+      <div class="raster">${'<label style="border:1px solid #ccc;min-height:100px"><input type="radio"><strong>Wahl</strong></label>'.repeat(2)}</div>`),
+  },
+  // bereiteVor hält [data-reveal] sonst mit `transform: none !important` fest.
+  'eingeblendete Karte hebt sich': {
+    soll: 'nicht anklickbar',
+    html: seite(`${TOKENS} .karte[data-reveal]:hover { transform: translateY(-4px); }`, GUT.replaceAll('<div class="karte"', '<div data-reveal class="karte"')),
+  },
+  'Karte höher als das Fenster unter klebendem Kopf': {
+    soll: 'nicht anklickbar',
+    html: seite(`${TOKENS} header { position: sticky; top: 0; height: 90px; background: #fff; z-index: 9; } div.karte { min-height: 2400px; } div.karte:hover { transform: translateY(-4px); }`, `<header></header>${GUT}`),
+  },
+  'verdeckte Karten sind ungeprüft, nicht grün': {
+    soll: 'NICHT GEPRÜFT', nichtsGeprueft: true,
+    html: seite(`${TOKENS} .decke { position: fixed; inset: 0; z-index: 9; }`, `${GUT}<div class="decke"></div>`),
+  },
+  'begründete Ausnahme': { nichtsGeprueft: true, soll: null, html: seite(`${TOKENS} div.karte:hover { transform: translateY(-2px); }`, `<div data-hover="ablauf">${GUT}</div>`) },
 };
