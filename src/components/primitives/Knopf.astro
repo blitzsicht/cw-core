@@ -1,0 +1,22 @@
+---
+/**
+ * Knopf: alle Knöpfe einer Seite haben dieselbe Höhe, Schrift und denselben Innenabstand. Maße aus styles/gestaltung.css.
+ *
+ *   primaer    die eine wichtigste Handlung, Akzentfläche (.btn-accent)
+ *   sekundaer  jede weitere, gefüllt in der Hauptfarbe. Auf dunklem Grund `aufDunkel`: weißer Rand (.btn-outline)
+ *   chip       Filter und Auswahl, bewusst kleiner
+ *
+ * @example <Knopf href="/kontakt">Anfragen</Knopf>  <Knopf variante="sekundaer" type="submit">Senden</Knopf>
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends Omit<HTMLAttributes<'a'>, 'type'>, Pick<HTMLAttributes<'button'>, 'type' | 'disabled' | 'name' | 'value'> {
+  variante?: 'primaer' | 'sekundaer' | 'chip';
+  aufDunkel?: boolean;
+}
+
+const { variante = 'primaer', aufDunkel = false, href, type, class: klasse, ...rest } = Astro.props;
+const stil = { primaer: 'btn-accent', sekundaer: aufDunkel ? 'btn-outline' : 'cw-knopf-sekundaer', chip: 'cw-chip' }[variante];
+const Tag = href ? 'a' : 'button';
+---
+<Tag {...rest} href={href} type={href ? undefined : (type ?? 'button')} class:list={[stil, klasse]} data-knopf={variante === 'chip' ? 'chip' : undefined}><slot /></Tag>

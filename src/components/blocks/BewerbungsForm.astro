@@ -13,6 +13,7 @@
  *   />
  */
 import ContactForm from '../forms/ContactForm.astro';
+import { ueberschrift } from '../../utils/ueberschrift.js';
 
 interface Props {
   /** Site/employer name (interpolated into subject + mailto subject). */
@@ -44,7 +45,7 @@ const subject = `Bewerbung bei ${siteName}`;
 <section class="bewerbung-section" id="bewerbung">
   <div class="container">
     <div class="section-header">
-      <h2 class="section-heading">{heading}</h2>
+      <h2 class="section-heading" set:html={ueberschrift(heading)} />
       <p class="section-subheading">{subheading}</p>
     </div>
 
@@ -80,8 +81,8 @@ const subject = `Bewerbung bei ${siteName}`;
 </section>
 
 <style>
-  .bewerbung-section { padding: 5rem 0; background: var(--color-surface); }
-  .section-header { text-align: center; margin-bottom: 3rem; }
+  .bewerbung-section { padding: var(--abschnitt) 0; background: var(--color-surface); }
+  .section-header { text-align: center; margin-bottom: var(--kopf-abstand); }
   /* Bewusst schmal (data-zeilenlaenge="formular"): Eingabefelder über die ganze Containerbreite sind schwerer zu
      erfassen. docs/containerbreite.md */
   .form-wrap { max-width: 48rem; margin-inline: auto; }

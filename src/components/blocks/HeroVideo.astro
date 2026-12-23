@@ -128,7 +128,7 @@ const {
     min-height: 80vh;
     display: flex;
     align-items: center;
-    background: var(--color-primary, #303030);
+    background: var(--color-primary);
   }
   @media (min-width: 641px) {
     .hero-video { padding: 6rem 1.5rem 5rem; min-height: min(85vh, 720px); }
@@ -206,13 +206,14 @@ const {
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    padding: 0.85rem 1.6rem;
-    border-radius: 0.6rem;
+    padding: var(--knopf-innen);
+    border-radius: var(--knopf-ecke);
     font-weight: 700;
-    font-size: 1rem;
+    font-size: var(--knopf-schrift);
     text-decoration: none;
     width: 100%;
     transition: transform 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    min-height: var(--knopf-hoehe);
   }
   @media (min-width: 641px) {
     .hv-btn { width: auto; }
@@ -222,17 +223,18 @@ const {
     outline-offset: 2px;
   }
   .hv-btn--accent {
-    background: var(--color-accent, #ef7612);
+    background: var(--color-accent);
     color: var(--color-accent-btn-text, #fff);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
   }
-  .hv-btn--accent:hover { background: var(--color-accent-hover, #d46610); transform: translateY(-2px); }
+  .hv-btn--accent:hover { background: var(--color-accent-hover, var(--color-accent)); }
   .hv-btn--outline {
     background: rgba(255, 255, 255, 0.08);
     color: #fff;
     border: 1.5px solid rgba(255, 255, 255, 0.6);
+    padding-block: calc(var(--knopf-hoch) - 2px);
   }
-  .hv-btn--outline:hover { background: rgba(255, 255, 255, 0.18); transform: translateY(-2px); }
+  .hv-btn--outline:hover { background: rgba(255, 255, 255, 0.18); }
 
   .hero-usps {
     display: flex;

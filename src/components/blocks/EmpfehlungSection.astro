@@ -27,6 +27,7 @@
  * @example
  *   <EmpfehlungSection siteName={siteData.name} shareUrl={siteData.url} />
  */
+import { ueberschrift } from '../../utils/ueberschrift.js';
 interface Props {
   /** Überschrift. Default „Empfehlen Sie uns weiter“. */
   heading?: string;
@@ -81,7 +82,7 @@ const mailHref = `mailto:?subject=${encodeURIComponent(`Empfehlung: ${siteName}`
 ---
 <section class="empfehlung-section" data-section="empfehlung" aria-labelledby={`${id}-heading`}>
   <div class="container">
-    <h2 id={`${id}-heading`} class="section-heading">{heading}</h2>
+    <h2 id={`${id}-heading`} class="section-heading" set:html={ueberschrift(heading)} />
     {intro && <p class="empfehlung-intro">{intro}</p>}
     {praemie && (
       <div class="empfehlung-praemie-box">
@@ -139,7 +140,7 @@ const mailHref = `mailto:?subject=${encodeURIComponent(`Empfehlung: ${siteName}`
 </script>
 
 <style>
-  .empfehlung-section { padding: 4.5rem 0 5rem; }
+  .empfehlung-section { padding: var(--abschnitt) 0; }
   .empfehlung-section .section-heading { text-align: center; }
 
   .empfehlung-intro {
@@ -152,10 +153,10 @@ const mailHref = `mailto:?subject=${encodeURIComponent(`Empfehlung: ${siteName}`
   .empfehlung-praemie-box {
     max-width: var(--text-max, none);
     margin: 1.5rem auto 0;
-    padding: 1rem 1.25rem;
+    padding: var(--karte-innen);
     border-left: 4px solid var(--color-accent);
     background: var(--color-surface);
-    border-radius: 0.5rem;
+    border-radius: var(--ecke);
   }
   .empfehlung-praemie {
     margin: 0;
@@ -207,22 +208,23 @@ const mailHref = `mailto:?subject=${encodeURIComponent(`Empfehlung: ${siteName}`
     min-width: 0;
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--color-muted);
-    border-radius: 0.375rem;
+    border-radius: var(--knopf-ecke);
     font: inherit;
     font-size: 0.875rem;
     color: var(--color-text);
     background: var(--color-surface);
   }
   .empfehlung-copy-btn {
-    padding: 0.5rem 0.875rem;
+    padding: var(--knopf-innen);
     border: 1px solid var(--color-primary);
-    border-radius: 0.375rem;
+    border-radius: var(--knopf-ecke);
     background: transparent;
     color: var(--color-primary);
     font: inherit;
-    font-size: 0.875rem;
-    font-weight: 600;
+    font-size: var(--knopf-schrift);
+    font-weight: 700;
     cursor: pointer;
+    min-height: var(--knopf-hoehe);
   }
   .empfehlung-share a:focus-visible,
   .empfehlung-copy-btn:focus-visible,

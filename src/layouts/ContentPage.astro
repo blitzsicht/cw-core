@@ -267,7 +267,7 @@ const shouldFlush = flushBottom ?? Astro.slots.has('full-width');
     /* v0.14.4 (Plan-Phase 10 Hotfix): padding-bottom 6rem → 3rem reduziert.
        Bei Pages mit eigener CTA-Section (z.B. /leistungen/e-mobilitaet) war
        6rem doppel-padding zwischen CTA und Footer. 3rem reicht für Atemraum. */
-    padding: 4rem 0 3rem;
+    padding: var(--abschnitt) 0;
   }
   .content-page.flush-bottom { padding-bottom: 0; }
   .content-page h1 {
@@ -276,9 +276,9 @@ const shouldFlush = flushBottom ?? Astro.slots.has('full-width');
     padding-bottom: 1rem;
     border-bottom: 2px solid var(--color-surface);
   }
-  .content-page :global(h2) { font-size: 1.375rem; margin: 2rem 0 0.75rem; }
-  .content-page :global(h3) { font-size: 1.125rem; margin: 1.5rem 0 0.5rem; }
-  .content-page :global(p) { margin-bottom: 1rem; line-height: 1.75; }
+  .content-page :global(h2:not(:where(.cw-karte *))) { font-size: 1.375rem; margin: 2rem 0 0.75rem; }
+  .content-page :global(h3:not(:where(.cw-karte *))) { font-size: var(--h3-size); margin: 1.5rem 0 0.5rem; }
+  .content-page :global(p:not(:where(.cw-karte *))) { margin-bottom: 1rem; line-height: 1.75; }
   /* Prosa-Links einfärben — aber KEINE Buttons. `.content-page :global(a)` hat
      Spezifität (0,2,1) und schlägt damit jede Button-Klasse (`.btn-outline` = (0,1,0)).
      Wer einen cw-core-Block mit Buttons in den Slot legt (CTABlock, CTAHeroBlock,
@@ -296,8 +296,11 @@ const shouldFlush = flushBottom ?? Astro.slots.has('full-width');
      Die Liste wächst, und das ist der Preis einer Blacklist. Sie bleibt trotzdem die
      richtige Form: eine Positivliste müsste jeden Prosa-Kontext kennen, und die Regel
      soll gerade dort greifen, wo der Kunde freien Text einsetzt. Wer eine fixierte
-     Bedienfläche baut, gibt ihr einen dieser Namensbestandteile. */
-  .content-page :global(a:not([class*="btn"]):not([class*="button"]):not([class*="floating"]):not([class*="sticky"])) { color: var(--color-accent-text); }
+     Bedienfläche baut, gibt ihr einen dieser Namensbestandteile.
+
+     Karten, Chips und CTA-Klassen setzen ihre Farbe selbst (cw-core#89): Dieselbe Karte war hier grün und auf der
+     Startseite dunkel. Sie stehen in `:where()`, damit die Regel für Prosa-Links nicht stärker wird als bisher. */
+  .content-page :global(a:not([class*="btn"]):not([class*="button"]):not([class*="floating"]):not([class*="sticky"]):not(:where([class*="knopf"], [class*="chip"], [class*="cta"], [class*="card"], [class*="karte"], [class*="bento"], .breadcrumb-bar *))) { color: var(--color-accent-text); }
   /* list-style NICHT entfernen: Tailwinds Preflight setzt `ol, ul { list-style: none }`
      (preflight.css:205). Ohne diese beiden Regeln standen Aufzählungen auf JEDER
      Content-Seite eingerückt, aber ohne Punkte und Nummern da — Impressum, Datenschutz,
@@ -306,4 +309,19 @@ const shouldFlush = flushBottom ?? Astro.slots.has('full-width');
   .content-page :global(ul) { list-style: disc outside; }
   .content-page :global(ol) { list-style: decimal outside; }
   .content-page :global(li) { margin-bottom: 0.375rem; }
+  .content-page :global(.cw-kartenraster) { padding-left: 0; list-style: none; }
+
+  /* Breadcrumb-Leiste als erstes Element: bündig unter dem Header und über die volle Breite, wie auf der LandingPage.
+     border-image malt Fläche und Trennstrich über den Container hinaus. 100vw täte das auch, erzeugte aber auf Windows
+     mit sichtbarem Scrollbalken Querscrollen. */
+  .content-page > .container > :global(.breadcrumb-bar:first-child) {
+    margin: calc(-1 * var(--abschnitt)) 0 2.5rem;
+    border-image: linear-gradient(
+        var(--color-surface, #f5f6f8) calc(100% - 1px),
+        color-mix(in srgb, var(--color-muted, #6b7280) 22%, transparent) 0
+      ) fill 0 / 0 / 0 100vmax;
+  }
+  .content-page > .container > :global(.breadcrumb-bar:first-child > .breadcrumb-bar-inner) { max-width: none; padding-inline: 0; }
+  .content-page :global(.breadcrumb-bar ol) { padding-left: 0; margin-bottom: 0; list-style: none; }
+  .content-page :global(.breadcrumb-bar li) { margin-bottom: 0; }
 </style>

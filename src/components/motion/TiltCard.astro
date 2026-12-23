@@ -20,6 +20,8 @@
  * textheavy content (testimonials) unless the tilt is dialed way down
  * (e.g. `maxTilt={3}`).
  *
+ * Begründete Ausnahme von der Regel „nichts bewegt sich beim Überfahren“ (docs/gestaltung.md), daher `data-hover`.
+ *
  * @example
  *   <TiltCard>
  *     <div class="paket-card">…</div>
@@ -45,7 +47,7 @@ const {
 
 const cfg = JSON.stringify({ maxTilt, perspective, scale });
 ---
-<div class:list={['motion-tilt', className]} data-motion-tilt data-cfg={cfg}>
+<div class:list={['motion-tilt', className]} data-motion-tilt data-cfg={cfg} data-hover="TiltCard: Neigung ist der Zweck">
   <div class="motion-tilt-inner"><slot /></div>
 </div>
 

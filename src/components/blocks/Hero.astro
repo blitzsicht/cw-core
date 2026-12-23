@@ -543,7 +543,7 @@ const collagenLabel = hasImages
   .hero--with-blob {
     position: relative;
     overflow: hidden;
-    background: var(--color-primary, #1D1E3B);
+    background: var(--color-primary);
   }
   .hero--with-blob .container { position: relative; z-index: 1; }
 
@@ -558,7 +558,7 @@ const collagenLabel = hasImages
     align-items: center;
   }
   .hero-image-wrap {
-    border-radius: 1rem;
+    border-radius: var(--ecke);
     overflow: hidden;
     box-shadow: 0 24px 64px rgba(0,0,0,0.35);
   }
@@ -687,7 +687,7 @@ const collagenLabel = hasImages
     /* Bezugsbreite fuer die Badge-Groesse (clamp(..., 2.4cqw, ...) in AiLabelAmBild).
        Ohne diesen Container misst cqw das Browserfenster statt des Bildes. */
     container-type: inline-size;
-    border-radius: 1rem;
+    border-radius: var(--ecke);
     overflow: hidden;
     background: white;
     border: 2px solid white;

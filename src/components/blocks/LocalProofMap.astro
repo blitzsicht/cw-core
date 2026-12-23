@@ -17,6 +17,7 @@
  *     heading="Wir haben in diesen Orten gearbeitet"
  *   />
  */
+import { ueberschrift } from '../../utils/ueberschrift.js';
 
 export interface LocalReference {
   city: string;
@@ -92,7 +93,7 @@ const overflowCount = grouped.length - visibleCities.length;
 
 <section class="local-proof-map" data-cw-local-proof-map>
   <header class="lpm-header">
-    <h2 class="lpm-heading">{heading}</h2>
+    <h2 class="lpm-heading" set:html={ueberschrift(heading)} />
     {subheading && <p class="lpm-subheading">{subheading}</p>}
     <p class="lpm-meta">
       <strong>{references.length}</strong> dokumentierte Aufträge
@@ -130,13 +131,13 @@ const overflowCount = grouped.length - visibleCities.length;
     margin: 2rem 0;
   }
   .lpm-header {
-    margin-bottom: 1.25rem;
+    margin-bottom: var(--kopf-abstand);
   }
   .lpm-heading {
-    font-size: var(--h2-size, clamp(1.375rem, 2.5vw, 1.75rem));
+    font-size: var(--h2-size);
     font-weight: 700;
-    color: var(--color-primary, #1D1E3B);
-    margin: 0 0 0.375rem;
+    color: var(--color-primary);
+    margin: 0 0 0.75rem;
   }
   .lpm-subheading {
     font-size: 1rem;
@@ -159,14 +160,14 @@ const overflowCount = grouped.length - visibleCities.length;
   }
   .lpm-city {
     background: var(--color-surface, #f8fafc);
-    border-radius: 6px;
+    border-radius: var(--ecke);
     padding: 0.875rem 1rem;
-    border-left: 3px solid var(--color-accent, #EF7612);
+    border-left: 3px solid var(--color-accent);
   }
   .lpm-city-name {
     font-size: 1rem;
     font-weight: 700;
-    color: var(--color-primary, #1D1E3B);
+    color: var(--color-primary);
     margin-bottom: 0.125rem;
   }
   .lpm-city-count {
@@ -194,7 +195,7 @@ const overflowCount = grouped.length - visibleCities.length;
   .lpm-year {
     font-family: var(--font-mono);
     font-weight: 700;
-    color: var(--color-accent, #EF7612);
+    color: var(--color-accent);
     flex: 0 0 auto;
   }
   .lpm-service-type {

@@ -20,6 +20,7 @@
  *     address="Regensburger Str. 33, 93180 Deuerling"
  *   />
  */
+import { ueberschrift } from '../../utils/ueberschrift.js';
 interface Props {
   /** Breitengrad des Markers. */
   lat: number;
@@ -70,7 +71,7 @@ const routeSrc = `https://www.openstreetmap.org/directions?to=${mlat}%2C${mlng}`
 
 <section class="mapembed-section">
   <div class="container">
-    {heading && <h2 class="section-heading">{heading}</h2>}
+    {heading && <h2 class="section-heading" set:html={ueberschrift(heading)} />}
     {subheading && <p class="section-subheading">{subheading}</p>}
 
     <figure class="map-embed" data-embed-src={embedSrc} style={`--map-h:${height}`}>
@@ -92,11 +93,11 @@ const routeSrc = `https://www.openstreetmap.org/directions?to=${mlat}%2C${mlng}`
 </section>
 
 <style>
-  .mapembed-section { padding: var(--section-padding, 5rem) 0; }
+  .mapembed-section { padding: var(--abschnitt) 0; }
   .map-embed {
     position: relative;
     margin: 1.5rem 0 0.75rem;
-    border-radius: 14px;
+    border-radius: var(--ecke);
     overflow: hidden;
     height: var(--map-h, 420px);
     background: var(--color-surface, #f4f4f4);

@@ -14,6 +14,7 @@ import { Image } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
 import AiLabelAmBild from './AiLabelAmBild.astro';
 import { bildLabel } from '../../utils/bildlabel.js';
+import { ueberschrift } from '../../utils/ueberschrift.js';
 
 export interface USPItem {
   /** Emoji or short string used as visual icon. Optional — Cards können auch textbasiert rendern. */
@@ -64,7 +65,7 @@ const TitleTag = heading ? 'h3' : 'p';
   <div class="container">
     {(heading || subheading) && (
       <header class="usp-header">
-        {heading && <h2>{heading}</h2>}
+        {heading && <h2 set:html={ueberschrift(heading)} />}
         {subheading && <p class="usp-sub">{subheading}</p>}
       </header>
     )}
@@ -87,9 +88,9 @@ const TitleTag = heading ? 'h3' : 'p';
 )}
 
 <style>
-  .usp-section { padding: 5rem 0; background: var(--color-surface); }
-  .usp-header { text-align: center; margin-bottom: 2rem; }
-  .usp-header h2 { color: var(--color-primary); font-size: 1.75rem; margin: 0 0 0.5rem; }
+  .usp-section { padding: var(--abschnitt) 0; background: var(--color-surface); }
+  .usp-header { text-align: center; margin-bottom: var(--kopf-abstand); }
+  .usp-header h2 { color: var(--color-primary); font-size: var(--h2-size); margin: 0 0 0.75rem; }
   .usp-header .usp-sub { color: var(--color-muted); font-size: 1.0625rem; max-width: var(--text-max, none); margin: 0 auto; line-height: 1.6; }
   .usp-grid {
     display: grid;
@@ -98,14 +99,10 @@ const TitleTag = heading ? 'h3' : 'p';
   }
   .usp-card {
     background: white;
-    border-radius: 0.75rem;
-    padding: 1.75rem;
-    border: 1px solid #e5e7eb;
+    border-radius: var(--ecke);
+    padding: var(--karte-innen);
+    border: 1px solid var(--linie);
     transition: box-shadow 0.2s, transform 0.2s;
-  }
-  .usp-card:hover {
-    box-shadow: 0 4px 20px rgba(0,0,0,0.08);
-    transform: translateY(-2px);
   }
   .usp-icon { font-size: 2rem; margin-bottom: 0.875rem; display: block; }
   .usp-icon-svg { width: 2.5rem; height: 2.5rem; margin-bottom: 0.875rem; }
@@ -114,8 +111,8 @@ const TitleTag = heading ? 'h3' : 'p';
   .usp-image {
     position: relative;
     container-type: inline-size;
-    margin: -1.75rem -1.75rem 1.25rem;
-    border-radius: 0.75rem 0.75rem 0 0;
+    margin: calc(-1 * var(--karte-innen)) calc(-1 * var(--karte-innen)) 1rem;
+    border-radius: var(--ecke) var(--ecke) 0 0;
     overflow: hidden;
     aspect-ratio: 16 / 9;
     background: var(--color-surface);
@@ -131,6 +128,6 @@ const TitleTag = heading ? 'h3' : 'p';
     place-items: center;
     padding: 0.75rem;
   }
-  .usp-card .usp-title { font-family: var(--font-heading, var(--font-sans)); font-weight: 700; line-height: 1.2; overflow-wrap: break-word; font-size: 1rem; margin: 0 0 0.5rem; color: var(--color-primary); }
+  .usp-card .usp-title { font-family: var(--font-heading, var(--font-sans)); font-weight: 700; line-height: 1.2; overflow-wrap: break-word; font-size: var(--h3-size); margin: 0 0 0.5rem; color: var(--color-primary); }
   .usp-card p { font-size: 0.9rem; color: var(--color-muted); line-height: 1.6; margin: 0; }
 </style>

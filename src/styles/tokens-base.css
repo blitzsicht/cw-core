@@ -29,6 +29,8 @@
  *     --font-sans: ...;             ← Body-Font (Inter per CI-Guide)
  *   }
  */
+@import "./gestaltung.css";
+
 
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -112,10 +114,10 @@ h1, h2, h3, h4, h5, h6 {
   background: var(--color-accent);
   color: var(--color-accent-btn-text, white);
   font-weight: 700;
-  font-size: 1rem;
-  min-height: 48px;
-  padding: 0.75rem 1.5rem;
-  border-radius: 0.5rem;
+  font-size: var(--knopf-schrift);
+  min-height: var(--knopf-hoehe);
+  padding: var(--knopf-innen);
+  border-radius: var(--knopf-ecke);
   text-decoration: none;
   /* transform traegt hier die Rueckkehr in die Ruhelage (raus, langsamer);
      das Eindruecken ueberschreibt die Dauer in :active (rein, schneller). */
@@ -134,7 +136,6 @@ h1, h2, h3, h4, h5, h6 {
 }
 .btn-accent:hover {
   background: var(--color-accent-hover);
-  transform: translateY(-1px);
 }
 /* Druckpunkt. Muss UNTER die Ruhelage gehen, nicht auf sie zurueck:
  * ein `translateY(0)` hier wuerde lediglich den Hover-Versatz aufheben, und
@@ -162,11 +163,13 @@ h1, h2, h3, h4, h5, h6 {
   background: transparent;
   color: white;
   font-weight: 700;
-  font-size: 1rem;
-  min-height: 48px;
-  padding: 0.75rem 1.5rem;
-  border-radius: 0.5rem;
+  font-size: var(--knopf-schrift);
+  min-height: var(--knopf-hoehe);
+  padding: var(--knopf-innen);
+  border-radius: var(--knopf-ecke);
   border: 2px solid rgba(255,255,255,0.7);
+  /* Der Rand zählt zur Höhe: ohne den Abzug stünde dieser Knopf 4 px höher als der gefüllte daneben. */
+  padding-block: calc(var(--knopf-hoch) - 2px);
   text-decoration: none;
   /* transform/filter ergaenzt, damit der Druckpunkt unten ueberhaupt
      animiert werden kann — vorher standen hier nur Farbuebergaenge. */
@@ -186,8 +189,9 @@ h1, h2, h3, h4, h5, h6 {
 
 /* Typography */
 .section-heading {
-  font-size: var(--h2-size, clamp(1.75rem, 3vw, 2.5rem));
+  font-size: var(--h2-size);
   color: var(--color-primary);
+  font-weight: var(--section-heading-weight, 700);
 }
 
 .section-subheading {
@@ -467,8 +471,8 @@ h1, h2, h3, h4, h5, h6 {
  * getippt wird — die Karte bliebe angehoben stehen, ohne dass jemand darauf
  * zeigt. Was als Rueckmeldung gedacht war, wird dort zu einem Artefakt.
  *
- * `translateY` und `box-shadow` statt `scale`: eine skalierende Karte
- * verschiebt ihren Text um Subpixel und laesst ihn flimmern.
+ * Akzentrand mit Schatten statt Anheben (Operator 23.12.2026, docs/gestaltung.md): Nichts bewegt sich. Der Ring
+ * im Schatten zeigt den Akzent auch an einer Karte ohne eigenen Rand, ohne ihre Größe zu ändern.
  * -------------------------------------------------------------------------*/
 .motion-lift {
   transition: transform var(--motion-press-out, 200ms) var(--motion-ease-press, cubic-bezier(0.16, 1, 0.3, 1)),
@@ -478,8 +482,8 @@ h1, h2, h3, h4, h5, h6 {
 
 @media (hover: hover) and (pointer: fine) {
   .motion-lift:hover {
-    transform: translateY(var(--motion-lift-offset, -2px));
-    box-shadow: 0 6px 20px rgb(from var(--color-text) r g b / 0.10);
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 1px var(--color-accent), var(--hover-schatten);
   }
 }
 
@@ -581,7 +585,7 @@ h1, h2, h3, h4, h5, h6 {
   scroll-snap-align: start;
   display: grid;
   place-items: center;
-  padding-block: clamp(4rem, 8vh, 7rem);
+  padding-block: var(--abschnitt);
 }
 
 .section-fullbleed > :where(*) {
@@ -601,7 +605,6 @@ h1, h2, h3, h4, h5, h6 {
   .section-fullbleed {
     min-height: auto;
     place-items: stretch;
-    padding-block: 3.5rem;
   }
 }
 
@@ -634,7 +637,7 @@ h1, h2, h3, h4, h5, h6 {
   color: var(--color-accent-btn-text, white);
   font-weight: 600;
   text-decoration: none;
-  border-radius: 0.375rem;
+  border-radius: var(--knopf-ecke);
   transform: translateY(-200%);
   transition: transform 0.15s ease-out;
 }

@@ -14,6 +14,7 @@
  */
 import { linkifyPhones } from '../../utils/text/linkify-phones';
 import '../../styles/aufklappen.css';
+import { ueberschrift } from '../../utils/ueberschrift.js';
 
 export interface FAQItem {
   /** Question text. */
@@ -72,7 +73,7 @@ const faqSchema = items.length > 0
 <section class="faq-section">
   <div class="container">
     <div class="section-header">
-      <h2 class="section-heading">{heading}</h2>
+      <h2 class="section-heading" set:html={ueberschrift(heading)} />
       <p class="section-subheading">{subheading}</p>
     </div>
 
@@ -115,8 +116,8 @@ const faqSchema = items.length > 0
 </script>
 
 <style>
-  .faq-section { padding: 5rem 0; background: white; }
-  .section-header { text-align: center; margin-bottom: 3rem; }
+  .faq-section { padding: var(--abschnitt) 0; background: white; }
+  .section-header { text-align: center; margin-bottom: var(--kopf-abstand); }
   .faq-list {
     max-width: var(--text-max, none);
     margin-inline: auto;
@@ -125,8 +126,8 @@ const faqSchema = items.length > 0
     gap: 0.5rem;
   }
   .faq-item {
-    border: 1px solid #e5e7eb;
-    border-radius: 0.625rem;
+    border: 1px solid var(--linie);
+    border-radius: var(--ecke);
     overflow: hidden;
   }
   .faq-item[open] { border-color: var(--color-accent); }
@@ -141,7 +142,7 @@ const faqSchema = items.length > 0
     font-size: 0.9375rem;
     list-style: none;
     user-select: none;
-    color: var(--color-primary, #1f2937);
+    color: var(--color-primary);
   }
   summary::-webkit-details-marker { display: none; }
   summary:hover { background: var(--color-surface); }

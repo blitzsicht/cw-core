@@ -1,0 +1,35 @@
+---
+/**
+ * Karte: der eine Kasten für alles, was in einem Raster steht. Maße aus styles/gestaltung.css, Regel in docs/gestaltung.md.
+ *
+ *   ruhig   Kasten, reagiert nicht (Standard)
+ *   bild    Bild randlos oben, Slot `bild`
+ *   linie   ohne Kasten, nur eine Linie oben
+ * `href` macht aus jeder Variante eine Link-Karte: Die ganze Fläche ist anklickbar und reagiert beim Überfahren. Darin dann
+ * keine weiteren Links oder Knöpfe. `betont` hebt eine Karte hervor, z. B. das empfohlene Paket.
+ *
+ * @example
+ *   <KartenRaster anzahl={2}>
+ *     <Karte><h3>Beratung</h3><p>Wir kommen vorbei.</p></Karte>
+ *     <Karte href="/ablauf" variante="bild"><Image slot="bild" src={foto} alt="Team" /><h3>Ablauf</h3></Karte>
+ *   </KartenRaster>
+ */
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends Omit<HTMLAttributes<'a'>, 'href'> {
+  variante?: 'ruhig' | 'bild' | 'linie';
+  href?: string;
+  betont?: boolean;
+  /** Element ohne `href`. */
+  as?: 'div' | 'article' | 'li';
+}
+
+const { variante = 'ruhig', href, betont = false, as = 'div', class: klasse, ...rest } = Astro.props;
+const Tag = href ? 'a' : as;
+const klassen = ['cw-karte', variante !== 'ruhig' && `cw-karte--${variante}`, href && 'cw-karte--link', betont && 'cw-karte--betont', klasse];
+---
+<Tag {...rest} href={href} class:list={klassen}>
+  {variante === 'bild'
+    ? <><div class="cw-karte__bild"><slot name="bild" /></div><div class="cw-karte__text"><slot /></div></>
+    : <slot />}
+</Tag>

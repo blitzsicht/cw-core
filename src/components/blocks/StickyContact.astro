@@ -207,31 +207,30 @@ const mailLink = email
   }
   .sticky-btn:hover,
   .sticky-btn:focus-visible {
-    transform: translateY(-2px);
     box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22), 0 3px 8px rgba(0, 0, 0, 0.14);
   }
   .sticky-btn:focus-visible {
-    outline: 3px solid var(--color-accent, #fbbf24);
+    outline: 3px solid var(--color-accent);
     outline-offset: 3px;
   }
   .sticky-btn--cal {
-    background: var(--color-accent, #ef7612);
+    background: var(--color-accent);
   }
-  .sticky-btn--cal:hover { background: var(--color-accent-hover, #d46610); }
+  .sticky-btn--cal:hover { background: var(--color-accent-hover, var(--color-accent)); }
   .sticky-btn--wa {
     background: #25D366;
   }
   .sticky-btn--wa:hover { background: #1ebd5a; }
   .sticky-btn--phone {
-    background: var(--color-primary, #1f2937);
+    background: var(--color-primary);
   }
   .sticky-btn--phone:hover { filter: brightness(1.1); }
   /* Mail in der Akzentfarbe: unterscheidet sich von WhatsApp-Grün und Telefon-Dunkel,
      ohne eine vierte Farbe einzuführen. */
   .sticky-btn--mail {
-    background: var(--color-accent, #ef7612);
+    background: var(--color-accent);
   }
-  .sticky-btn--mail:hover { background: var(--color-accent-hover, #d46610); }
+  .sticky-btn--mail:hover { background: var(--color-accent-hover, var(--color-accent)); }
 
   /* Pulse dezent damit der WA-Button auffällt ohne zu nerven */
   .sticky-btn--wa::after {

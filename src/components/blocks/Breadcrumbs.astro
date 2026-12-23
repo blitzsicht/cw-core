@@ -16,7 +16,12 @@
  *     ]}
  *     siteUrl="https://steller-sanierungen.com"
  *   />
+ *
+ * Stufen aus einem Seitenbaum statt von Hand: `<Breadcrumbs {...pfadFuer('/muster', seitenbaum)} siteUrl={…} />`,
+ * siehe utils/seitenpfad.js.
  */
+import { breadcrumbListSchema } from '../../schema/breadcrumb-list';
+
 interface BreadcrumbItem {
   label: string;
   href?: string;
@@ -35,25 +40,22 @@ interface Props {
   variant?: 'plain' | 'bar';
   /** Max-Breite des Bar-Containers (nur `variant="bar"`). Default `var(--container-max)`. */
   maxWidth?: string;
+  /** Setzt `pfadFuer`: Die Stufen kommen aus einem Seitenbaum. Der Wächter prüft dann auch flache Seiten. */
+  ausSeitenbaum?: boolean;
+  /** Setzt `pfadFuer`: warum die Seite direkt unter der Startseite steht. */
+  eigenstaendig?: string;
 }
 
-const { items, siteUrl, variant = 'plain', maxWidth } = Astro.props;
+const { items, siteUrl, variant = 'plain', maxWidth, ausSeitenbaum = false, eigenstaendig } = Astro.props;
 const innerStyle = variant === 'bar' && maxWidth ? `max-width:${maxWidth}` : undefined;
 
-const jsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'BreadcrumbList',
-  itemListElement: items.map((item, i) => ({
-    '@type': 'ListItem',
-    position: i + 1,
-    name: item.label,
-    ...(item.href ? { item: new URL(item.href, siteUrl).toString() } : {}),
-  })),
-};
+const jsonLd = breadcrumbListSchema(
+  items.map((i) => ({ name: i.label, url: i.href ? new URL(i.href, siteUrl).toString() : undefined })),
+);
 ---
 <div class:list={['breadcrumb-shell', variant === 'bar' && 'breadcrumb-bar']}>
   <div class:list={['breadcrumb-inner', variant === 'bar' && 'breadcrumb-bar-inner']} style={innerStyle}>
-    <nav class="breadcrumbs" aria-label="Breadcrumb">
+    <nav class="breadcrumbs" aria-label="Breadcrumb" data-seitenpfad={ausSeitenbaum ? '' : undefined} data-eigenstaendig={eigenstaendig}>
       <ol>
         {items.map((item, i) => (
           <li>
@@ -117,7 +119,7 @@ const jsonLd = {
     transition: color 0.15s;
   }
   .breadcrumbs a:hover {
-    color: var(--color-primary, #1f2937);
+    color: var(--color-primary);
     text-decoration: underline;
   }
   .breadcrumbs [aria-current='page'] {
@@ -125,7 +127,7 @@ const jsonLd = {
     font-weight: 500;
   }
   .breadcrumbs .sep {
-    color: var(--color-primary, #374151);
+    color: var(--color-primary);
     opacity: 0.6;
   }
 </style>

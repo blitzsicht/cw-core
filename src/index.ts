@@ -21,6 +21,9 @@
  *   import ThresholdBar    from "@cw/core/components/motion/ThresholdBar.astro";  // § 5a UWG: nur mit echter Datenquelle
  *
  * Layout primitives (zero runtime):
+ *   import Karte           from "@cw/core/components/primitives/Karte.astro";        // docs/gestaltung.md
+ *   import Knopf           from "@cw/core/components/primitives/Knopf.astro";
+ *   import KartenRaster    from "@cw/core/components/primitives/KartenRaster.astro";
  *   import BentoGrid       from "@cw/core/components/blocks/BentoGrid.astro";
  *
  * This barrel re-exports the public **types** that component consumers need

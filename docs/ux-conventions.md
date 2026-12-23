@@ -23,16 +23,20 @@ Wer in einer Content-Seite eine Layout-Liste baut, braucht deshalb `list-style: 
 oder ein Element ohne Listen-Semantik. Aufgefallen 06.08.2026 an der Chip-Reihe von platzfrei:
 vor jedem Chip stand plötzlich ein Aufzählungspunkt.
 
+## Karte, Knopf, Abschnitt und Überfahren
+
+Ein Maß für alle, siehe [gestaltung.md](gestaltung.md).
+
 ## Eine H2-Größe, Text in Containerbreite
 
 Anlass 09.12.2026 (blitzsicht.com): fünfzehn cw-core-Blöcke setzten die Größe ihrer Abschnitts-H2 selbst
 (CTABlock 40 px, RiskReversal 38 px, Testimonials 32 px, …). Auf einer Seite mit 36-px-Überschriften
-stand dann am Ende ein 40-px-„Bereit für Ihre neue Website?". Zwei Tokens, beide **optional und ohne
-Wirkung, solange sie nicht gesetzt sind**. Seit v0.201.0 kommen die Textbreiten-Tokens dazu, Standard `none`:
+stand dann am Ende ein 40-px-„Bereit für Ihre neue Website?". Seit v1.0.0 hat `--h2-size`
+einen Standardwert für alle Blöcke (`src/styles/gestaltung.css`), ein Kundenwert gewinnt. Seit v0.201.0 kommen die Textbreiten-Tokens dazu, Standard `none`:
 
 | Token | Wirkt auf | Gesetzt wird es |
 |---|---|---|
-| `--h2-size` | `.section-heading` und die Abschnitts-H2 von CTABlock, BentoGrid, AddOnsSection, RiskReversal, ServiceTrioSection, VideoEmbed, KundenfeedbackSection, TechExcellence, GoogleBewertungen, Testimonials, LinkGrid, TrustBadges, PainPoints, FAQHonest, LocalProofMap | einmal im `:root` des Kundenrepos, z. B. `--h2-size: clamp(1.75rem, 1.3rem + 1.4vw, 2.25rem)` |
+| `--h2-size` | `.section-heading` und die Abschnitts-H2 von CTABlock, BentoGrid, AddOnsSection, RiskReversal, ServiceTrioSection, VideoEmbed, KundenfeedbackSection, TechExcellence, GoogleBewertungen, Testimonials, LinkGrid, TrustBadges, PainPoints, FAQHonest, LocalProofMap | nur wenn die Marke eine andere Größe will, im `@theme` oder `:root` des Kundenrepos |
 | `--text-max` | Text in allen Bausteinen: Einleitungen, Abschnittsköpfe, CTA-Band, FAQ-Liste, Fußnoten, Hinweise (Inventar: `docs/containerbreite.md`) | **nicht setzen.** Standard `none` = volle Containerbreite (Operator 10.12.2026). Nur nach ausdrücklicher Entscheidung für einen Kunden |
 | `--hero-title-max` | Hero-Titel (Hero, HeroVideo, KarriereHero) | wie `--text-max` |
 | `--lead-max` | Alias aus v0.200.0 für PriceTransparency `.pt-intro` und FAQHonest `.fh-subheading`; fällt auf `--text-max` zurück | nicht mehr neu setzen |

@@ -1,0 +1,162 @@
+/*
+ * @cw/core – gestaltung.css
+ *
+ * Die gemeinsamen Maße für Karte, Knopf, Kartentitel und Abschnitt. Regel und Begründung: docs/gestaltung.md.
+ * Eingebunden aus tokens-base.css, Kunden müssen nichts tun.
+ *
+ * FEST (Handwerk, der Wächter meldet jede Überschreibung):  --h3-size, --h3-abschnitt-size, --karte-innen, --abschnitt, --kopf-abstand,
+ *                                                           --knopf-hoch, --knopf-innen, --knopf-schrift, --knopf-hoehe
+ * MARKE (je Kunde im @theme oder :root setzbar):            --ecke, --knopf-ecke, --linie, --hover-schatten, Farben, --h2-size
+ *
+ * Warum `@layer theme` und `:where()`: Ohne Schicht schlüge der Standard jeden Wert aus dem @theme eines Kunden, denn
+ * Tailwind legt @theme in dieselbe Schicht, und ungeschichtetes CSS gewinnt immer. `:where()` hat Spezifität 0.
+ * Warum jedes Token hier auch BENUTZT wird: Tailwind gibt einen @theme-Wert nur aus, wenn ihn CSS liest, das Tailwind
+ * selbst verarbeitet. Ein <style> in einer Komponente zählt nicht. Beides prüft tests/gestaltung/tokens.test.js.
+ */
+@layer theme {
+  :where(:root) {
+    --h2-size: clamp(1.75rem, 3vw, 2.5rem);
+    --h3-size: 1.125rem;
+    --h3-abschnitt-size: 1.5rem;
+    --karte-innen: 1.5rem;
+    --abschnitt: clamp(3rem, 2.125rem + 3.6vw, 5rem);
+    --kopf-abstand: 2.5rem;
+    --knopf-hoch: 0.75rem;
+    --knopf-innen: var(--knopf-hoch) 1.5rem;
+    --knopf-schrift: 1rem;
+    --knopf-hoehe: 48px;
+    --ecke: 0.75rem;
+    --knopf-ecke: 0.5rem;
+    --linie: color-mix(in srgb, var(--color-text, #1a1a1a) 15%, transparent);
+    --hover-schatten: 0 4px 16px rgb(0 0 0 / 0.1);
+  }
+}
+
+/* ── Karte (Baustein: primitives/Karte.astro) ─────────────────────────────── */
+.cw-karte {
+  display: block;
+  height: 100%;
+  box-sizing: border-box;
+  padding: var(--karte-innen);
+  border: 1px solid var(--linie);
+  border-radius: var(--ecke);
+  background: var(--karte-flaeche, #fff);
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: break-word;
+}
+.cw-karte :is(h2, h3, h4) { margin: 0 0 0.5rem; font-size: var(--h3-size); }
+.cw-karte p { margin: 0; }
+.cw-karte--betont { border-color: var(--color-accent); box-shadow: var(--hover-schatten); }
+.cw-karte--bild { padding: 0; overflow: hidden; }
+.cw-karte__bild { aspect-ratio: 16 / 10; overflow: hidden; }
+.cw-karte__bild :is(img, picture) { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cw-karte--bild > .cw-karte__text { padding: var(--karte-innen); }
+/* Ohne Kasten: nur eine Linie oben. */
+.cw-karte--linie { padding: var(--karte-innen) 0 0; border-width: 1px 0 0; border-radius: 0; background: none; }
+
+/* Überfahren: nur anklickbare Karten, Akzentrand mit Schatten, nichts bewegt sich. Nur mit Zeiger: Ein Telefon hält den
+ * Zustand nach dem Antippen fest. */
+.cw-karte--link { transition: border-color 0.2s, box-shadow 0.2s; }
+.cw-karte--link:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+@media (hover: hover) {
+  .cw-karte--link:hover { border-color: var(--color-accent); box-shadow: var(--hover-schatten); }
+}
+
+/* Flex statt Grid, damit eine unvollständige letzte Reihe mittig steht (cw-core#89). Die Spaltenzahl setzt das Markup. */
+.cw-kartenraster {
+  --spalten-jetzt: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: stretch;
+  gap: 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cw-kartenraster > * { flex: 0 0 calc((100% - (var(--spalten-jetzt) - 1) * 1.5rem) / var(--spalten-jetzt)); min-width: 0; height: auto; /* sonst streckt Flex die Karte nicht auf Reihenhöhe */ }
+@media (min-width: 40rem) { .cw-kartenraster { --spalten-jetzt: 2; } }
+@media (min-width: 64rem) { .cw-kartenraster { --spalten-jetzt: var(--spalten, 3); } }
+
+/* ── Knopf auf hellem Grund, gefüllt (primaer = .btn-accent, dunkler Grund = .btn-outline) ─────────────── */
+.cw-knopf-sekundaer {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--knopf-hoehe);
+  padding: var(--knopf-innen);
+  border: 0;
+  border-radius: var(--knopf-ecke);
+  background: var(--color-primary);
+  color: var(--color-primary-btn-text, #fff);
+  font: inherit;
+  font-size: var(--knopf-schrift);
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.cw-knopf-sekundaer:hover { background: color-mix(in srgb, var(--color-primary), #000 18%); }
+.cw-knopf-sekundaer:disabled { background: #9ca3af; cursor: not-allowed; }
+/* Filter und Auswahl: bewusst kleiner, trägt data-knopf="chip". */
+.cw-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.25rem 1rem;
+  border: 1px solid var(--linie);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9375rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+.cw-chip:hover, .cw-chip[aria-pressed='true'], .cw-chip[aria-current] { border-color: var(--color-accent); }
+
+/* ── Abschnitt und Unterabschnitt ─────────────────────────────────────────── */
+.cw-abschnitt { padding-block: var(--abschnitt); }
+.cw-abschnitt--eng { padding-block: calc(var(--abschnitt) / 2); }
+/* Überschrift samt Untertitel über dem Inhalt eines Abschnitts. */
+.cw-kopf { margin-bottom: var(--kopf-abstand); }
+.cw-kopf > * { margin: 0; }
+.cw-kopf > * + * { margin-top: 0.75rem; }
+.cw-h3-abschnitt { font-size: var(--h3-abschnitt-size); }
+/* Betontes Wort in einer Überschrift (utils/ueberschrift.js). */
+h2 > :is(b, strong) { font-weight: var(--section-heading-em-weight, 900); }
+
+/* ── Rollenfarben, die nur Bausteine lesen ────────────────────────────────────
+ * Tailwind lässt einen @theme-Wert weg, den kein CSS liest, das es selbst verarbeitet. Dann gewinnt im Baustein der Ersatzwert,
+ * und die Seite zeigt eine fremde Farbe (cw-core#83). Diese Regel trifft kein Element, sie hält die Werte nur im CSS.
+ * Neue Farbe in einem Baustein: hier eintragen, tests/gestaltung/tokens.test.js verlangt es. */
+.cw-tokens-behalten {
+  --cw-gelesen:
+    var(--color-accent-foreground)
+    var(--color-bg)
+    var(--color-bg-muted)
+    var(--color-bg-surface)
+    var(--color-border)
+    var(--color-danger)
+    var(--color-footer-bg)
+    var(--color-footer-credit-link)
+    var(--color-footer-text-bottom)
+    var(--color-footer-text-muted)
+    var(--color-header-bg)
+    var(--color-header-bg-mobile)
+    var(--color-header-line)
+    var(--color-header-line-strong)
+    var(--color-header-link)
+    var(--color-header-text)
+    var(--color-hero-gradient-end)
+    var(--color-muted-dark)
+    var(--color-primary-dark)
+    var(--color-primary-light)
+    var(--color-primary-text)
+    var(--color-surface)
+    var(--color-surface-elevated)
+    var(--color-surface-emph)
+    var(--color-text-muted)
+    var(--font-mono);
+}

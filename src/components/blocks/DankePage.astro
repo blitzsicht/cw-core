@@ -167,14 +167,18 @@ const fotoLabel = photo ? await bildLabel({ bildHerkunft }, photo) : null;
     margin-bottom: 2rem;
   }
   .danke-cta {
-    display: inline-block;
+    display: inline-flex;
     background: var(--color-accent);
     color: var(--color-accent-btn-text, white);
-    font-weight: 500;
-    padding: 0.75rem 1.5rem;
-    border-radius: 0.5rem;
+    font-weight: 700;
+    padding: var(--knopf-innen);
+    border-radius: var(--knopf-ecke);
     text-decoration: none;
     transition: opacity 0.2s;
+    font-size: var(--knopf-schrift);
+    min-height: var(--knopf-hoehe);
+    align-items: center;
+    justify-content: center;
   }
   .danke-cta:hover {
     opacity: 0.9;

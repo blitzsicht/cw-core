@@ -155,7 +155,7 @@ const schema = caseStudySchema(schemaInput);
 <style>
   .case-study {
     background: var(--color-surface, #f8fafc);
-    border-radius: 8px;
+    border-radius: var(--ecke);
     padding: 1.75rem 2rem;
     border: 1px solid var(--color-border, #e2e8f0);
   }
@@ -165,12 +165,12 @@ const schema = caseStudySchema(schemaInput);
   .case-study-header {
     margin-bottom: 1.25rem;
     padding-bottom: 0.875rem;
-    border-bottom: 2px solid var(--color-accent, #EF7612);
+    border-bottom: 2px solid var(--color-accent);
   }
   .case-study-customer {
     font-size: clamp(1.25rem, 2vw, 1.5rem);
     font-weight: 700;
-    color: var(--color-primary, #1D1E3B);
+    color: var(--color-primary);
     margin: 0 0 0.25rem;
   }
   .case-study-location {
@@ -194,7 +194,7 @@ const schema = caseStudySchema(schemaInput);
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: var(--color-accent, #EF7612);
+    color: var(--color-accent);
     margin: 0 0 0.25rem;
   }
   .case-study-section p {
@@ -207,8 +207,8 @@ const schema = caseStudySchema(schemaInput);
     margin: 1.25rem 0 0;
     padding: 1rem 1.25rem;
     background: rgba(255, 255, 255, 0.7);
-    border-left: 3px solid var(--color-primary, #1D1E3B);
-    border-radius: 0 6px 6px 0;
+    border-left: 3px solid var(--color-primary);
+    border-radius: 0 var(--ecke) var(--ecke) 0;
     font-style: italic;
   }
   .case-study-quote p {
@@ -222,7 +222,7 @@ const schema = caseStudySchema(schemaInput);
     color: var(--color-muted, #64748b);
   }
   .case-study-rating {
-    color: var(--color-accent, #EF7612);
+    color: var(--color-accent);
     margin-left: 0.25rem;
   }
   .case-study-gallery {

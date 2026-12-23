@@ -1,4 +1,6 @@
 ---
+import '../styles/tokens.css';
+
 const components = [
   {
     name: 'AnswerBlock',
@@ -47,6 +49,12 @@ const components = [
     href: '/faq-honest',
     description: 'FAQ mit minAnswerChars-Check (Thin-Content-Prevention).',
     phase: '1.1',
+  },
+  {
+    name: 'Gestaltung (Karte, Knopf, Abschnitt)',
+    href: '/gestaltung',
+    description: 'Jede Variante aus docs/gestaltung.md auf einer Seite.',
+    phase: 'Referenz',
   },
   {
     name: 'FAQ (Aufklappen)',
@@ -123,20 +131,6 @@ const components = [
       grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
       gap: 1rem;
     }
-    .component-card {
-      display: block;
-      padding: 1.25rem 1.5rem;
-      background: #ffffff;
-      border-radius: 8px;
-      border-left: 4px solid #EF7612;
-      text-decoration: none;
-      color: inherit;
-      transition: transform 0.2s, box-shadow 0.2s;
-    }
-    .component-card:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 4px 12px rgba(0,0,0,0.06);
-    }
     .component-name {
       font-size: 1.125rem;
       font-weight: 700;
@@ -177,7 +171,7 @@ const components = [
 
     <div class="components">
       {components.map((c) => (
-        <a href={c.href} class="component-card">
+        <a href={c.href} class="cw-karte cw-karte--link component-card">
           <div class="component-meta">Phase {c.phase}</div>
           <h2 class="component-name">{c.name}</h2>
           <p class="component-desc">{c.description}</p>

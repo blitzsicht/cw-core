@@ -11,6 +11,7 @@ test('Repo: Bestand stimmt genau (kein neues eigenes Maß, keine veraltete Zahl)
   assert.ok(r.geprueft > 50, `nur ${r.geprueft} Dateien gelesen`);
   assert.deepEqual(r.zuViel.map((z) => `${z.schluessel}: ${z.ist} statt ${z.erlaubt}`), []);
   assert.deepEqual(r.zuHoch.map((z) => `${z.schluessel}: ${z.ist} statt ${z.erlaubt} (node scripts/gestaltung-bausteine.mjs --senken)`), []);
+  assert.deepEqual(r.ohneGrund, []);
 });
 
 test('Sabotage: ein neues Maß in einem echten Block wird rot, ein entferntes verlangt das Nachziehen', () => {
@@ -22,8 +23,11 @@ test('Sabotage: ein neues Maß in einem echten Block wird rot, ein entferntes ve
   assert.equal(pruefe(ordner, bestand).zuViel.length, 0);
   writeFileSync(datei, alt.replace('</style>', '.neu-card { border-radius: 17px; }\n</style>'));
   assert.deepEqual(pruefe(ordner, bestand).zuViel.map((z) => z.schluessel), ['src/components/blocks/LeistungenSection.astro|rundung']);
-  writeFileSync(datei, alt.replace(/<style[\s\S]*<\/style>/, ''));
+  const hero = join(ordner, 'src/components/blocks/HeroVideo.astro');
+  writeFileSync(hero, readFileSync(hero, 'utf8').replace(/<style[\s\S]*<\/style>/, ''));
   assert.ok(pruefe(ordner, bestand).zuHoch.length > 0);
+  const [erster] = Object.keys(bestand);
+  assert.deepEqual(pruefe(ordner, { ...bestand, [erster]: { ...bestand[erster], grund: ' ' } }).ohneGrund, [erster]);
 });
 
 const D = (/** @type {string} */ selektor, /** @type {string} */ eigenschaft, /** @type {string} */ wert) => einordnen({ selektor, eigenschaft, wert });
@@ -44,8 +48,23 @@ test('schweigt bei Tokens und Formen', () => {
     ['.x', 'border-radius', 'var(--ecke)'], ['.x', 'border-radius', 'var(--knopf-ecke, 0.5rem)'], ['.x', 'border-radius', '50%'],
     ['.x', 'border-radius', '9999px'], ['.x', 'border-radius', '0'], ['.usp-card', 'padding', 'var(--karte-innen, 1.5rem)'],
     ['.x h3', 'font-size', 'var(--h3-size)'], ['.x', 'padding', '1rem 4rem'], ['.x', 'padding-block', 'var(--abschnitt)'],
-    ['.x:hover', 'transform', 'none'], ['.x', 'transform', 'translateY(-2px)'],
+    ['.cta-outline', 'padding-block', 'calc(var(--knopf-hoch) - 2px)'], ['.x:hover', 'transform', 'none'], ['.x', 'transform', 'translateY(-2px)'],
   ]) assert.equal(D(s, e, w), null, `${s} { ${e}: ${w} }`);
+});
+test('Titelgröße über die Klasse, die im Markup auf der H3 steht', () => {
+  const block = (/** @type {string} */ tag, /** @type {string} */ kopf = '') => funde(`---\n${kopf}\n---\n<${tag} class="paket-name">x</${tag}><style>.paket-name { font-size: 1.75rem; }</style>`, 'x.astro').map((f) => f.typ);
+  assert.deepEqual(block('h3'), ['titel']);
+  assert.deepEqual(block('TitleTag', "const TitleTag = heading ? 'h3' : 'p';"), ['titel']);
+  assert.deepEqual(block('p'), []);
+  assert.deepEqual(block('h2'), ['h2']);
+});
+test('H2-Größe und Abstand unter dem Abschnittskopf', () => {
+  assert.equal(D('.usp-header h2', 'font-size', '1.75rem'), 'h2');
+  assert.equal(D('.usp-header h2', 'font-size', 'var(--h2-size)'), null);
+  assert.equal(D('.section-header', 'margin-bottom', '3rem'), 'kopf');
+  assert.equal(D('.link-grid-intro', 'margin', '0 auto 2.5rem'), 'kopf');
+  assert.equal(D('.section-header', 'margin-bottom', 'var(--kopf-abstand)'), null);
+  assert.equal(D('.usp-header h2', 'margin', '0 0 0.75rem'), null);
 });
 test('Kommentare zählen nicht', () => {
   assert.equal(funde('<style>/* .a { border-radius: 1rem; } */ .b { color: red; }</style>', 'x.astro').length, 0);

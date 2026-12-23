@@ -1,0 +1,19 @@
+---
+/**
+ * KartenRaster: Raster für `Karte`. Am Handy eine Spalte, am Tablet zwei, am Desktop so viele, dass in der letzten Reihe
+ * keine einzelne Karte steht (utils/raster-spalten.js). Eine unvollständige letzte Reihe steht mittig.
+ */
+import { rasterSpalten } from '../../utils/raster-spalten.js';
+
+interface Props {
+  /** Zahl der Karten. */
+  anzahl: number;
+  /** Gewünschte Spalten am Desktop. */
+  spalten?: 2 | 3 | 4;
+  as?: 'div' | 'ul' | 'ol';
+  class?: string;
+}
+
+const { anzahl, spalten = 3, as: Tag = 'div', class: klasse } = Astro.props;
+---
+<Tag class:list={['cw-kartenraster', klasse]} style={`--spalten:${rasterSpalten(anzahl, spalten)}`}><slot /></Tag>

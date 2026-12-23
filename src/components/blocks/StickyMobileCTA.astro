@@ -94,7 +94,7 @@ const isSplit = secondaryHref && secondaryLabel;
     bottom: 0;
     padding: 1rem 1.5rem;
     padding-bottom: calc(1rem + env(safe-area-inset-bottom));
-    background: var(--color-accent, #ef7612);
+    background: var(--color-accent);
     color: var(--color-accent-btn-text, white);
     font-weight: 700;
     font-size: 1rem;
@@ -106,7 +106,7 @@ const isSplit = secondaryHref && secondaryLabel;
   }
 
   .sticky-mobile-cta:hover {
-    background: var(--color-accent-hover, #d46610);
+    background: var(--color-accent-hover, var(--color-accent));
   }
 
   .sticky-mobile-cta:focus-visible {
@@ -154,30 +154,30 @@ const isSplit = secondaryHref && secondaryLabel;
 
   .sticky-mobile-cta__btn--primary {
     /* Default: accent (backwards-compat with v0.10.5 — same selector + property) */
-    background: var(--color-accent, #ef7612);
+    background: var(--color-accent);
     border-right: 1px solid rgba(255, 255, 255, 0.25);
   }
 
   .sticky-mobile-cta__btn--primary:hover {
-    background: var(--color-accent-hover, #d46610);
+    background: var(--color-accent-hover, var(--color-accent));
   }
 
   /* primaryVariant="primary" — override default accent with brand-primary */
   .sticky-mobile-cta__btn--primary-primary {
-    background: var(--color-primary, #1d1e3b);
+    background: var(--color-primary);
   }
 
   .sticky-mobile-cta__btn--primary-primary:hover {
-    background: var(--color-primary-dark, #13142a);
+    background: var(--color-primary-dark, var(--color-primary));
   }
 
   /* accent variant (default for secondary) */
   .sticky-mobile-cta__btn--accent {
-    background: var(--color-accent, #ef7612);
+    background: var(--color-accent);
   }
 
   .sticky-mobile-cta__btn--accent:hover {
-    background: var(--color-accent-hover, #d46610);
+    background: var(--color-accent-hover, var(--color-accent));
   }
 
   /* whatsapp variant — WCAG 2.1 AA konform: #197F40 = 5.06:1 auf weiß */

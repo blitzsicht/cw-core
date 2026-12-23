@@ -15,6 +15,7 @@
  *   <PaketeSection items={siteData.packages} tilt={true} />
  */
 import TiltCard from '../motion/TiltCard.astro';
+import { ueberschrift } from '../../utils/ueberschrift.js';
 
 /**
  * Feature-Variant für gestaffelte Paket-Differenzierung (v0.12).
@@ -105,7 +106,7 @@ const {
   <div class="container">
     {showTitle && (
       <div class="section-header">
-        <h2 class="section-heading">{heading}</h2>
+        <h2 class="section-heading" set:html={ueberschrift(heading)} />
         <p class="section-subheading" set:html={subheading} />
       </div>
     )}
@@ -219,8 +220,8 @@ const {
 </script>
 
 <style>
-  .pakete-section { padding: 5rem 0; background: var(--color-surface); }
-  .section-header { text-align: center; margin-bottom: 3.5rem; }
+  .pakete-section { padding: var(--abschnitt) 0; background: var(--color-surface); }
+  .section-header { text-align: center; margin-bottom: var(--kopf-abstand); }
 
   .pakete-grid {
     display: grid;
@@ -233,19 +234,18 @@ const {
   .paket-card {
     position: relative;
     background: white;
-    border: 1px solid #e5e7eb;
-    border-radius: 1rem;
-    padding: 2rem;
+    border: 1px solid var(--linie);
+    border-radius: var(--ecke);
+    padding: var(--karte-innen);
     display: flex;
     flex-direction: column;
     height: 100%;
   }
   .paket-card.highlighted {
     border-color: var(--color-accent);
-    box-shadow: 0 20px 48px -12px rgba(0, 0, 0, 0.15);
+    box-shadow: var(--hover-schatten);
     margin-top: -1rem;
     margin-bottom: -1rem;
-    padding: 2.5rem 2rem;
     z-index: 1;
   }
   .highlight-badge {
@@ -271,7 +271,7 @@ const {
     color: var(--color-muted);
     margin: 0 0 0.5rem;
   }
-  .paket-name { font-size: 1.75rem; font-weight: 700; margin: 0 0 1rem; }
+  .paket-name { font-size: var(--h3-size); font-weight: 700; margin: 0 0 1rem; }
   .paket-pricing {
     display: flex;
     align-items: baseline;
@@ -303,7 +303,7 @@ const {
   }
   .paket-card.highlighted .paket-pages {
     background: rgba(239, 118, 18, 0.08);
-    color: var(--color-accent-text, #B85A0D);
+    color: var(--color-accent-text, currentColor);
   }
   .feature-list {
     list-style: none;
@@ -338,7 +338,7 @@ const {
     font-size: 0.6875rem;
     font-weight: 700;
     background: rgba(239, 118, 18, 0.1);
-    color: var(--color-accent-text, #B85A0D);
+    color: var(--color-accent-text, currentColor);
     padding: 0.125rem 0.5rem;
     border-radius: 100px;
     white-space: nowrap;
@@ -350,19 +350,21 @@ const {
     margin-left: auto;
   }
   .paket-cta {
-    display: block;
+    display: flex;
     text-align: center;
-    padding: 0.875rem 1.5rem;
-    border-radius: 100px;
+    padding: var(--knopf-innen);
+    border-radius: var(--knopf-ecke);
     font-weight: 700;
-    font-size: 0.9375rem;
+    font-size: var(--knopf-schrift);
     text-decoration: none;
-    min-height: 48px;
+    min-height: var(--knopf-hoehe);
     transition: background 0.2s, border-color 0.2s, transform 0.1s;
+    align-items: center;
+    justify-content: center;
   }
   .cta-primary { background: var(--color-accent); color: var(--color-accent-btn-text, white); }
-  .cta-primary:hover { background: var(--color-accent-hover); transform: translateY(-1px); }
-  .cta-outline { background: transparent; color: var(--color-primary); border: 2px solid #e5e7eb; }
+  .cta-primary:hover { background: var(--color-accent-hover); }
+  .cta-outline { background: transparent; color: var(--color-primary); border: 2px solid #e5e7eb; padding-block: calc(var(--knopf-hoch) - 2px); }
   .cta-outline:hover { border-color: var(--color-primary); background: var(--color-surface); }
 
   /* v0.14.2 — Sekundärer CTA (Plan-Phase 9): dezent unter Primary-CTA, text-only mit Pfeil */
@@ -371,7 +373,7 @@ const {
     margin-top: 0.625rem;
     text-align: center;
     padding: 0.5rem 1rem;
-    color: var(--color-primary, #1D1E3B);
+    color: var(--color-primary);
     text-decoration: none;
     font-size: 0.8125rem;
     font-weight: 600;
@@ -379,8 +381,8 @@ const {
     transition: color 0.15s, border-color 0.15s;
   }
   .paket-cta-secondary:hover {
-    color: var(--color-accent, #EF7612);
-    border-bottom-color: var(--color-accent, #EF7612);
+    color: var(--color-accent);
+    border-bottom-color: var(--color-accent);
   }
   .pakete-note { text-align: center; margin-top: 2rem; font-size: 0.8125rem; color: var(--color-muted); }
 
