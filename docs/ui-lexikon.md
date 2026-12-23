@@ -3,8 +3,9 @@
 Vom Gefühl zum Fachwort und vom Fachwort zum Bestand. Wer „das Menü wächst aus dem Knopf heraus“ sagt, findet hier
 `origin-aware`, ob cw-core das kann und wann es passt.
 
-Stand: 22.12.2026, `release/cw-core` fc81eeef. Der Bestand gilt für die cw-core-Version, in der diese Datei liegt. Im
-Kundenprojekt zählt deshalb `node_modules/@cw/core/docs/ui-lexikon.md`, nicht der neueste Stand von cw-core.
+Stand: 22.12.2026, `release/cw-core` fc81eeef; „Komponenten“ und „Layouts“ am 23.12.2026 gegen v0.206.0
+nachgelesen. Der Bestand gilt für die cw-core-Version, in der diese Datei liegt. Im Kundenprojekt zählt deshalb
+`node_modules/@cw/core/docs/ui-lexikon.md`, nicht der neueste Stand von cw-core.
 
 ## Wann vorschlagen
 
@@ -26,7 +27,9 @@ Nutzen und die einfachere Alternative.
 ## Regeln
 
 - **Nichts auf Vorrat bauen.** Ein Effekt entsteht, wenn eine Seite ihn braucht, mit eigenem Issue.
-- **Eine Bewegungsschicht:** CSS plus `src/scripts/motion-runtime.ts`. Keine zweite Animationsbibliothek.
+- **Eine Bewegungsschicht:** Neue Effekte laufen über CSS plus `src/scripts/motion-runtime.ts`. Keine zweite
+  Animationsbibliothek. Bestand mit eigenem Skript, keine Vorlage für Neues: `MagneticButton`, `TiltCard`, `CustomCursor`,
+  `ScrollProgress` und `SmoothScroll` (lädt `lenis`).
 - **Jede Bewegung** hat einen Endzustand unter `prefers-reduced-motion`, ist per Tastatur erreichbar und lässt sich
   anhalten, wenn sie länger als 5 s von selbst läuft (WCAG 2.2.2).
 - **Marken:**
@@ -163,15 +166,15 @@ der Weg steht einmal in `src/styles/aufklappen.css`.
 | table of contents | Sprungliste der Abschnitte | ✓ `src/components/blocks/PageTOC.astro` |
 | sticky CTA | Knopf, der beim Scrollen bleibt | ✓ `src/components/blocks/StickyMobileCTA.astro` |
 | toast | kurze Meldung, verschwindet selbst | ? |
-| drawer / sheet | Fläche, die vom Rand hereinfährt | ? |
+| drawer / sheet | Fläche, die vom Rand hereinfährt | ✗ in `src/components/layout/Header.astro` (das Handymenü öffnet unter der Kopfleiste) |
 | modal / dialog | Fenster, das den Rest sperrt | ✓ `src/components/blocks/LeistungenSection.astro` (Bild groß, natives `<dialog>`) |
 | popover | kleine Fläche am Auslöser, schließt beim Klick daneben | ? |
-| tooltip | Hinweis beim Drüberfahren oder Fokus | ? |
+| tooltip | Hinweis beim Drüberfahren oder Fokus | ~ `src/components/blocks/PaketeSection.astro` (`tooltip`) setzt nur das `title`-Attribut: Hinweis mit der Maus, nicht per Tastatur oder Finger |
 | combobox | Auswahlfeld zum Tippen und Filtern | ? |
 | command palette | Suchfenster für Befehle per Tastenkürzel | ? |
 | segmented control | zwei bis vier Optionen als eine Leiste | ? |
 | stepper | Schrittanzeige in mehrstufigen Abläufen | ~ `src/components/blocks/Selbsttest.astro` zeigt einen Fortschrittsbalken |
-| empty state | was eine leere Liste sagt und anbietet | ? |
+| empty state | was eine leere Liste sagt und anbietet | ✓ `src/components/blocks/StellenListe.astro` (ohne offene Stellen: Initiativbewerbung) |
 
 ## Layouts
 
@@ -180,12 +183,12 @@ der Weg steht einmal in `src/styles/aufklappen.css`.
 | bento grid | unterschiedlich große Kacheln in einem Raster | ✓ `src/components/blocks/BentoGrid.astro` |
 | full bleed | Element über die ganze Fensterbreite | ✓ `src/components/motion/FullBleed.astro` |
 | card grid | gleich große Karten | ✓ `src/components/blocks/LinkGrid.astro` |
-| split screen | zwei Hälften, meist Text und Bild | ? |
+| split screen | zwei Hälften, meist Text und Bild | ✓ `src/components/blocks/Hero.astro` (mit Bild der Normalfall, `layout="split"`), `src/components/blocks/KarriereHero.astro` |
 | holy grail | Kopf, Fuß, Inhalt mit zwei Seitenspalten | ? |
 | masonry | versetzte Kacheln ungleicher Höhe | ? |
-| sticky sidebar | Seitenspalte, die stehen bleibt | ? |
+| sticky sidebar | Seitenspalte, die stehen bleibt | ~ `src/components/forms/BriefingForm.astro` (Sprungliste ab 64rem), kein eigener Baustein |
 | F- und Z-Muster | typische Blickwege auf Text- und Werbeseiten | Regel, kein Baustein |
-| container queries | Baustein richtet sich nach seinem Platz, nicht nach dem Fenster | ? |
+| container queries | Baustein richtet sich nach seinem Platz, nicht nach dem Fenster | ✓ `container-type` in zehn Bausteinen, etwa `src/components/blocks/LinkGrid.astro`, `src/components/blocks/LeistungenSection.astro` |
 
 ## Stilrichtungen
 
