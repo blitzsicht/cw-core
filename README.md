@@ -542,7 +542,7 @@ Aus inline `<script>`-Blöcken (kein Module-Import, simpler):
 Aus TypeScript-Modulen (mit Type-Safety):
 
 ```ts
-import { trackPlausible, PlausibleEvents } from '@cw/core/components/analytics/plausible-events';
+import { trackPlausible, PlausibleEvents } from '@cw/core/components/analytics/plausible-events.ts';
 
 trackPlausible(PlausibleEvents.PhoneClick, { location: 'header' });
 trackPlausible('Newsletter Signup', { plan: 'free' }); // beliebige String-Events
