@@ -12,6 +12,8 @@
  *     rot bei Props, bei doppeltem `gestartet` und bei Ereignissen des zweiten Tests.
  *   - „Zweiter Test unberührt“ wird rot, wenn beide Tests dieselben Radio-Namen tragen.
  */
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { test, expect, type Page } from '@playwright/test';
 
 const SEITE = '/selbsttest-baustein/';
@@ -51,6 +53,38 @@ async function plausibleStub(page: Page) {
   return () => page.evaluate(() => (window as unknown as { __aufrufe: Aufruf[] }).__aufrufe);
 }
 
+/**
+ * Liefert die Beispielseite über einen eigenen Server, der das HTML hinter jedem `</form>` anhält,
+ * also vor dem Skript, das den Test verdrahtet. So malt der Browser sicher ein Bild dazwischen;
+ * ohne Pause passiert das nur manchmal, und der Sprung beim Laden bleibt unentdeckt (ops#1493).
+ */
+async function mitAngehaltenemHtml(basis: string, lauf: (url: string) => Promise<void>) {
+  let pausen = 0;
+  const server = createServer(async (req, res) => {
+    const antwort = await fetch(new URL(req.url ?? '/', basis));
+    const typ = antwort.headers.get('content-type') ?? '';
+    res.writeHead(antwort.status, { 'content-type': typ });
+    if (!typ.includes('text/html')) return void res.end(Buffer.from(await antwort.arrayBuffer()));
+    const teile = (await antwort.text()).split('</form>');
+    for (const [i, teil] of teile.entries()) {
+      res.write(teil + (i < teile.length - 1 ? '</form>' : ''));
+      if (i < teile.length - 1) {
+        pausen += 1;
+        await new Promise((r) => setTimeout(r, 300));
+      }
+    }
+    res.end();
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  try {
+    await lauf(`http://127.0.0.1:${(server.address() as AddressInfo).port}${SEITE}`);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+  expect(pausen, 'zwei Formulare, sonst hat der Server nichts angehalten').toBe(2);
+}
+
 test.describe('ohne JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
@@ -76,19 +110,25 @@ test.describe('ohne JavaScript', () => {
 test.describe('JavaScript an, Skript lief nicht', () => {
   // Blockiertes oder fehlerhaftes Skript, oder ein Browser ohne `@media (scripting)`: Dann darf die
   // Ansicht nicht auf „eine Frage“ schalten, sonst sind die späteren Fragen unerreichbar.
-  test('alle Fragen sichtbar, keine toten Knöpfe, nichts wird abgeschickt', async ({ page }) => {
+  // Je Formular zwei Skripte: eins am Anfang (`parentElement`) wählt die Ansicht, eins dahinter
+  // (`previousElementSibling`) verdrahtet. Fehlt nur das zweite, muss das erste zurücknehmen.
+  for (const [fall, kennung, anzahl] of [
+    ['beide fehlen', 'currentScript', 4],
+    ['nur das Verdrahten fehlt', 'previousElementSibling', 2],
+  ] as const) test(`alle Fragen sichtbar, keine toten Knöpfe, nichts wird abgeschickt (${fall})`, async ({ page }) => {
     let entfernt = 0;
     await page.route(`**${SEITE}`, async (route) => {
       const antwort = await route.fetch();
       const html = await antwort.text();
-      const ohne = html.replace(/<script>(?:(?!<\/script>)[\s\S])*?currentScript[\s\S]*?<\/script>/g, () => {
+      const ohne = html.replace(/<script>[\s\S]*?<\/script>/g, (skript) => {
+        if (!skript.includes('currentScript') || !skript.includes(kennung)) return skript;
         entfernt += 1;
         return '';
       });
       await route.fulfill({ response: antwort, body: ohne });
     });
     await page.goto(SEITE);
-    expect(entfernt, 'Selbsttest-Skripte im HTML gefunden und entfernt').toBe(2);
+    expect(entfernt, 'Selbsttest-Skripte im HTML gefunden und entfernt').toBe(anzahl);
 
     await expect(page.locator(`${T1} [data-frage]`)).toHaveCount(3);
     for (const f of await page.locator('[data-frage]').all()) await expect(f).toBeVisible();
@@ -173,6 +213,32 @@ test.describe('Selbsttest', () => {
     expect(await context.cookies()).toEqual([]);
     expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
     expect(await page.evaluate(() => (window as unknown as { __cls: number }).__cls)).toBe(0);
+  });
+
+  test('nichts springt beim Laden, auch wenn das HTML vor dem Skript stockt', async ({ page, baseURL }) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { __cls: number; __bilder: number };
+      w.__cls = 0;
+      w.__bilder = 0;
+      new PerformanceObserver((l) => {
+        for (const e of l.getEntries()) w.__cls += (e as unknown as { value: number }).value;
+      }).observe({ type: 'layout-shift', buffered: true });
+      // Bilder, in denen ein Formular da ist, sein Skript aber noch nicht lief.
+      const bild = () => {
+        if (document.querySelector('[data-selbsttest]:not([data-bereit]) .selbsttest-ohne-js')) w.__bilder += 1;
+        if (document.readyState !== 'complete') requestAnimationFrame(bild);
+      };
+      requestAnimationFrame(bild);
+    });
+    await mitAngehaltenemHtml(baseURL!, async (url) => {
+      await page.goto(url, { waitUntil: 'networkidle' });
+      const m = await page.evaluate(() => {
+        const w = window as unknown as { __cls: number; __bilder: number };
+        return { cls: w.__cls, bilder: w.__bilder };
+      });
+      expect(m.bilder, 'kein Bild vor dem Skript: die Messung hätte nichts sehen können').toBeGreaterThan(2);
+      expect(m.cls).toBe(0);
+    });
   });
 
   test('zwei Tests auf einer Seite: der zweite bleibt unberührt', async ({ page }) => {

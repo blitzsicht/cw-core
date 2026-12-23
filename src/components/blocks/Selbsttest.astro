@@ -20,13 +20,16 @@
  *   - Echte Radio-Gruppen in <fieldset>: Pfeiltasten und Screenreader funktionieren ohne Zutun.
  *   - Ohne JavaScript stehen alle Fragen untereinander, dazu ein Hinweis statt einer Auswertung.
  *     Das gilt auch, wenn JavaScript an ist, das Skript aber nicht lief: Die Ansicht „eine Frage
- *     nach der anderen“ hängt an `data-bereit`, das erst das Skript setzt, nicht an
+ *     nach der anderen“ hängt an `data-schritte`, das nur ein Skript setzt, nicht an
  *     `@media (scripting)` (Safari < 17 und Firefox < 113 kennen das Merkmal nicht).
  *   - `method="dialog"` außerhalb eines <dialog>: Das Formular wird nie abgeschickt, auch nicht
  *     mit Enter auf einer Antwort, bevor das Skript lief. Die Antworten landen in keiner URL.
- *   - Das Skript steht `is:inline` direkt hinter dem Formular und läuft beim Einlesen, also vor
- *     dem ersten Bild: Nichts springt, wenn `data-bereit` dazukommt. Es arbeitet nur in seinem
- *     eigenen Formular, mehrere Selbsttests auf einer Seite stören sich nicht.
+ *   - Nichts springt beim Laden: `data-schritte` setzt ein kurzes Skript ganz am Anfang des Formulars,
+ *     bevor die erste Frage eingelesen ist. Erst hinter dem Formular wäre zu spät, der Browser malt
+ *     manchmal schon dazwischen (CLS 0,0105, ops#1493). Verdrahtet wird hinter dem Formular; kommt
+ *     das Skript dort nicht an (`data-bereit` fehlt), stehen nach dem Laden wieder alle Fragen da.
+ *   - Beide Skripte arbeiten nur in ihrem eigenen Formular, mehrere Selbsttests auf einer Seite
+ *     stören sich nicht.
  *   - Der Fokus wandert zur ersten Antwort bzw. zum Ergebnistitel (nicht auf `legend`: dort
  *     landet er in Firefox auf dem ersten Radio, in Safari führt der nächste Tab aus der Seite).
  *   - Unter Reduced Motion fällt die Bewegung weg, die Antwort (Balken, Karte) bleibt. Die
@@ -141,6 +144,14 @@ const titelId = `${praefix}-titel`;
     method="dialog"
     novalidate
   >
+    <script is:inline>
+      (function (form) {
+        form.dataset.schritte = '';
+        const pruefen = () => { if (!form.dataset.bereit) delete form.dataset.schritte; };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pruefen, { once: true });
+        else setTimeout(pruefen);
+      })(document.currentScript.parentElement);
+    </script>
     <div class="selbsttest-kopf">
       <p class="selbsttest-stand" data-stand>Frage 1 von {fragen.length}</p>
       <div class="selbsttest-balken" aria-hidden="true">
@@ -246,8 +257,10 @@ const titelId = `${praefix}-titel`;
         zeige();
       });
 
-      // Zuletzt: Erst wenn alles verdrahtet ist, schaltet die Ansicht um.
+      // Zuletzt, wenn alles verdrahtet ist. `schritte` steht meist schon; nach einem Seitenwechsel
+      // ohne Neuladen kann `pruefen` oben schneller gewesen sein.
       form.dataset.bereit = '1';
+      form.dataset.schritte = '';
     })(document.currentScript?.previousElementSibling);
   </script>
 </div>
@@ -347,16 +360,16 @@ const titelId = `${praefix}-titel`;
   .selbsttest-knoepfe button:disabled { visibility: hidden; }
   .selbsttest :focus-visible { outline: 3px solid var(--color-accent-hover, var(--color-accent)); outline-offset: 2px; }
 
-  /* Nur wo das Skript lief, gibt es eine Frage nach der anderen. Alle Karten liegen in derselben
+  /* Nur wo ein Skript läuft, gibt es eine Frage nach der anderen. Alle Karten liegen in derselben
      Rasterzelle: Die höchste gibt die Höhe vor, beim Wechsel springt nichts, bei keiner Textlänge.
      `visibility: hidden` nimmt die übrigen auch aus Tab-Reihenfolge und Screenreader. */
-  .selbsttest[data-bereit] .selbsttest-buehne { display: grid; align-items: start; }
-  .selbsttest[data-bereit] .selbsttest-buehne > * { grid-area: 1 / 1; }
-  .selbsttest[data-bereit] .selbsttest-frage:not([data-aktiv]) { visibility: hidden; }
-  .selbsttest[data-bereit] .selbsttest-ergebnis[hidden] { display: block; visibility: hidden; }
-  .selbsttest[data-bereit] .selbsttest-ohne-js,
-  .selbsttest:not([data-bereit]) .selbsttest-kopf,
-  .selbsttest:not([data-bereit]) .selbsttest-knoepfe { display: none; }
+  .selbsttest[data-schritte] .selbsttest-buehne { display: grid; align-items: start; }
+  .selbsttest[data-schritte] .selbsttest-buehne > * { grid-area: 1 / 1; }
+  .selbsttest[data-schritte] .selbsttest-frage:not([data-aktiv]) { visibility: hidden; }
+  .selbsttest[data-schritte] .selbsttest-ergebnis[hidden] { display: block; visibility: hidden; }
+  .selbsttest[data-schritte] .selbsttest-ohne-js,
+  .selbsttest:not([data-schritte]) .selbsttest-kopf,
+  .selbsttest:not([data-schritte]) .selbsttest-knoepfe { display: none; }
   .selbsttest-ohne-js { margin: 1rem 0 0; color: var(--color-text-muted, var(--color-muted)); }
 
   .selbsttest--bewegt .selbsttest-balken span {

@@ -101,6 +101,7 @@ test('6. Formular: method="dialog", novalidate, kein action, Skript direkt dahin
   assert.match(form, /novalidate/);
   assert.doesNotMatch(form, /\baction=/);
   assert.match(h, /<\/form>\s*<script>/);
+  assert.match(h, /<form\b[^>]*>\s*<script>/, 'Ansicht steht fest, bevor die erste Frage eingelesen ist (ops#1493)');
   assert.match(h, /document\.currentScript\?\.previousElementSibling/);
   assert.equal([...h.matchAll(/<fieldset\b/g)].length, 2);
   assert.equal([...h.matchAll(/<legend>/g)].length, 2);
@@ -119,7 +120,9 @@ test('7. Ohne `ereignisse` steht kein Ereignisname im Formular; mit ihnen genau 
 
 test('8. Skript meldet nur den Namen: kein zweites Argument, kein Speicher, kein Netz', () => {
   const quelle = readFileSync(DATEI, 'utf8');
-  const skript = quelle.match(/<script is:inline>([\s\S]*?)<\/script>/)?.[1] ?? '';
+  const skripte = [...quelle.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  assert.equal(skripte.length, 2, 'eins wählt die Ansicht, eins verdrahtet');
+  const skript = skripte.join('\n');
   assert.ok(skript.length > 500, 'Skript gefunden');
   const aufrufe = [...skript.matchAll(/window\.plausible\(([^)]*)\)/g)];
   assert.equal(aufrufe.length, 1, 'genau ein Aufruf');
