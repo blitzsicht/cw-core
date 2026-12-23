@@ -58,6 +58,7 @@ import {
   VIDEO_EXT,
   extractInlineStyles,
 } from './perf-check.js';
+import { cssPfadImDist, findeTransitionAufStern, verlinkteStylesheets } from './transition-stern-check.js';
 import { checkEmbedConsent } from './embed-consent-check.js';
 import { checkReviewClaims } from './review-claims-check.js';
 import { checkAntwortfrist } from './antwortfrist-check.js';
@@ -828,6 +829,20 @@ export interface AiDiscoveryOptions<T extends AiDiscoverySiteData = AiDiscoveryS
    * @example acknowledgedMotion: ['tilt']
    */
   acknowledgedMotion?: readonly string[];
+
+  /**
+   * Default true. Warnt, wenn ein ausgeliefertes Stylesheet `transition-duration`
+   * oder `transition` auf den Universalselektor setzt (`*`, `::before`, `::after`).
+   *
+   * Auslöser (blitzsicht-ops#1477, 21.12.2026): der verbreitete Reduced-Motion-Reset
+   * `*{transition-duration:.01ms!important}` gibt jedem Element eine Transition auf
+   * `all`, also auch auf `visibility`. Ein `focus()` auf ein Element, das gerade
+   * sichtbar wird, fällt dann auf `<body>` (bei 0,001 ms Firefox 12 von 12 Versuchen, Safari/WebKit 13 von 30).
+   * Sicherer Reset: `transition: none`.
+   *
+   * Soft-Warn. Strict erst, wenn die Flotte bei 0 Seiten steht.
+   */
+  checkTransitionStern?: boolean;
 
   /**
    * Blog-Standard (Operator-Regel 26.09.2026, blitzsicht-ops #894): jeder Beitrag in
@@ -2693,6 +2708,8 @@ export default function aiDiscovery<T extends AiDiscoverySiteData>(
   let customerSrcDir: string | null = null;
   let customerPublicDir: string | null = null;
   let istBuild = false;
+  // Astros `base` (Default '/'): verlinkte Hrefs tragen das Präfix, dist/ nicht (Transition-Stern, Review 2 von #322).
+  let astroBase = '/';
 
   return {
     name: '@cw/core/integrations/ai-discovery',
@@ -2706,6 +2723,7 @@ export default function aiDiscovery<T extends AiDiscoverySiteData>(
       // dazu, dass canonical/Schema/Sitemap UND die hier generierte llms.txt
       // auf eine falsche/tote Domain verweisen — ein stiller SEO-Killer.
       'astro:config:done': async ({ config, logger }) => {
+        astroBase = typeof config.base === 'string' ? config.base : '/';
         try {
           customerSrcDir = fileURLToPath(config.srcDir);
         } catch {
@@ -4686,6 +4704,79 @@ export default function aiDiscovery<T extends AiDiscoverySiteData>(
                 );
               }
             }
+          }
+        }
+
+        // -------------------------------------------------------------------
+        // Transition auf dem Universalselektor (blitzsicht-ops#1477)
+        // -------------------------------------------------------------------
+        // Pro Seite: Inline-<style> plus verlinkte lokale Stylesheets. Gezählt
+        // werden Seiten, nicht Regeln — die Messgröße im Issue ist "Seiten mit
+        // dem Muster". Reine CSS-Logik in transition-stern-check.js.
+        if (options.checkTransitionStern !== false) {
+          const sternSeiten = walkHtml(distDir);
+          const cssCache = new Map<string, string | null>();
+          // Nicht auflösbare Hrefs werden gezählt und genannt, nicht still verworfen:
+          // sonst stünde ein Häkchen über CSS, das nie gelesen wurde (Review 2 von #322).
+          const unlesbar = new Set<string>();
+          const liesCss = (href: string): string | null => {
+            if (!cssCache.has(href)) {
+              const pfad = cssPfadImDist(href, astroBase);
+              let inhalt: string | null = null;
+              if (pfad !== null) {
+                try {
+                  inhalt = readFileSync(join(distDir, pfad), 'utf-8');
+                } catch {
+                  inhalt = null;
+                }
+              }
+              if (inhalt === null) unlesbar.add(href);
+              cssCache.set(href, inhalt);
+            }
+            return cssCache.get(href) ?? null;
+          };
+          const betroffen: { seite: string; fund: ReturnType<typeof findeTransitionAufStern>[number] }[] = [];
+          let stylesheets = 0;
+          for (const file of sternSeiten) {
+            const html = readFileSync(file, 'utf-8');
+            const rel = file.slice(distDir.length).replace(/^\//, '') || 'index.html';
+            const texte = [...extractInlineStyles(html)];
+            for (const href of verlinkteStylesheets(html)) {
+              const css = liesCss(href);
+              if (css !== null) texte.push(css);
+            }
+            stylesheets += texte.length;
+            const funde = texte.flatMap((css) => findeTransitionAufStern(css));
+            if (funde.length > 0) betroffen.push({ seite: rel, fund: funde[0] });
+          }
+          if (betroffen.length > 0) {
+            const f = betroffen[0].fund;
+            logger.warn(
+              `Transition-Stern: ${betroffen.length} von ${sternSeiten.length} Seite(n) setzen \`${f.eigenschaft}\` auf den Universalselektor (\`${f.selektor}\`${f.kontext ? ` in ${f.kontext}` : ''}).`,
+            );
+            logger.warn(
+              '  Risiko: Unter Reduced Motion fällt focus() auf <body>, wenn das Ziel gerade sichtbar wird (Firefox und Safari gemessen, auch bei 0,001 ms). Ersatz: `transition: none` (blitzsicht-ops#1477).',
+            );
+            for (const b of betroffen.slice(0, 5)) logger.warn(`  ${b.seite}`);
+            if (betroffen.length > 5) logger.warn(`  … und ${betroffen.length - 5} weitere Seite(n).`);
+          } else if (stylesheets > 0 && unlesbar.size === 0) {
+            logger.info(
+              `Transition-Stern: ✓ keine Transition auf dem Universalselektor (${sternSeiten.length} Seite(n), ${stylesheets} Stylesheet-Vorkommen geprüft).`,
+            );
+          } else if (stylesheets > 0) {
+            // Gelesenes war sauber, aber nicht alles war lesbar (Warnzeile oben): kein Häkchen.
+            logger.info(
+              `Transition-Stern: keine Transition auf dem Universalselektor in ${stylesheets} gelesenen Stylesheet-Vorkommen, ${unlesbar.size} Stylesheet(s) nicht lesbar.`,
+            );
+          } else {
+            // Ohne Stylesheet kann es die Regel nicht geben — übersprungen, kein Häkchen.
+            logger.info(`Transition-Stern: übersprungen — ${sternSeiten.length} Seite(n) ohne lesbares Stylesheet.`);
+          }
+          if (unlesbar.size > 0) {
+            const liste = [...unlesbar];
+            logger.warn(
+              `Transition-Stern: ${liste.length} verlinkte(s) Stylesheet(s) nicht im Build gefunden, nicht geprüft: ${liste.slice(0, 3).join(', ')}${liste.length > 3 ? ' …' : ''}`,
+            );
           }
         }
 
