@@ -7,7 +7,7 @@
  * nur laufen: Die Spec zählt Medienanfragen und Bilder, sie schaut nicht hin.
  */
 import ExampleLayout from '../layouts/ExampleLayout.astro';
-import HeroVideo from '@cw/core/components/blocks/HeroVideo.astro';
+import HeroVideoBaustein from '@cw/core/components/blocks/HeroVideo.astro';
 ---
 <ExampleLayout
   title="HeroVideo — Hintergrundvideo mit Pause"
@@ -15,7 +15,7 @@ import HeroVideo from '@cw/core/components/blocks/HeroVideo.astro';
 >
   <div class="example-section">
     <h2>Probevideo, WebM vor MP4</h2>
-    <HeroVideo
+    <HeroVideoBaustein
       videoSrc="/videos/probe-hero.mp4"
       videoSrcWebm="/videos/probe-hero.webm"
       poster="/videos/probe-hero-poster.jpg"
