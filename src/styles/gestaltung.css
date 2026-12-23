@@ -49,7 +49,8 @@
 .cw-karte p { margin: 0; }
 .cw-karte--betont { border-color: var(--color-accent); box-shadow: var(--hover-schatten); }
 .cw-karte--bild { padding: 0; overflow: hidden; }
-.cw-karte__bild { aspect-ratio: 16 / 10; overflow: hidden; }
+/* position und container-type: Anker und Bezugsbreite der KI-Kennzeichnung (AiLabelAmBild). */
+.cw-karte__bild { position: relative; container-type: inline-size; aspect-ratio: 16 / 10; overflow: hidden; }
 .cw-karte__bild :is(img, picture) { display: block; width: 100%; height: 100%; object-fit: cover; }
 .cw-karte--bild > .cw-karte__text { padding: var(--karte-innen); }
 /* Ohne Kasten: nur eine Linie oben. */
@@ -114,7 +115,8 @@
   text-decoration: none;
   cursor: pointer;
 }
-.cw-chip:hover, .cw-chip[aria-pressed='true'], .cw-chip[aria-current] { border-color: var(--color-accent); }
+.cw-chip[aria-pressed='true'], .cw-chip[aria-current]:not([aria-current='false']) { border-color: var(--color-primary); background: var(--color-primary); color: var(--color-primary-btn-text, #fff); }
+@media (hover: hover) { .cw-chip:hover { border-color: var(--color-accent); } }
 
 /* ── Abschnitt und Unterabschnitt ─────────────────────────────────────────── */
 .cw-abschnitt { padding-block: var(--abschnitt); }
@@ -132,7 +134,9 @@ h2 > :is(b, strong) { font-weight: var(--section-heading-em-weight, 900); }
  * und die Seite zeigt eine fremde Farbe (cw-core#83). Diese Regel trifft kein Element, sie hält die Werte nur im CSS.
  * Neue Farbe in einem Baustein: hier eintragen, tests/gestaltung/tokens.test.js verlangt es.
  * NICHT hier: --color-footer-bg, -header-bg(-mobile), -hero-gradient-end, -primary-dark, -primary-light. Sie färben ganze
- * Flächen und würden bei Kunden, die sie bisher verlieren, Fußzeile oder Kopfzeile umfärben (Begründung: tokens-base.css). */
+ * Flächen und würden bei Kunden, die sie bisher verlieren, Fußzeile oder Kopfzeile umfärben (Begründung: tokens-base.css).
+ * Ihre Schriftfarben (-header-text, -header-link, -footer-text-*) fehlen aus demselben Grund: Allein ergäben sie dunkle
+ * Schrift auf dunkler Leiste. Wer Kopf- oder Fußzeile umfärbt, setzt Fläche und Schrift in :root. */
 .cw-tokens-behalten {
   --cw-gelesen:
     var(--color-accent-foreground)
@@ -142,12 +146,8 @@ h2 > :is(b, strong) { font-weight: var(--section-heading-em-weight, 900); }
     var(--color-border)
     var(--color-danger)
     var(--color-footer-credit-link)
-    var(--color-footer-text-bottom)
-    var(--color-footer-text-muted)
     var(--color-header-line)
     var(--color-header-line-strong)
-    var(--color-header-link)
-    var(--color-header-text)
     var(--color-muted-dark)
     var(--color-primary-text)
     var(--color-surface)

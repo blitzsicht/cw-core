@@ -16,3 +16,9 @@ export function ueberschrift(text) {
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
     .replace(/&lt;(b|strong)&gt;(.*?)&lt;\/\1&gt;/gs, '<$1>$2</$1>');
 }
+
+/**
+ * Dieselbe Überschrift ohne Betonung, für JSON-LD und Attribute: Suchmaschinen läsen sonst „<b>“ mit.
+ * @param {string} text
+ */
+export const ohneBetonung = (text) => text.replace(/<(b|strong)>(.*?)<\/\1>/gs, '$2');

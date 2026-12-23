@@ -20,7 +20,7 @@
  *     ]}
  *   />
  */
-import { ueberschrift } from '../../utils/ueberschrift.js';
+import { ueberschrift, ohneBetonung } from '../../utils/ueberschrift.js';
 
 export interface Competitor {
   name: string;
@@ -53,7 +53,7 @@ const {
 const schemaItemList = {
   '@context': 'https://schema.org',
   '@type': 'ItemList',
-  name: heading,
+  name: ohneBetonung(heading),
   description: subheading,
   itemListElement: criteria.map((row, i) => ({
     '@type': 'ListItem',

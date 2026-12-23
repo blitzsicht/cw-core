@@ -17,7 +17,7 @@
  *     heading="Wir haben in diesen Orten gearbeitet"
  *   />
  */
-import { ueberschrift } from '../../utils/ueberschrift.js';
+import { ueberschrift, ohneBetonung } from '../../utils/ueberschrift.js';
 
 export interface LocalReference {
   city: string;
@@ -58,7 +58,7 @@ const uniqueCities = [...cityCount.keys()].sort();
 const placeListSchema = {
   '@context': 'https://schema.org',
   '@type': 'ItemList',
-  name: heading,
+  name: ohneBetonung(heading),
   itemListElement: uniqueCities.map((city, idx) => {
     const matching = references.find((r) => r.city === city);
     return {

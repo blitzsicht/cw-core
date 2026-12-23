@@ -56,7 +56,8 @@ function gewinner(css, token) {
 
 const MARKE = ['--h2-size', '--ecke', '--knopf-ecke', '--linie', '--hover-schatten'];
 // Färben ganze Flächen und werden bewusst nicht verankert, siehe tokens-base.css. Umstellen ist eine eigene Entscheidung.
-const FLAECHEN = ['footer-bg', 'header-bg', 'header-bg-mobile', 'hero-gradient-end', 'primary-dark', 'primary-light'].map((f) => `--color-${f}`);
+// Die Schriftfarben von Kopf- und Fußzeile gehören dazu: Käme nur die Schrift an und die Fläche nicht, stünde Dunkel auf Dunkel.
+const FLAECHEN = ['footer-bg', 'footer-text-bottom', 'footer-text-muted', 'header-bg', 'header-bg-mobile', 'header-link', 'header-text', 'hero-gradient-end', 'primary-dark', 'primary-light'].map((f) => `--color-${f}`);
 // Aus den Bausteinen gelesen statt aufgezählt: Eine neue Farbe ohne Eintrag in gestaltung.css wird rot.
 const FARBEN = [...new Set(['src/components', 'src/layouts'].flatMap((o) =>
   readdirSync(o, { recursive: true, encoding: 'utf8' }).filter((n) => n.endsWith('.astro')).flatMap((n) =>

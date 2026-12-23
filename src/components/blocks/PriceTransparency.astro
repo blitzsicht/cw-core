@@ -26,7 +26,7 @@
  *     intro="Wir nennen Preise vor dem Auftrag. Festpreis nach Vor-Ort-Termin."
  *   />
  */
-import { ueberschrift } from '../../utils/ueberschrift.js';
+import { ueberschrift, ohneBetonung } from '../../utils/ueberschrift.js';
 
 export interface PriceService {
   name: string;
@@ -64,7 +64,7 @@ const {
 const schema = {
   '@context': 'https://schema.org',
   '@type': 'ItemList',
-  name: heading,
+  name: ohneBetonung(heading),
   itemListElement: services.map((s, idx) => ({
     '@type': 'ListItem',
     position: idx + 1,

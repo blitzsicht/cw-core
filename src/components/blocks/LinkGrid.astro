@@ -68,6 +68,11 @@ const bildDaten = { bildHerkunft };
 const kartenLabel = await Promise.all(
   items.map((c) => (c.image ? bildLabel(bildDaten, c.image) : null)),
 );
+
+/* sizes folgt .cw-kartenraster: eine Spalte, ab 40rem zwei, ab 64rem `spalten`. Container 72rem minus 2 × 1,5rem Rand. */
+const spalten = rasterSpalten(items.length);
+const breite = (n: number) => `calc((100vw - 3rem - ${(n - 1) * 1.5}rem) / ${n})`;
+const sizes = `(min-width: 72rem) ${Math.round((1104 - (spalten - 1) * 24) / spalten)}px, (min-width: 64rem) ${breite(spalten)}, (min-width: 40rem) ${breite(2)}, calc(100vw - 3rem)`;
 ---
 {items.length > 0 && (
 <section class:list={['link-grid-section', background === 'surface' && 'is-surface']}>
@@ -75,12 +80,12 @@ const kartenLabel = await Promise.all(
     {heading && <h2 class="link-grid-heading" set:html={ueberschrift(heading)} />}
     {intro && <p class="link-grid-intro">{intro}</p>}
 
-    <div class="link-grid cw-kartenraster" style={`--spalten:${rasterSpalten(items.length)}`}>
+    <div class="link-grid cw-kartenraster" style={`--spalten:${spalten}`}>
       {items.map((c, idx) => (
         <a href={c.href} class:list={['link-card', c.image && 'has-image']}>
           {c.image
             ? <span class="link-card-image">
-                <Image src={c.image} alt={c.imageAlt ?? ''} role={c.imageAlt ? undefined : 'presentation'} widths={[320, 480, 640]} sizes="(max-width: 559px) 100vw, (max-width: 919px) 50vw, 25vw" loading="lazy" format="webp" class="link-card-img" />
+                <Image src={c.image} alt={c.imageAlt ?? ''} role={c.imageAlt ? undefined : 'presentation'} widths={[320, 480, 640, 960]} sizes={sizes} loading="lazy" format="webp" class="link-card-img" />
                 {kartenLabel[idx] && <AiLabelAmBild ergebnis={kartenLabel[idx]!.ergebnis} theme={kartenLabel[idx]!.theme} />}
               </span>
             : c.icon && <span class="link-card-icon" aria-hidden="true">{c.icon}</span>}

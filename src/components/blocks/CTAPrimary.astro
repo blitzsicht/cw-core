@@ -102,8 +102,6 @@ if (isVague && import.meta.env.DEV) {
     min-height: var(--knopf-hoehe); /* WCAG touch target */
     line-height: 1.2;
   }
-  .cta-primary:hover {
-  }
   /* Der Druckpunkt muss UNTER die Ruhelage gehen, nicht auf sie zurück.
    * Vorher stand hier `translateY(0)` — das hebt lediglich den Hover-Versatz
    * auf. Auf einem Telefon gibt es keinen Hover, der Ausgangswert ist also
@@ -135,7 +133,7 @@ if (isVague && import.meta.env.DEV) {
     color: #ffffff;
   }
   .cta-primary:hover {
-    background: var(--color-primary-dark, var(--color-primary));
+    background: var(--color-primary-dark, color-mix(in srgb, var(--color-primary), #000 18%));
   }
 
   .cta-accent {

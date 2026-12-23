@@ -28,7 +28,8 @@ export function pfadFuer(pfad, seitenbaum, { start = 'Startseite' } = {}) {
   const gesehen = new Set();
   /** @type {string | undefined} */
   let hier = ziel;
-  while (hier) {
+  // Die Startseite steht immer vorn. Als Elternseite genannt, käme sie sonst doppelt in den Pfad.
+  while (hier && hier !== '/') {
     if (gesehen.has(hier)) throw new Error(`[seitenpfad] Kreis bei ${hier}`);
     gesehen.add(hier);
     const s = baum.get(hier);
