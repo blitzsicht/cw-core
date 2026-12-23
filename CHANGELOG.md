@@ -22,7 +22,7 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 
 ---
 
-## [Unreleased]
+## v0.205.0 (2026-12-23)
 
 - [kunde:sichtbar] Antworten in den häufigen Fragen klappen jetzt weich auf, statt aufzuspringen, auch auf iPhones.
 
