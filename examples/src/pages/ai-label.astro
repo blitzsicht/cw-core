@@ -1,6 +1,6 @@
 ---
 import ExampleLayout from '../layouts/ExampleLayout.astro';
-import AiLabel from '@cw/core/components/blocks/AiLabel.astro';
+import AiLabelBaustein from '@cw/core/components/blocks/AiLabel.astro';
 import { resolveBildHerkunft } from '@cw/core/utils/bildherkunft';
 
 // Ein Regelwerk, wie es in einer Kunden-`site-data.ts` stünde.
@@ -50,7 +50,7 @@ const faelle = [
             <tr>
               <td><code>{pfad}</code></td>
               <td>{erwartung}</td>
-              <td><AiLabel ergebnis={h} /></td>
+              <td><AiLabelBaustein ergebnis={h} /></td>
               <td>{h.problem ? <small>{h.problem}</small> : '—'}</td>
             </tr>
           );
@@ -62,14 +62,14 @@ const faelle = [
   <div class="example-section">
     <h2>Explizit gesetzt</h2>
     <p>Für Fälle, in denen die Einordnung nicht aus der Deklaration kommt.</p>
-    <p><AiLabel variante="erzeugt" /></p>
-    <p><AiLabel variante="bearbeitet" /></p>
-    <p><AiLabel variante="erzeugt" text="Hintergrund mit KI ersetzt" /></p>
+    <p><AiLabelBaustein variante="erzeugt" /></p>
+    <p><AiLabelBaustein variante="bearbeitet" /></p>
+    <p><AiLabelBaustein variante="erzeugt" text="Hintergrund mit KI ersetzt" /></p>
   </div>
 
   <div class="example-section" style="background:#1f2328;padding:1rem;border-radius:.5rem">
     <h2 style="color:#f5f6f7">Auf dunklem Grund</h2>
-    <p><AiLabel variante="erzeugt" theme="dunkel" /></p>
+    <p><AiLabelBaustein variante="erzeugt" theme="dunkel" /></p>
   </div>
 
   <div class="example-section">
@@ -78,7 +78,7 @@ const faelle = [
       <div style="aspect-ratio:3/2;background:#dfe3e8;border-radius:.375rem"></div>
       <figcaption style="margin-top:.5rem;font-size:.875rem;color:#57606a">
         Unser Team in der Werkstatt
-        <AiLabel variante="erzeugt" style="margin-left:.5rem" />
+        <span style="margin-left:.5rem"><AiLabelBaustein variante="erzeugt" /></span>
       </figcaption>
     </figure>
   </div>
@@ -95,15 +95,15 @@ const faelle = [
       <tr><th style="text-align:left">Ausführung</th><th style="text-align:left">auf Weiß</th><th style="text-align:left">auf Foto-Hell</th></tr>
       <tr>
         <td>deckend schwarz</td>
-        <td><AiLabel variante="erzeugt" ausfuehrung="deckend" theme="hell" beschriftung="im-alt" groesse="22px" /></td>
+        <td><AiLabelBaustein variante="erzeugt" ausfuehrung="deckend" theme="hell" beschriftung="im-alt" groesse="22px" /></td>
         <td style="background:linear-gradient(90deg,#e8f0fb,#fdfdfd)">
-          <AiLabel variante="erzeugt" ausfuehrung="deckend" theme="hell" beschriftung="im-alt" groesse="22px" /></td>
+          <AiLabelBaustein variante="erzeugt" ausfuehrung="deckend" theme="hell" beschriftung="im-alt" groesse="22px" /></td>
       </tr>
       <tr>
         <td>transparent schwarz</td>
-        <td><AiLabel variante="erzeugt" ausfuehrung="transparent" theme="hell" beschriftung="im-alt" groesse="22px" /></td>
+        <td><AiLabelBaustein variante="erzeugt" ausfuehrung="transparent" theme="hell" beschriftung="im-alt" groesse="22px" /></td>
         <td style="background:linear-gradient(90deg,#e8f0fb,#fdfdfd)">
-          <AiLabel variante="erzeugt" ausfuehrung="transparent" theme="hell" beschriftung="im-alt" groesse="22px" /></td>
+          <AiLabelBaustein variante="erzeugt" ausfuehrung="transparent" theme="hell" beschriftung="im-alt" groesse="22px" /></td>
       </tr>
     </table>
   </div>
@@ -115,9 +115,9 @@ const faelle = [
       und wird von Screenreadern vorgelesen, ist aber visuell verborgen. Markiere die Zeile
       unten mit der Maus: der Text lässt sich weiterhin auswählen und kopieren.
     </p>
-    <p>sichtbar: <AiLabel variante="erzeugt" groesse="22px" /></p>
-    <p>nur vorlesbar: <AiLabel variante="erzeugt" beschriftung="nur-vorlesbar" groesse="22px" /></p>
-    <p>im alt-Text: <AiLabel variante="erzeugt" beschriftung="im-alt" groesse="22px" /></p>
+    <p>sichtbar: <AiLabelBaustein variante="erzeugt" groesse="22px" /></p>
+    <p>nur vorlesbar: <AiLabelBaustein variante="erzeugt" beschriftung="nur-vorlesbar" groesse="22px" /></p>
+    <p>im alt-Text: <AiLabelBaustein variante="erzeugt" beschriftung="im-alt" groesse="22px" /></p>
   </div>
 
   <div class="example-section">
@@ -128,10 +128,10 @@ const faelle = [
       orientieren könnte.
     </p>
     <p>
-      <AiLabel variante="erzeugt" beschriftung="im-alt" groesse="16px" />
-      <AiLabel variante="erzeugt" beschriftung="im-alt" groesse="22px" style="margin-left:.75rem" />
-      <AiLabel variante="erzeugt" beschriftung="im-alt" groesse="28px" style="margin-left:.75rem" />
-      <AiLabel variante="erzeugt" beschriftung="im-alt" groesse="36px" style="margin-left:.75rem" />
+      <AiLabelBaustein variante="erzeugt" beschriftung="im-alt" groesse="16px" />
+      <span style="margin-left:.75rem"><AiLabelBaustein variante="erzeugt" beschriftung="im-alt" groesse="22px" /></span>
+      <span style="margin-left:.75rem"><AiLabelBaustein variante="erzeugt" beschriftung="im-alt" groesse="28px" /></span>
+      <span style="margin-left:.75rem"><AiLabelBaustein variante="erzeugt" beschriftung="im-alt" groesse="36px" /></span>
     </p>
   </div>
 </ExampleLayout>

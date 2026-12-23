@@ -23,6 +23,10 @@ import ExampleLayout from '../layouts/ExampleLayout.astro';
     deshalb steht es weiterhin im Markup und verliert nur seine Ladepriorität.
   </p>
 
+  {/* `motion={{ parallax: true }}` ist hier NICHT Deko: mit ihm rendert ParallaxImage den
+      Bild-Wrapper, der dadurch eine andere Scope-Kennung traegt. Genau dieser Fall war in
+      v0.121.0 kaputt und ungeprueft. Der Kommentar steht vor dem Tag, weil ein Kommentar in
+      der Attributliste die Typpruefung bricht (blitzsicht-ops#1478). */}
   <Hero
     badge="Beispiel"
     headline="Etwas Interaktives im Hero"
@@ -34,9 +38,6 @@ import ExampleLayout from '../layouts/ExampleLayout.astro';
     siteName="cw-core Examples"
     ctaPrimary={{ label: 'Primär', href: '#' }}
     visualSwap
-    {/* `parallax` ist hier NICHT Deko: mit ihm rendert ParallaxImage den
-        Bild-Wrapper, der dadurch eine andere Scope-Kennung traegt. Genau dieser
-        Fall war in v0.121.0 kaputt und ungeprueft. */}
     motion={{ parallax: true }}
   >
     <div slot="visual" class="beispiel-visual">

@@ -8,7 +8,7 @@
  * Daten: Auszug aus customer-brotzeithaeusl (Anlass, 15.10.2026).
  */
 import ExampleLayout from '../layouts/ExampleLayout.astro';
-import Vorbestellung from '@cw/core/components/blocks/Vorbestellung.astro';
+import VorbestellungBaustein from '@cw/core/components/blocks/Vorbestellung.astro';
 
 const gruppen = [
   { id: 'thaikarte', title: 'Thaikarte', categories: [
@@ -29,7 +29,7 @@ const tagesgerichte = [
 ];
 ---
 <ExampleLayout title="Vorbestellung (Demo)" description="WhatsApp-Bestelltext plus Tagesliste der Küche, ohne Server.">
-  <Vorbestellung
+  <VorbestellungBaustein
     gruppen={gruppen}
     tagesgerichte={tagesgerichte}
     oeffnung={{ tage: [1, 2, 3, 4, 5], von: '08:00', bis: '15:00' }}

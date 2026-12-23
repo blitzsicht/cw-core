@@ -1,6 +1,6 @@
 ---
 import ExampleLayout from '../layouts/ExampleLayout.astro';
-import PageHero from '@cw/core/components/blocks/PageHero.astro';
+import PageHeroBaustein from '@cw/core/components/blocks/PageHero.astro';
 ---
 <ExampleLayout
   title="PageHero"
@@ -8,12 +8,12 @@ import PageHero from '@cw/core/components/blocks/PageHero.astro';
 >
   <div class="example-section">
     <h2>Ohne CTAs (Default — Backward-Compat)</h2>
-    <PageHero heading="Über uns" subtext="Wer wir sind und wofür wir stehen." />
+    <PageHeroBaustein heading="Über uns" subtext="Wer wir sind und wofür wir stehen." />
   </div>
 
   <div class="example-section">
     <h2>Mit primary-CTA</h2>
-    <PageHero
+    <PageHeroBaustein
       heading="Verkehrswertgutachten"
       subtext="Gerichtsfest, IHK-bestellt."
       primaryLabel="Festpreis-Angebot"
@@ -23,7 +23,7 @@ import PageHero from '@cw/core/components/blocks/PageHero.astro';
 
   <div class="example-section">
     <h2>Mit primary + secondary-CTA (auf Hintergrundbild)</h2>
-    <PageHero
+    <PageHeroBaustein
       heading="Immobiliengutachter Regensburg"
       subtext="Öffentlich bestellt · IHK Regensburg · RICS · HypZert · DIAZert."
       backgroundImage="/og-default.png"
