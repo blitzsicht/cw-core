@@ -70,7 +70,7 @@ jobs:
 
       # Die Zaehlzeile ("# tests 665") muss im Log stehen. Ein gruener Haken
       # allein sagt nicht, ob ueberhaupt etwas lief.
-      - name: pnpm test (2041 Fälle erwartet, Stand 23.12.2026)
+      - name: pnpm test (2055 Fälle erwartet, Stand 23.12.2026)
         run: pnpm test
         env:
           # Fehlt segno trotzdem, wird der QR-Test rot statt übersprungen.
@@ -100,7 +100,8 @@ jobs:
   guards:
     name: checks/ laedt und zaehlt
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # 20 statt 10: Am 23.12.2026 lieferte der Ubuntu-Server die Browser-Pakete mit 250 kB/s, allein das dauerte 9 Minuten.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -120,9 +121,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
         working-directory: checks
 
-      # Seit v0.150.0 (layout-audit) waren es 17 Tests, seit dem Skip-Link-Guard (#216) 19, seit dem Formularkontrast-Guard (#213) 21, seit layout-regeln (v0.200.0) sind es 30:
-      #   mobile + tablet: mobile-audit 2 + a11y-audit 2 + formular-kontrast 1 + skip-link 1 + layout-audit 3 + layout-regeln 3 (je Positivkontrolle + 2 Routen) = 12 x 2 = 24
-      #   desktop: layout-audit 3 + layout-regeln 3 (testMatch) = 6
+      # Seit v0.150.0 (layout-audit) waren es 17 Tests, seit dem Skip-Link-Guard (#216) 19, seit dem Formularkontrast-Guard (#213) 21, seit layout-regeln (v0.200.0) 30, seit gestaltung-regeln sind es 39:
+      #   mobile + tablet: mobile-audit 2 + a11y-audit 2 + formular-kontrast 1 + skip-link 1 + layout-audit 3 + layout-regeln 3 + gestaltung-regeln 3 (je Positivkontrolle + 2 Routen) = 15 x 2 = 30
+      #   desktop: layout-audit 3 + layout-regeln 3 + gestaltung-regeln 3 (testMatch) = 9
       # Zusaetzlich geprueft: im Projekt desktop taucht KEINE andere Spec auf — sonst liefe
       # mobile-audit dort doppelt und a11y-audit mit einem Viewport, fuer den sie nie
       # kalibriert wurde.
@@ -131,7 +132,7 @@ jobs:
       # demselben Befehl, einmal ohne und einmal mit der Zeile: 25 gegen 21. Dieser Zählwert
       # ist damit auch der Wächter darüber, dass der Pixelvergleich nicht in die
       # Kundenläufe rutscht.
-      - name: Specs aufzaehlen (30 Tests erwartet — Kern-Rueckfall ohne DIST_DIR)
+      - name: Specs aufzaehlen (39 Tests erwartet — Kern-Rueckfall ohne DIST_DIR)
         working-directory: checks
         run: |
           set -euo pipefail
@@ -139,13 +140,13 @@ jobs:
           echo "$AUSGABE"
           ANZAHL=$(echo "$AUSGABE" | grep -oE 'Total: [0-9]+ test' | grep -oE '[0-9]+' || echo 0)
           echo "gezählt: $ANZAHL"
-          if [ "${ANZAHL:-0}" -ne 30 ]; then
-            echo "::error::Erwartet waren 30 Tests (mobile+tablet je 12, desktop 6), gezählt: $ANZAHL"
+          if [ "${ANZAHL:-0}" -ne 39 ]; then
+            echo "::error::Erwartet waren 39 Tests (mobile+tablet je 15, desktop 9), gezählt: $ANZAHL"
             exit 1
           fi
-          FREMD=$(echo "$AUSGABE" | grep -E '\[desktop\]' | grep -vcE 'layout-(audit|regeln).spec.ts' || true)
+          FREMD=$(echo "$AUSGABE" | grep -E '\[desktop\]' | grep -vcE '(layout-(audit|regeln)|gestaltung-regeln).spec.ts' || true)
           if [ "${FREMD:-0}" -ne 0 ]; then
-            echo "::error::Projekt desktop enthaelt $FREMD Tests ausserhalb von layout-audit und layout-regeln"
+            echo "::error::Projekt desktop enthaelt $FREMD Tests ausserhalb von layout-audit, layout-regeln und gestaltung-regeln"
             exit 1
           fi
           # Rueckfall-Guard (Review nach dem Merge von #219, Befund 3): der Zaehlwert allein sieht nicht, ob
@@ -162,7 +163,7 @@ jobs:
       # 7 „not ok“ ohne Chromium), seit #219 in keinem Job (Review nach dem Merge, Befund 4). Hier laufen sie als
       # eigener Schritt: check-slop (npx impeccable, braucht Netz), formular-kontrast und screenshot-gescrollt
       # (beide Chromium). Die Wurzel-Globs von `pnpm test` erfassen checks/ nicht.
-      - name: node:test in checks/ (check-slop, formular-kontrast, screenshot-gescrollt, badge-diff, layout-regeln)
+      - name: node:test in checks/ (check-slop, formular-kontrast, screenshot-gescrollt, badge-diff, layout-regeln, gestaltung-regeln)
         working-directory: checks
         run: |
           pnpm exec playwright install chromium --with-deps
@@ -171,6 +172,7 @@ jobs:
           pnpm test:screens
           pnpm test:badges
           pnpm test:regeln-logik
+          pnpm test:gestaltung-logik
 
   # Formulare im Browser wirklich absenden (blitzsicht-ops#900): Klick →
   # Client-Skript in ContactForm.astro → echter createContactHandler → Erfolgs-
@@ -180,7 +182,8 @@ jobs:
   e2e:
     name: e2e Formulare absenden
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # 20 statt 10: Am 23.12.2026 lieferte der Ubuntu-Server die Browser-Pakete mit 250 kB/s, allein das dauerte 9 Minuten.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 

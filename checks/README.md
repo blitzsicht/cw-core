@@ -1,6 +1,6 @@
 # checks/ — die Flotten-Guards
 
-Vier Prüfungen, die in **jedem** Customer-Repo gegen den frisch gebauten Build laufen:
+Fünf Prüfungen, die in **jedem** Customer-Repo gegen den frisch gebauten Build laufen:
 
 | Spec | Prüft | Bricht ab bei |
 |---|---|---|
@@ -8,6 +8,7 @@ Vier Prüfungen, die in **jedem** Customer-Repo gegen den frisch gebauten Build 
 | `layout-audit.spec.ts` | weiße Ränder: Vollbreiten-Element endet einseitig vor dem Rand, Karte mit ungefärbtem Rest (390/768/1440 px) | jedem Befund |
 | `a11y-audit.spec.ts` | axe-core, WCAG 2.0/2.1/2.2 A + AA | `critical`- und `serious`-Verstößen |
 | `layout-regeln.spec.ts` | Gestaltungsregeln: Text schmaler als sein Container, abweichende Abschnitts-H2, nicht gefüllte Kachelreihe, Figur ohne Abstand (390/768/1440 px) | nichts (meldend); mit `.github/layout-regeln-blocking` jedem Befund |
+| `gestaltung-regeln.spec.ts` | Karte, Kartentitel, Knopf, Abschnitt gegen die cw-core-Maße, Überfahren mit echter Maus, Breadcrumb (390/768/1440 px) | nichts (meldend); mit `.github/gestaltung-regeln-blocking` jedem Befund |
 
 ## layout-audit — was man nur sieht
 
@@ -80,6 +81,35 @@ CI-Lauf von 23 Repos zu installieren wäre Verschwendung. Hier sind es vier Pake
 `checks/` steht **nicht** in den `exports` von `cw-core/package.json`. Kundenrepos installieren
 cw-core als `dependency`; deren devDependencies löst pnpm gar nicht erst auf. Der Guard kostet
 eine Kunden-Installation also nichts.
+
+## gestaltung-regeln — sehen die Bausteine überall gleich aus? (meldend)
+
+Anlass 23.12.2026: Kundenseiten wirken uneinheitlich, obwohl sie dieselben Bausteine nutzen. Rund sieben von zehn Karten
+kamen aus cw-core, und dort brachte jeder Block eigene Maße mit.
+
+| Befundtyp | Meldet |
+|---|---|
+| `karte`, `kartentitel`, `knopf`, `abschnitt` | Maß weicht vom Token ab (`--ecke`, `--karte-innen`, `--h3-size`, `--knopf-ecke`, `--abschnitt`) |
+| `token` | ein festes Token ist auf der Site überschrieben |
+| `hover` | nicht anklickbare Karte reagiert, oder anklickbare bewegt sich bzw. zeigt nicht Rand und Schatten |
+| `ohne-breadcrumb`, `eltern-nur-anker`, `eltern-fehlt`, `unbegruendet-flach` | Seite ist im Breadcrumb falsch oder gar nicht eingeordnet |
+
+**Fehlen die Tokens** (cw-core vor 1.0), steht `NICHT GEPRÜFT` in der Meldung, und der Vergleich läuft nur gegen die häufigste
+Bauart der Seite. Eine Seite, die überall gleich falsch ist, fällt dann nicht auf. Im Modus hart bricht das den Lauf.
+
+**Ausnahmen:** `data-gestaltung="<grund>"`, `data-hover="<grund>"`, `data-knopf="chip"`. Ein leerer Grund zählt nicht.
+
+**Grenzen:** Karte heißt Kind eines Rasters oder einer Zeile, 150 bis 760 px breit, mit eigener Fläche, Rand oder Schatten.
+Eine einzelne Karte außerhalb eines Rasters sieht die Regel nicht. Je Seite werden höchstens 12 Kartenbauarten überfahren.
+
+```bash
+pnpm test:gestaltung-logik                            # Messlogik: jeder Fehler wird gemeldet, keine Ausnahme
+DIST_DIR=<kundenrepo>/dist pnpm test:gestaltung       # gegen einen Build
+node flotte-gestaltung.mjs --registry --out <ordner>  # Bestand aller Live-Seiten; Ausgabe nennt Kunden, nicht hier ablegen
+```
+
+In cw-core selbst liest `scripts/gestaltung-bausteine.mjs` (in `pnpm test`) jeden Block. `scripts/gestaltung-bestand.json`
+hält die heutigen eigenen Maße fest: Neue sind rot, entfernte werden mit `--senken` nachgezogen. Ziel ist eine leere Liste.
 
 ## layout-regeln — Gestaltung, die man nur sieht (meldend)
 

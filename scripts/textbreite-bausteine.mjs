@@ -26,6 +26,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { istDirektAufruf } from './lib/direkt-aufruf.mjs';
+import { deklarationen, ohneVar } from './lib/css-deklarationen.mjs';
 
 const WURZEL = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -62,21 +63,6 @@ export const AUSNAHMEN = [
 
 const FESTE_LAENGE = /\d(?:rem|em|ch|px|ex|vw)\b/;
 
-/** Wert ohne `var(…)` (samt verschachtelter Fallbacks). @param {string} wert */
-function ohneVar(wert) {
-  let aus = '';
-  for (let i = 0; i < wert.length; i++) {
-    if (wert.startsWith('var(', i)) {
-      let tiefe = 0;
-      for (; i < wert.length; i++) {
-        if (wert[i] === '(') tiefe++;
-        else if (wert[i] === ')' && --tiefe === 0) break;
-      }
-    } else aus += wert[i];
-  }
-  return aus;
-}
-
 /** Ist das eine feste Breitengrenze? @param {string} wert */
 export function istFesteGrenze(wert) {
   const w = wert.replace(/!important/, '').trim();
@@ -87,38 +73,11 @@ export function istFesteGrenze(wert) {
 
 /**
  * Alle `max-width`-Deklarationen eines CSS-Textes mit Selektor (bei @media mit vorangestellter Abfrage).
- * Kein vollständiger Parser: Kommentare raus, Klammern zählen. Reicht für Astro-<style>-Blöcke.
  * @param {string} css
  * @returns {Array<{ selektor: string, wert: string }>}
  */
 export function maxWidthDeklarationen(css) {
-  const text = css.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
-  /** @type {string[]} */
-  const stapel = [];
-  /** @type {Array<{ selektor: string, wert: string }>} */
-  const aus = [];
-  let start = 0;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (c === '{') {
-      stapel.push(text.slice(start, i).trim().replace(/\s+/g, ' '));
-      start = i + 1;
-    } else if (c === '}') {
-      dekl(text.slice(start, i));
-      stapel.pop();
-      start = i + 1;
-    } else if (c === ';') {
-      dekl(text.slice(start, i));
-      start = i + 1;
-    }
-  }
-  /** @param {string} stueck */
-  function dekl(stueck) {
-    const m = /^\s*max-width\s*:\s*([\s\S]+?)\s*$/.exec(stueck);
-    if (!m || stapel.length === 0) return;
-    aus.push({ selektor: stapel.join(' '), wert: m[1].replace(/\s+/g, ' ') });
-  }
-  return aus;
+  return deklarationen(css).filter((d) => d.eigenschaft === 'max-width').map(({ selektor, wert }) => ({ selektor, wert }));
 }
 
 /**

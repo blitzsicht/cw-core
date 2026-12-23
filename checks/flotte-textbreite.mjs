@@ -148,7 +148,7 @@ function args(argv) {
 }
 
 /** Sites aus der Registry (live), Version aus package.json auf origin. */
-function registrySites() {
+export function registrySites() {
   const pfad = process.env.CW_REGISTRY || resolve(import.meta.dirname, '..', '..', 'customer-websites', 'customer-registry.json');
   const alt = '/Volumes/SiluriWork/NAS-Spiegel/MEDIEN/CODE/CLAUDE/customer-websites/customer-registry.json';
   const kunden = JSON.parse(readFileSync(existsSync(pfad) ? pfad : alt, 'utf8')).customers;
@@ -170,7 +170,7 @@ function registrySites() {
 }
 
 /** @param {string} basis @param {number} max */
-async function seiten(basis, max) {
+export async function seiten(basis, max) {
   const hole = async (/** @type {string} */ u) => {
     try { const r = await fetch(u, { signal: AbortSignal.timeout(25000) }); return r.ok ? await r.text() : ''; } catch { return ''; }
   };

@@ -260,10 +260,19 @@ jobs:
             REGELN=meldend
           fi
           echo "Layout-Regeln-Modus: $REGELN"
+          # Haertegrad der Gestaltungsregeln (Karte, Knopf, Kartentitel, Abschnitt, Ueberfahren, Breadcrumb).
+          # Eigener Schalter: Wer Layout-Regeln schon hart hat, waere sonst am Einfuehrungstag rot.
+          if [ -f "$GITHUB_WORKSPACE/site/.github/gestaltung-regeln-blocking" ]; then
+            GESTALTUNG=hart
+          else
+            GESTALTUNG=meldend
+          fi
+          echo "Gestaltungsregeln-Modus: $GESTALTUNG"
           echo "dir=$ROOT"      >> "$GITHUB_OUTPUT"
           echo "seiten=$SEITEN" >> "$GITHUB_OUTPUT"
           echo "a11y=$A11Y"     >> "$GITHUB_OUTPUT"
           echo "regeln=$REGELN" >> "$GITHUB_OUTPUT"
+          echo "gestaltung=$GESTALTUNG" >> "$GITHUB_OUTPUT"
 
       - name: Guard-Abhängigkeiten installieren
         run: pnpm install --frozen-lockfile
@@ -308,6 +317,17 @@ jobs:
           DIST_DIR='${{ steps.webroot.outputs.dir }}' \
           LAYOUT_REGELN='${{ steps.webroot.outputs.regeln }}' \
           pnpm exec playwright test layout-regeln.spec.ts \
+            --project=mobile --project=tablet --project=desktop
+        working-directory: cw-core/checks
+
+      # Meldend, bis .github/gestaltung-regeln-blocking im Kundenrepo liegt. Karte, Kartentitel, Knopf und Abschnitt
+      # gegen die cw-core-Masse, Ueberfahren mit echter Maus, Breadcrumb. Fehlen die Tokens (cw-core vor 1.0), steht
+      # NICHT GEPRÜFT in der Meldung. Die Positivkontrolle ist immer hart.
+      - name: Gestaltungsregeln
+        run: |
+          DIST_DIR='${{ steps.webroot.outputs.dir }}' \
+          GESTALTUNG_REGELN='${{ steps.webroot.outputs.gestaltung }}' \
+          pnpm exec playwright test gestaltung-regeln.spec.ts \
             --project=mobile --project=tablet --project=desktop
         working-directory: cw-core/checks
 
