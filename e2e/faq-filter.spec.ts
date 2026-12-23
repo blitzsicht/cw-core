@@ -71,12 +71,14 @@ test('Gegenprobe: ohne Übergang misst dieselbe Messung 0 Zwischenstufen', async
 
 test('Echte Dauer: 0,25 s, auch auf Seiten ohne tokens-base.css', async ({ page }) => {
   await page.goto('/faq/');
+  // Seit 1.0 laden alle Beispielseiten tokens-base.css. `initial` nimmt den Token weg, wie auf einer Seite ohne die Datei.
+  await page.addStyleTag({ content: '*, ::details-content { --motion-duration-fast: initial !important; }' });
   for (const { erste } of AUFKLAPPER) {
     const stil = await page.locator(erste).evaluate((d) => {
       const s = getComputedStyle(d, '::details-content');
       return { token: getComputedStyle(d).getPropertyValue('--motion-duration-fast'), dauer: s.transitionDuration, was: s.transitionProperty };
     });
-    expect(stil.token, 'Die Beispielseite lädt den Token, der Rückfallwert bleibt ungeprüft').toBe('');
+    expect(stil.token, 'Der Token ist noch da, der Rückfallwert bleibt ungeprüft').toBe('');
     expect(stil.was).toContain('grid-template-rows');
     expect(stil.dauer.split(',')[0].trim()).toBe('0.25s');
   }
