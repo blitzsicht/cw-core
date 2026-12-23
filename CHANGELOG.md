@@ -22,6 +22,16 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 
 ---
 
+## v0.206.1 (2026-12-23)
+
+**Fix:** Die Rettungskopie an Telegram kommt vollständig an, und eine Anfrage kann den Bot nicht fluten (Review von #333)
+
+- **Keine Flut**: Name, E-Mail, Firma und Studio zählen in der Meldung höchstens 500 Zeichen, die Rettungskopie hat
+  höchstens 20 Teile. Vorher löste ein Name mit 4 MB rund 2000 gleichzeitige Meldungen aus.
+- **429**: Die Wartezeit kommt aus `retry_after` statt fest 400 ms, und die Teile gehen nacheinander raus. Passt die
+  Wartezeit nicht in die 5 s, entfällt der zweite Versuch.
+- **Spamverdacht**: Die Telegram-Meldung trägt denselben Vermerk wie der Mail-Betreff, auch bei `leadSink: 'minimal'`.
+
 ## v0.206.0 (2026-12-23)
 
 - [kunde] Anfragen mit mehreren Links oder auffälligen Wörtern gehen nicht mehr verloren, sondern kommen mit dem Hinweis „Spamverdacht“ im Betreff an.

@@ -1,7 +1,7 @@
 ---
 /**
  * Beispiel- und Testseite für das weiche Aufklappen (`src/styles/aufklappen.css`).
- * `e2e/faq-filter.spec.ts` misst hier in Chromium und WebKit. Den Rückfallwert der
+ * `e2e/faq-filter.spec.ts` misst hier in Chromium, WebKit und Firefox. Den Rückfallwert der
  * Dauer prüft der Test, indem er den Token aus `tokens-base.css` wegnimmt.
  */
 import ExampleLayout from '../layouts/ExampleLayout.astro';
@@ -13,7 +13,7 @@ const lang =
 ---
 <ExampleLayout
   title="FAQ"
-  description="Akkordeon mit weichem Aufklappen in Chrome, Safari und Firefox. Es ist immer höchstens eine Antwort offen."
+  description="Akkordeon mit weichem Aufklappen in Chrome, Safari und Firefox. Oben ist höchstens eine Antwort offen, unten dürfen es mehrere sein."
 >
   <div id="faq-einfach">
     <FAQ

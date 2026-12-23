@@ -44,7 +44,7 @@ const AUFKLAPPER = [
 ];
 
 for (const { name, erste, antwort } of AUFKLAPPER) {
-  test(`${name}: Antwort klappt weich auf, ganz auf und wieder ganz zu`, async ({ page }) => {
+  test(`${name}: Antwort klappt weich auf, ganz auf und wieder ganz zu`, async ({ page, browserName }) => {
     await page.goto('/faq/');
     await page.addStyleTag({ content: LANGSAM });
     const auf = await hoehenNachKlick(page, erste, 1500);
@@ -55,6 +55,10 @@ for (const { name, erste, antwort } of AUFKLAPPER) {
 
     const zu = await hoehenNachKlick(page, erste, 1500);
     expect(zu.ende, 'nach dem Zuklappen bleibt ein Rest stehen').toBe(auf.start);
+    // Safari klappt sofort zu (aufklappen.css). Ohne diese Zeile bliebe der Test grün, wenn es alle tun.
+    if (browserName !== 'webkit') {
+      expect(zu.stufen, `Zwischenstufen beim Schließen, ${zu.bilder} Bilder aufgezeichnet`).toBeGreaterThanOrEqual(3);
+    }
   });
 }
 

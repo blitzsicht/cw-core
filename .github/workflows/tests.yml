@@ -70,7 +70,7 @@ jobs:
 
       # Die Zaehlzeile ("# tests 665") muss im Log stehen. Ein gruener Haken
       # allein sagt nicht, ob ueberhaupt etwas lief.
-      - name: pnpm test (2072 Fälle erwartet, Stand 23.12.2026)
+      - name: pnpm test (2076 Fälle erwartet, Stand 23.12.2026)
         run: pnpm test
         env:
           # Fehlt segno trotzdem, wird der QR-Test rot statt übersprungen.
@@ -100,7 +100,8 @@ jobs:
   guards:
     name: checks/ laedt und zaehlt
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # 20 statt 10: Am 23.12.2026 lieferte der Ubuntu-Server die Browser-Pakete mit 250 kB/s, allein das dauerte 9 Minuten.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -181,7 +182,8 @@ jobs:
   e2e:
     name: e2e Formulare absenden
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # 20 statt 10: Am 23.12.2026 lieferte der Ubuntu-Server die Browser-Pakete mit 250 kB/s, allein das dauerte 9 Minuten.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 

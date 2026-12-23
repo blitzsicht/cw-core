@@ -429,7 +429,7 @@ export function createContactHandler(config) {
     const paket = lead.paket;
     return emitLead(
       { project: lead.project, fromName: lead.fromName, email: '', kind: lead.kind, subject, ...(paket ? { paket } : {}) },
-      { origin: ctx.origin, ...(ctx.deliveryError ? { deliveryError: ctx.deliveryError } : {}), minimal: true },
+      { origin: ctx.origin, ...(ctx.verdacht ? { verdacht: true } : {}), ...(ctx.deliveryError ? { deliveryError: ctx.deliveryError } : {}), minimal: true },
     );
   };
 
@@ -724,6 +724,7 @@ export function createContactHandler(config) {
       ip,
       ua: typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : undefined,
       origin: sourceUrl,
+      ...(verdacht ? { verdacht: true } : {}),
     };
 
     // Rückruf ohne Opt-in (s. o.): kein Versand, aber Alarm mit dem Lead statt stillem Verlust.
