@@ -469,3 +469,48 @@ test('Briefing: gleicher Vorgang, gleiche Schlüssel; unerwarteter Fehler wird g
   const kaputt = await lauf({ handler: briefing(), body: { ...BRIEF, email: /** @type {any} */ (7) } });
   assert.deepEqual([kaputt.status, kaputt.glitchtip.length], [500, 1]);
 });
+
+test('Rettungsmeldung: ein riesiger Name flutet Telegram nicht, die Kontaktdaten kommen trotzdem an', async () => {
+  const body = { formType: 'rueckruf', email: '', telefon: '0941 123456', name: 'x'.repeat(4_000_000) };
+  const r = await lauf({ body });
+  assert.equal(r.status, 400);
+  assert.equal(r.telegram.length, 1);
+  assert.match(r.telegram[0].text, /0941 123456/);
+  // Viele Zusatzfelder: höchstens 20 Teile, und der Schnitt ist sichtbar.
+  const felder = Array.from({ length: 30 }, (_, i) => `f${i}`);
+  const viel = await lauf({ config: { extraFields: felder }, resend: () => antwort(422), body: Object.fromEntries(felder.map((f) => [f, 'y'.repeat(2000)])) });
+  assert.equal(viel.telegram.length, 20);
+  assert.match(viel.telegram[19].text, /gekürzt$/);
+});
+
+test('Rettungsmeldung in Teilen: nacheinander, nie zwei zugleich', async () => {
+  let offen = 0; let zugleich = 0;
+  const telegram = /** @type {any} */ (async () => {
+    offen += 1; zugleich = Math.max(zugleich, offen);
+    await new Promise((f) => { setTimeout(f, 5); });
+    offen -= 1; return antwort(200);
+  });
+  const r = await lauf({ resend: () => antwort(422), telegram, body: { message: 'z'.repeat(9000) } });
+  assert.ok(r.telegram.length > 3);
+  assert.equal(zugleich, 1);
+});
+
+test('429: Telegram nennt die Wartezeit → so lange warten, oder gar nicht, wenn sie zu lang ist', async () => {
+  const gebremst = (/** @type {number} */ s) => antwort(429, { parameters: { retry_after: s } });
+  /** @type {number[]} */
+  const zeiten = [];
+  const r = await lauf({ telegram: (n) => { zeiten.push(Date.now()); return n === 1 ? gebremst(1) : antwort(200); } });
+  assert.equal(r.telegram.length, 2);
+  assert.ok(zeiten[1] - zeiten[0] >= 990, `${zeiten[1] - zeiten[0]} ms`);
+  const start = Date.now();
+  assert.equal((await lauf({ telegram: () => gebremst(30) })).telegram.length, 1);
+  assert.ok(Date.now() - start < 1_000);
+});
+
+test('Spamverdacht steht auch in der Telegram-Meldung, in beiden Modi und bei Mailausfall', async () => {
+  const body = { message: 'https://a.example https://b.example' };
+  for (const config of [{}, { leadSink: 'minimal' }]) for (const resend of [() => antwort(200), () => antwort(422)]) {
+    assert.match((await lauf({ config, resend, body })).telegram[0].text, /Spamverdacht/);
+    assert.doesNotMatch((await lauf({ config, resend })).telegram[0].text, /Spamverdacht/);
+  }
+});
