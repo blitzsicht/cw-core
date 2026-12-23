@@ -35,6 +35,7 @@ export const SOLL_TOKENS = [
   { name: '--h3-size', wert: '1.125rem', fest: true },
   { name: '--karte-innen', wert: '1.5rem', fest: true },
   { name: '--abschnitt', wert: 'clamp(3rem, 2.125rem + 3.6vw, 5rem)', fest: true },
+  { name: '--kopf-abstand', wert: '2.5rem', fest: true },
   { name: '--ecke', wert: '0.75rem', fest: false },
   { name: '--knopf-ecke', wert: '0.5rem', fest: false },
 ];
@@ -100,7 +101,8 @@ export function gestaltungsRegeln(soll) {
     for (let e of kinder) {
       // Eine Hülle ohne eigene Gestalt (li, div) zählt nicht, die Karte steckt darin.
       if (e.matches('li, div') && e.children.length === 1 && !px(cs(e).borderTopWidth) && cs(e).backgroundColor === 'rgba(0, 0, 0, 0)' && cs(e).boxShadow === 'none') e = e.children[0];
-      if (e.matches('button, input, select, textarea, img, picture, form, fieldset, label')) continue;
+      // Aufklappzeilen (details) sind eine Liste, keine Karten.
+      if (e.matches('button, input, select, textarea, img, picture, form, fieldset, label, details')) continue;
       const r = e.getBoundingClientRect();
       if (r.width < 150 || r.width > 760 || r.height < 90 || !e.querySelector('h2, h3, h4, strong, p')) continue;
       const s = cs(e);
@@ -169,6 +171,8 @@ export function gestaltungsRegeln(soll) {
   // ── Abschnitte: Abstand oben und unten ist eine Stufe der Skala ──
   for (const e of main.querySelectorAll('section')) {
     if (!sichtbar(e) || ausgenommen(e) || e.parentElement?.closest('section') || e.matches('[class*="hero" i]')) continue;
+    // Eine gerundete section ist ein Kasten im Abschnitt, kein Abschnitt.
+    if (karten.has(e) || ['border-top-left-radius', 'border-bottom-right-radius'].some((x) => px(cs(e).getPropertyValue(x)) > 0)) continue;
     const oben = px(cs(e).paddingTop);
     const unten = px(cs(e).paddingBottom);
     const stufen = mitToken ? [0, t['--abschnitt'] / 2, t['--abschnitt']] : [];
@@ -330,6 +334,8 @@ export const HEIL = seite(TOKENS, `${GUT}
   <section><div class="raster">${karte('div', 'data-gestaltung="paket" style="border-radius:30px"')}${karte('div')}</div>
     <button class="knopf" data-knopf="chip" style="padding:4px 8px">Filter</button></section>
   <section><div class="raster"><aside style="min-height:100px;border-left:4px solid #c00;border-radius:0 8px 8px 0;padding:16px;background:#eee"><p>Kurz gesagt</p></aside><p>Text</p></div></section>
+  <article><section style="padding:20px;border-radius:0 8px 8px 0;background:#eee"><p>Kasten als section</p></section></article>
+  <div class="raster">${'<details open style="border:1px solid #ccc;border-radius:12px;padding:0 16px"><summary>Frage</summary><p style="min-height:80px">Antwort</p></details>'.repeat(2)}</div>
   <section><div class="raster"><div class="karte" style="padding:0"><div style="height:60px;background:#ddd"></div><div style="padding:24px"><h3>Bildkarte</h3></div></div>${karte('div')}</div></section>`);
 
 /** Je Regel genau ein Fehler auf der sonst heilen Seite. Der Schlüssel ist der Befundtyp, den der Wächter melden MUSS. */
