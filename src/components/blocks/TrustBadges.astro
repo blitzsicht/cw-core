@@ -22,6 +22,7 @@
  *   />
  *   <TrustBadges variant="bar" badges={[{ label: '30 Jahre Erfahrung' }, { label: 'ö.b.u.v.' }]} />
  */
+import { ueberschrift } from '../../utils/ueberschrift.js';
 export interface TrustBadge {
   /** Short label, e.g. "RICS". Required. */
   label: string;
@@ -62,7 +63,7 @@ const {
 {badges.length > 0 && (
 <section class:list={['trust-badges-section', `is-${variant}`, background === 'surface' && 'is-surface']}>
   <div class="container">
-    {heading && <h2 class="trust-badges-heading">{heading}</h2>}
+    {heading && <h2 class="trust-badges-heading" set:html={ueberschrift(heading)} />}
 
     {bannerSrc && (
       <div class="trust-banner">
@@ -84,18 +85,18 @@ const {
 )}
 
 <style>
-  .trust-badges-section { padding: var(--section-padding, 4rem) 0; background: #fff; }
+  .trust-badges-section { padding: var(--abschnitt) 0; background: #fff; }
   .trust-badges-section.is-surface { background: var(--color-surface, #f8fafc); }
   .container { max-width: var(--container-max, 72rem); margin: 0 auto; padding: 0 1.5rem; }
   .trust-badges-heading {
     text-align: center;
     font-family: var(--font-heading, inherit);
     color: var(--color-primary);
-    font-size: var(--h2-size, 2rem);
-    margin: 0 0 1.5rem;
+    font-size: var(--h2-size);
+    margin: 0 0 var(--kopf-abstand);
   }
   .trust-banner { max-width: 48rem; margin: 0 auto 2.5rem; text-align: center; }
-  .trust-banner img { width: 100%; max-width: 48rem; border-radius: 0.5rem; }
+  .trust-banner img { width: 100%; max-width: 48rem; border-radius: var(--ecke); }
 
   /* variant 'cards' */
   .badge-row {
@@ -105,13 +106,13 @@ const {
   }
   .badge-row .badge {
     text-align: center;
-    padding: 1.5rem;
+    padding: var(--karte-innen);
     border: 1px solid #e5e7eb;
-    border-radius: 0.75rem;
+    border-radius: var(--ecke);
     background: var(--color-surface, #f8fafc);
   }
   .is-surface .badge-row .badge { background: #fff; }
-  .badge-row .badge strong { display: block; color: var(--color-primary); font-size: 1.25rem; margin-bottom: 0.5rem; }
+  .badge-row .badge strong { display: block; color: var(--color-primary); font-size: var(--h3-size); margin-bottom: 0.5rem; }
   .badge-row .badge span { color: var(--color-muted, #4b5563); font-size: 0.875rem; }
 
   /* variant 'bar' */

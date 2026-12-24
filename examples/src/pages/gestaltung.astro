@@ -1,0 +1,65 @@
+---
+/** Jede Variante aus docs/gestaltung.md auf einer Seite. Der Wächter gestaltung-regeln misst sie im Browser. */
+import BaseLayout from '@cw/core/layouts/BaseLayout.astro';
+import Karte from '@cw/core/components/primitives/Karte.astro';
+import Knopf from '@cw/core/components/primitives/Knopf.astro';
+import KartenRaster from '@cw/core/components/primitives/KartenRaster.astro';
+import Breadcrumbs from '@cw/core/components/blocks/Breadcrumbs.astro';
+import LinkGrid from '@cw/core/components/blocks/LinkGrid.astro';
+import BentoGrid from '@cw/core/components/blocks/BentoGrid.astro';
+import USPSection from '@cw/core/components/blocks/USPSection.astro';
+import TeamGrid from '@cw/core/components/blocks/TeamGrid.astro';
+import FAQ from '@cw/core/components/blocks/FAQ.astro';
+import CTABlock from '@cw/core/components/blocks/CTABlock.astro';
+import { pfadFuer } from '@cw/core/utils/seitenpfad';
+
+const seitenbaum = { '/gestaltung': { titel: 'Gestaltung', eigenstaendig: 'Musterseite' } };
+const wege = ['Beratung', 'Angebot', 'Umsetzung', 'Übergabe', 'Betreuung'].map((title) => ({ title, description: 'Kurzer Text zur Karte.', href: '/' }));
+---
+<BaseLayout
+  title="Gestaltung"
+  description="Karte, Knopf, Abschnitt und Überfahren in jeder Variante."
+  siteName="cw-core Examples"
+  siteUrl="https://example.com"
+  defaultTitle="cw-core Examples"
+  defaultDescription="Musterseite zu docs/gestaltung.md"
+  defaultOgImage="/og.png"
+>
+<main id="inhalt" tabindex="-1">
+<div class="container"><h1>Gestaltung</h1></div>
+  <Breadcrumbs variant="bar" {...pfadFuer('/gestaltung', seitenbaum)} siteUrl="https://example.com" />
+
+  <section class="cw-abschnitt">
+    <div class="container">
+      <h2 class="section-heading">Karten</h2>
+      <KartenRaster anzahl={5}>
+        <Karte><h3>Ruhig</h3><p>Kasten ohne Reaktion.</p></Karte>
+        <Karte href="/"><h3>Link</h3><p>Die ganze Fläche ist anklickbar.</p></Karte>
+        <Karte variante="bild"><div slot="bild" style="height:100%;background:var(--color-surface)"></div><h3>Bild</h3><p>Bild randlos oben.</p></Karte>
+        <Karte betont><h3>Betont</h3><p>Für das empfohlene Paket.</p></Karte>
+        <Karte variante="linie"><h3>Linie</h3><p>Ohne Kasten.</p></Karte>
+      </KartenRaster>
+    </div>
+  </section>
+
+  <section class="cw-abschnitt cw-abschnitt--eng">
+    <div class="container">
+      <h2 class="section-heading">Knöpfe</h2>
+      <h3 class="cw-h3-abschnitt">Auf hellem Grund</h3>
+      <p>
+        <Knopf href="/">Anfragen</Knopf>
+        <Knopf variante="sekundaer">Mehr erfahren</Knopf>
+        <Knopf variante="chip" aria-pressed="true">Filter</Knopf>
+      </p>
+      <div style="background:var(--color-primary);padding:1.5rem"><Knopf href="/">Anfragen</Knopf> <Knopf variante="sekundaer" aufDunkel href="/">Anrufen</Knopf></div>
+    </div>
+  </section>
+
+  <LinkGrid heading="Wege mit <b>fünf</b> Karten" items={wege} />
+  <BentoGrid heading="Kacheln" columns={3} items={[{ title: 'Mit Link', description: 'Reagiert.', href: '/' }, { title: 'Ohne Link', description: 'Reagiert nicht.' }, { title: 'Akzent', description: 'Fläche in Akzentfarbe.', accent: true }]} />
+  <USPSection heading="Gründe" items={wege.slice(0, 3).map(({ title, description }) => ({ title, description }))} />
+  <TeamGrid heading="Team" members={[{ name: 'Muster Person', role: 'Beratung' }, { name: 'Zweite Person', role: 'Werkstatt' }]} />
+  <FAQ heading="Fragen" items={[{ q: 'Wie lange dauert es?', a: 'Zwei Wochen.' }]} />
+  <CTABlock headline="Bereit?" sub="Schreiben Sie uns." />
+</main>
+</BaseLayout>

@@ -140,7 +140,7 @@ const { groups, switcher = groups.length >= 2, footnotes = [], footnoteLink, ari
   .pricelist {
     max-width: 72rem;
     margin: 0 auto;
-    padding: 0 1.5rem 4rem;
+    padding: 0 1.5rem var(--abschnitt);
   }
 
   .pl-switch {
@@ -179,7 +179,7 @@ const { groups, switcher = groups.length >= 2, footnotes = [], footnoteLink, ari
     scroll-margin-top: 9rem;
   }
   .pl-group-head {
-    margin: 0 0 2rem;
+    margin: 0 0 var(--kopf-abstand);
     text-align: center;
   }
   .pl-eyebrow {
@@ -212,9 +212,9 @@ const { groups, switcher = groups.length >= 2, footnotes = [], footnoteLink, ari
   .pl-card {
     --pl-col-w: 6.5rem;
     background: var(--color-surface, #f7f5f4);
-    border-radius: 1rem;
-    padding: 1.25rem 1.125rem 1rem;
-    border-top: 3px solid var(--color-accent);
+    border-radius: var(--ecke);
+    padding: var(--karte-innen);
+    border: 1px solid var(--linie);
   }
   .pl-card-head {
     display: flex;
@@ -226,7 +226,7 @@ const { groups, switcher = groups.length >= 2, footnotes = [], footnoteLink, ari
   .pl-card-head h3 {
     margin: 0;
     font-family: var(--font-heading, inherit);
-    font-size: 1.375rem;
+    font-size: var(--h3-size);
   }
   .pl-colhead {
     display: none;
@@ -314,7 +314,7 @@ const { groups, switcher = groups.length >= 2, footnotes = [], footnoteLink, ari
     max-width: var(--text-max, none);
     margin: 0 auto;
     padding: 1.5rem 1.75rem;
-    border-radius: 1rem;
+    border-radius: var(--ecke);
     background: var(--color-primary);
     color: #fff;
     font-size: 0.9375rem;
@@ -333,7 +333,6 @@ const { groups, switcher = groups.length >= 2, footnotes = [], footnoteLink, ari
 
   @media (min-width: 40.0625rem) {
     .pl-card {
-      padding: 1.75rem 1.75rem 1.25rem;
     }
     .pl-colhead {
       display: grid;

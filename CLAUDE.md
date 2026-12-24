@@ -62,6 +62,7 @@ Vollständige Konvention: `docs/brand-name-convention.md`.
 ## Häufige Gotchas
 - Bei Update: alle Live-Sites der Registry kurz `pnpm build` testen, sonst Drift (Liste: `get_live_customers` in `customer-websites/scripts/lib/active-customers.sh`, nie eine feste Zahl)
 - **Containerbreite (Operator 10.12.2026):** Text im `.container` läuft über dessen volle Inhaltsbreite. Kein Baustein setzt `max-width: 42rem`/`60ch` an Text, sondern `var(--text-max, none)`; bewusst schmal nur mit `data-zeilenlaenge="<grund>"`. Wächter: `scripts/textbreite-bausteine.mjs` (in `pnpm test`), Layout-Regel `textbreite`. Inventar: `docs/containerbreite.md`
+- **Gestaltung (Operator 23.12.2026):** Karte, Knopf, Kartentitel, Abschnitt und Überfahren nur aus `src/styles/gestaltung.css` (`--karte-innen`, `--ecke`, `--knopf-*`, `--h3-size`, `--abschnitt`). Neue Karten und Knöpfe mit `Karte`, `Knopf`, `KartenRaster` aus `src/components/primitives/`. Nur Anklickbares reagiert beim Überfahren, nichts bewegt sich. Wächter: `scripts/gestaltung-bausteine.mjs`. Regel: `docs/gestaltung.md`
 - Tailwind v4 ist breaking gegenüber v3 — keine v3-Klassen verwenden
 - DSGVO: keine Google Fonts, keine externen Trackers in Default-Layouts
 - **CSP: niemals `'self'` allein in `style-src{,-elem}` oder `script-src{,-elem}` — explicit-domain `https://<domain>` daneben setzen** (siehe `docs/CSP-rationale.md`, Bisection 2026-05-12 auf digital-direkt.com)

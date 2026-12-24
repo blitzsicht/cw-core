@@ -125,7 +125,7 @@ const schema = articleSchema(schemaInput);
 <style>
   .behind-the-job {
     background: linear-gradient(to bottom right, var(--color-surface, #f8fafc), #ffffff);
-    border-radius: 10px;
+    border-radius: var(--ecke);
     padding: 2rem 2.25rem;
     border: 1px solid var(--color-border, #e2e8f0);
     margin: 1.5rem 0;
@@ -138,7 +138,7 @@ const schema = articleSchema(schemaInput);
   .btj-title {
     font-size: clamp(1.25rem, 2.5vw, 1.625rem);
     font-weight: 700;
-    color: var(--color-primary, #1D1E3B);
+    color: var(--color-primary);
     margin: 0 0 0.5rem;
     line-height: 1.25;
   }
@@ -157,15 +157,15 @@ const schema = articleSchema(schemaInput);
   .btj-section-result {
     padding: 1rem 1.25rem;
     background: var(--color-surface-emph, #fef3c7);
-    border-left: 4px solid var(--color-accent, #EF7612);
-    border-radius: 0 6px 6px 0;
+    border-left: 4px solid var(--color-accent);
+    border-radius: 0 var(--ecke) var(--ecke) 0;
   }
   .btj-label {
     font-size: 0.8125rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: var(--color-accent, #EF7612);
+    color: var(--color-accent);
     margin: 0 0 0.625rem;
   }
   .btj-list {
@@ -183,7 +183,7 @@ const schema = articleSchema(schemaInput);
     content: "•";
     position: absolute;
     left: -1rem;
-    color: var(--color-accent, #EF7612);
+    color: var(--color-accent);
     font-weight: 700;
   }
   .btj-section-mistakes .btj-list li::before {

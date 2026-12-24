@@ -16,6 +16,7 @@
  *     ]}
  *   />
  */
+import { ueberschrift } from '../../utils/ueberschrift.js';
 export interface ServiceItem {
   /** SVG-Pfad zum Icon (z.B. /icons/dark/gluehbirne.svg). */
   iconSvg: string;
@@ -40,7 +41,7 @@ const { heading = 'Unser Service', italic = true, background = 'accent', items }
 {items.length > 0 && (
   <section class:list={['service-trio', `bg-${background}`]}>
     <div class="container">
-      <h2 class:list={[italic && 'italic']}>{heading}</h2>
+      <h2 class:list={[italic && 'italic']} set:html={ueberschrift(heading)} />
       <div class="service-grid">
         {items.map((s) => (
           <div class="service-card">
@@ -57,7 +58,7 @@ const { heading = 'Unser Service', italic = true, background = 'accent', items }
 
 <style>
   .service-trio {
-    padding: 5rem 0;
+    padding: var(--abschnitt) 0;
   }
   .service-trio.bg-accent {
     background: var(--color-accent);
@@ -69,8 +70,8 @@ const { heading = 'Unser Service', italic = true, background = 'accent', items }
   }
 
   .service-trio h2 {
-    font-size: var(--h2-size, clamp(1.5rem, 3vw, 2.25rem));
-    margin: 0 0 3rem;
+    font-size: var(--h2-size);
+    margin: 0 0 var(--kopf-abstand);
     color: var(--color-primary);
     font-weight: 700;
   }
@@ -112,7 +113,7 @@ const { heading = 'Unser Service', italic = true, background = 'accent', items }
   }
 
   .service-card h3 {
-    font-size: 1.0625rem;
+    font-size: var(--h3-size);
     font-weight: 600;
     color: var(--color-primary);
     margin: 0;
@@ -122,6 +123,5 @@ const { heading = 'Unser Service', italic = true, background = 'accent', items }
   /* stylelint-disable-next-line plugin/no-max-width-media -- Legacy Desktop-First */
   @media (max-width: 640px) {
     .service-grid { grid-template-columns: 1fr; }
-    .service-trio { padding: 3rem 0; }
   }
 </style>

@@ -5,6 +5,7 @@
  * Renders a centered 404 message with back-to-home CTA.
  * Wrap in LandingPage (with header/footer) or BaseLayout.
  */
+import { ueberschrift } from '../../utils/ueberschrift.js';
 interface Props {
   heading?: string;
   subtext?: string;
@@ -21,7 +22,7 @@ const {
 ---
 <main class="not-found">
   <h1 class="not-found-code">404</h1>
-  <h2 class="not-found-heading">{heading}</h2>
+  <h2 class="not-found-heading" set:html={ueberschrift(heading)} />
   <p class="not-found-text">{subtext}</p>
   <a href={ctaHref} class="not-found-cta">{ctaLabel}</a>
 </main>
@@ -49,17 +50,21 @@ const {
     margin-bottom: 2rem;
   }
   .not-found-cta {
-    display: inline-block;
+    display: inline-flex;
     background: var(--color-accent);
     color: var(--color-accent-btn-text, white);
-    font-weight: 500;
-    padding: 0.75rem 1.5rem;
-    border-radius: 0.5rem;
+    font-weight: 700;
+    padding: var(--knopf-innen);
+    border-radius: var(--knopf-ecke);
     text-decoration: none;
     transition: background 0.2s;
+    font-size: var(--knopf-schrift);
+    min-height: var(--knopf-hoehe);
+    align-items: center;
+    justify-content: center;
   }
   .not-found-cta:hover {
-    background: var(--color-accent-hover, var(--color-accent));
+    background: var(--color-accent-hover, color-mix(in srgb, var(--color-accent), #000 18%));
   }
 </style>
 

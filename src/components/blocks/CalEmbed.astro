@@ -242,7 +242,7 @@ const {
 
 <style>
   .cal-embed {
-    border-radius: 1rem;
+    border-radius: var(--ecke);
     overflow: hidden;
     transition: min-height 0.3s ease-out;
   }
@@ -256,28 +256,27 @@ const {
     gap: 0.75rem;
     background: var(--color-surface, #f9fafb);
     border: 2px dashed #e5e7eb;
-    border-radius: 1rem;
+    border-radius: var(--ecke);
   }
 
   .cal-trigger {
     display: inline-flex;
     align-items: center;
     gap: 0.625rem;
-    background: var(--color-primary, #1d1e3b);
+    background: var(--color-primary);
     color: white;
     border: none;
-    border-radius: 100px;
-    padding: 0.875rem 2rem;
-    font-size: 1rem;
+    border-radius: var(--knopf-ecke);
+    padding: var(--knopf-innen);
+    font-size: var(--knopf-schrift);
     font-weight: 700;
     cursor: pointer;
     transition: background 0.2s, transform 0.15s;
-    min-height: 52px;
+    min-height: var(--knopf-hoehe);
   }
 
   .cal-trigger:hover {
     background: var(--color-hero-gradient-end, color-mix(in srgb, var(--color-primary), #000 35%));
-    transform: translateY(-2px);
   }
 
   .cal-trigger:active {

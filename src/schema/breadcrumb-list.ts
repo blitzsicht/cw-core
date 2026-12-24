@@ -1,8 +1,6 @@
 /**
- * BreadcrumbList Schema-Generator (Plan-Phase 1.2 — bisher fehlend).
- *
- * Breadcrumbs.astro (existing) rendert visuelle Breadcrumbs, aber kein
- * JSON-LD. Dieser Helper schließt die Lücke.
+ * BreadcrumbList-Schema. Die eine Stelle, die es erzeugt: `Breadcrumbs.astro` (sichtbar + Schema) und
+ * `BreadcrumbSchema.astro` (nur Schema) rufen beide diese Funktion auf.
  */
 
 export type BreadcrumbItem = {

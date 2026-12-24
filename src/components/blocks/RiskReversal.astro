@@ -20,6 +20,7 @@
  *     promise="Sie entscheiden in Ruhe."
  *   />
  */
+import { ueberschrift } from '../../utils/ueberschrift.js';
 export interface RiskItem {
   icon?: string;
   title: string;
@@ -58,7 +59,7 @@ const { heading, items = [], promise, footnote, seal = false, cta, bg = 'surface
             </svg>
           </span>
         )}
-        <h2 id="riskrev-heading">{heading}</h2>
+        <h2 id="riskrev-heading" set:html={ueberschrift(heading)} />
       </header>
 
       <div class="riskrev__grid" data-count={items.length} data-zeilenlaenge={items.length === 1 ? 'einzelkarte' : undefined}>
@@ -87,7 +88,7 @@ const { heading, items = [], promise, footnote, seal = false, cta, bg = 'surface
 )}
 
 <style>
-  .riskrev { padding: var(--section-padding, 5rem) 0; }
+  .riskrev { padding: var(--abschnitt) 0; }
   .riskrev--surface { background: var(--color-surface, #f8f9fb); }
   .riskrev--white { background: var(--color-bg, #fff); }
   .riskrev__container {
@@ -95,18 +96,18 @@ const { heading, items = [], promise, footnote, seal = false, cta, bg = 'surface
     margin-inline: auto;
     padding-inline: 1.5rem;
   }
-  .riskrev__header { text-align: center; margin-bottom: 3rem; }
+  .riskrev__header { text-align: center; margin-bottom: var(--kopf-abstand); }
   .riskrev__seal {
     display: block;
     width: 64px;
     height: 64px;
     margin: 0 auto 1.25rem;
-    color: var(--color-accent, #ef7612);
+    color: var(--color-accent);
   }
   .riskrev__header h2 {
-    font-size: var(--h2-size, clamp(1.75rem, 4vw, 2.375rem));
+    font-size: var(--h2-size);
     font-weight: 800;
-    color: var(--color-primary, #1d1e3b);
+    color: var(--color-primary);
     margin: 0;
     letter-spacing: -0.02em;
   }
@@ -125,8 +126,8 @@ const { heading, items = [], promise, footnote, seal = false, cta, bg = 'surface
   .riskrev__card {
     background: #fff;
     border: 1px solid rgba(29, 30, 59, 0.08);
-    border-radius: 0.875rem;
-    padding: 2rem 1.75rem;
+    border-radius: var(--ecke);
+    padding: var(--karte-innen);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.03);
     display: flex;
     flex-direction: column;
@@ -134,29 +135,29 @@ const { heading, items = [], promise, footnote, seal = false, cta, bg = 'surface
   }
   .riskrev__icon { font-size: 1.85rem; line-height: 1; }
   .riskrev__card h3 {
-    font-size: 1.25rem;
+    font-size: var(--h3-size);
     font-weight: 700;
-    color: var(--color-primary, #1d1e3b);
+    color: var(--color-primary);
     margin: 0;
     letter-spacing: -0.01em;
   }
   .riskrev__card p {
     font-size: 1rem;
     line-height: 1.65;
-    color: var(--color-primary, #1d1e3b);
+    color: var(--color-primary);
     margin: 0;
   }
   .riskrev__promise {
     margin-top: 1.75rem;
     padding: 1.25rem 1.5rem;
-    background: color-mix(in srgb, var(--color-accent, #ef7612) 8%, transparent);
-    border-left: 3px solid var(--color-accent, #ef7612);
-    border-radius: 0.5rem;
+    background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+    border-left: 3px solid var(--color-accent);
+    border-radius: var(--ecke);
   }
   .riskrev__promise p {
     font-size: 1.0625rem;
     line-height: 1.6;
-    color: var(--color-primary, #1d1e3b);
+    color: var(--color-primary);
     margin: 0;
     font-weight: 600;
   }
@@ -173,14 +174,15 @@ const { heading, items = [], promise, footnote, seal = false, cta, bg = 'surface
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.9375rem 2.25rem;
-    background: var(--color-accent, #ef7612);
+    padding: var(--knopf-innen);
+    background: var(--color-accent);
     color: var(--color-accent-btn-text, #fff);
-    border-radius: 0.5rem;
-    font-size: 1.0625rem;
+    border-radius: var(--knopf-ecke);
+    font-size: var(--knopf-schrift);
     font-weight: 700;
     text-decoration: none;
     transition: background 0.2s, transform 0.1s;
+    min-height: var(--knopf-hoehe);
   }
-  .riskrev__btn:hover { background: var(--color-accent-hover, #d96810); transform: translateY(-1px); }
+  .riskrev__btn:hover { background: var(--color-accent-hover, color-mix(in srgb, var(--color-accent), #000 18%)); }
 </style>

@@ -33,6 +33,7 @@
 import type { PriceListGroup } from './PriceList.astro';
 import { preisCent, euro } from '../../utils/vorbestellung.js';
 import { TELEFON_PFAD } from '../../utils/cta-icon.js';
+import { ueberschrift } from '../../utils/ueberschrift.js';
 
 export interface Tagesgericht {
   /** 'YYYY-MM-DD' */
@@ -113,7 +114,7 @@ const id = `vb-${slug(storageKey)}`;
 ---
 <section class="vb" data-zeilenlaenge="formular" aria-labelledby={`${id}-titel`} data-vb data-storage-key={storageKey} data-konfig={konfig}>
   <div class="vb-kopf">
-    <h2 id={`${id}-titel`}>{heading}</h2>
+    <h2 id={`${id}-titel`} set:html={ueberschrift(heading)} />
     {subheading && <p class="vb-sub">{subheading}</p>}
   </div>
 
@@ -360,10 +361,10 @@ const id = `vb-${slug(storageKey)}`;
 
 <style>
   /* Bewusst schmal (data-zeilenlaenge="formular"): Bestellformular. docs/containerbreite.md */
-  .vb { max-width: 48rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
-  .vb-kopf h2 { margin: 0; font-size: clamp(1.75rem, 4vw, 2.5rem); color: var(--color-primary); }
+  .vb { max-width: 48rem; margin: 0 auto; padding: var(--abschnitt) 1.25rem; }
+  .vb-kopf h2 { margin: 0; font-size: var(--h2-size); color: var(--color-primary); }
   .vb-sub { margin: 0.5rem 0 0; color: var(--color-muted); }
-  .vb-hinweis { padding: 1rem; background: var(--color-surface); border-radius: 0.5rem; }
+  .vb-hinweis { padding: 1rem; background: var(--color-surface); border-radius: var(--knopf-ecke); }
 
   .vb-tage { margin: 1.5rem 0 0; padding: 0; border: 0; }
   .vb-tage legend { font-weight: 700; margin-bottom: 0.5rem; }
@@ -378,7 +379,7 @@ const id = `vb-${slug(storageKey)}`;
   .vb-tage-liste :global(label:has(input:checked)) { border-color: var(--color-primary); box-shadow: 0 0 0 1px var(--color-primary); }
 
   .vb-karte { margin-top: 1.5rem; display: grid; gap: 1.25rem; }
-  .vb-kategorie { background: var(--color-surface); border-radius: 0.75rem; padding: 0 1rem; }
+  .vb-kategorie { background: var(--color-surface); border-radius: var(--ecke); padding: 0 1rem; }
   .vb-kategorie[open] { padding-bottom: 0.5rem; }
   .vb-kategorie summary {
     display: flex; align-items: center; gap: 0.75rem; min-height: 52px; cursor: pointer; list-style: none;
@@ -386,7 +387,7 @@ const id = `vb-${slug(storageKey)}`;
   .vb-kategorie summary::-webkit-details-marker { display: none; }
   .vb-kategorie summary::after { content: '+'; margin-left: auto; font-size: 1.4rem; line-height: 1; color: var(--color-primary); }
   .vb-kategorie[open] summary::after { content: '−'; }
-  .vb-kategorie h3 { margin: 0; font-size: 1.1rem; color: var(--color-primary); }
+  .vb-kategorie h3 { margin: 0; font-size: var(--h3-size); color: var(--color-primary); }
   .vb-kat-anzahl { white-space: nowrap; font-size: 0.85rem; font-weight: 700; color: var(--color-accent-text, var(--color-accent)); }
   .vb-posten { list-style: none; margin: 0; padding: 0; }
   .vb :global(.vb-zeile) {
@@ -406,17 +407,18 @@ const id = `vb-${slug(storageKey)}`;
   .vb :global(.vb-menge output) { min-width: 1.5rem; text-align: center; font-variant-numeric: tabular-nums; font-weight: 700; }
   .vb :global(.vb-leer) { padding: 0.75rem 0; color: var(--color-muted); }
 
-  .vb-abschluss { margin-top: 1.5rem; padding: 1rem; background: #fff; border: 1px solid #e7e5e4; border-radius: 0.75rem; }
-  .vb-abschluss-titel { margin: 0 0 0.5rem; font-size: 1.1rem; color: var(--color-primary); }
+  .vb-abschluss { margin-top: 1.5rem; padding: var(--karte-innen); background: #fff; border: 1px solid var(--linie); border-radius: var(--ecke); }
+  .vb-abschluss-titel { margin: 0 0 0.5rem; font-size: var(--h3-size); color: var(--color-primary); }
   .vb-leiste {
     position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between;
     gap: 0.75rem; margin-top: 1rem; padding: 0.6rem 0.75rem 0.6rem 1rem; background: var(--color-primary); color: #fff;
-    border-radius: 0.75rem; box-shadow: 0 -6px 24px rgb(0 0 0 / 0.15); font-weight: 700;
+    border-radius: var(--ecke); box-shadow: 0 -6px 24px rgb(0 0 0 / 0.15); font-weight: 700;
   }
   .vb-leiste[hidden] { display: none; }
   .vb-weiter {
-    display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; border-radius: 0.5rem;
+    display: inline-flex; align-items: center; min-height: var(--knopf-hoehe); padding: var(--knopf-innen); border-radius: var(--knopf-ecke);
     background: #fff; color: var(--color-primary); font-weight: 700; text-decoration: none; white-space: nowrap;
+    font-size: var(--knopf-schrift);
   }
   .vb-weiter { gap: 0.4rem; }
   .vb-weiter[hidden] { display: none; }
@@ -427,21 +429,21 @@ const id = `vb-${slug(storageKey)}`;
   .vb-felder label { display: grid; gap: 0.25rem; font-size: 0.9rem; font-weight: 600; }
   .vb-felder .vb-breit { grid-column: 1 / -1; }
   .vb-felder select, .vb-felder input {
-    min-height: 44px; padding: 0 0.75rem; border: 1px solid #d6d3d1; border-radius: 0.5rem; font: inherit; background: #fff;
+    min-height: 44px; padding: 0 0.75rem; border: 1px solid #d6d3d1; border-radius: var(--knopf-ecke); font: inherit; background: #fff;
   }
   .vb-fehler { min-height: 1.25rem; margin: 0.5rem 0 0; color: #b91c1c; font-weight: 600; }
   .vb-senden, .vb-neu {
-    width: 100%; min-height: 48px; margin-top: 0.5rem; border: 0; border-radius: 0.5rem; cursor: pointer;
-    background: var(--color-accent); color: var(--color-accent-btn-text, white); font-weight: 700; font-size: 1rem;
+    width: 100%; min-height: var(--knopf-hoehe); padding: var(--knopf-innen); margin-top: 0.5rem; border: 0; border-radius: var(--knopf-ecke); cursor: pointer;
+    background: var(--color-accent); color: var(--color-accent-btn-text, white); font-weight: 700; font-size: var(--knopf-schrift);
   }
-  .vb-ergebnis { margin-top: 1.5rem; padding: 1.25rem; border-radius: 0.75rem; background: var(--color-surface); }
+  .vb-ergebnis { margin-top: 1.5rem; padding: var(--karte-innen); border-radius: var(--ecke); background: var(--color-surface); }
   .vb-ergebnis h3 { margin: 0 0 0.75rem; color: var(--color-primary); }
   .vb-ergebnis pre {
-    margin: 0; padding: 1rem; white-space: pre-wrap; font: inherit; background: #e7f6e9; border-radius: 0.75rem 0.75rem 0 0.75rem;
+    margin: 0; padding: 1rem; white-space: pre-wrap; font: inherit; background: #e7f6e9; border-radius: var(--ecke) var(--ecke) 0 var(--ecke);
   }
   .vb-demo { margin: 0.75rem 0 0; color: var(--color-muted); font-size: 0.9rem; }
   .vb-aktionen { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-top: 1rem; }
   .vb-link { font-weight: 700; color: var(--color-accent-text, var(--color-accent)); }
-  .vb-neu { width: auto; padding: 0 1.25rem; margin: 0; }
+  .vb-neu { width: auto; padding: var(--knopf-innen); margin: 0; }
   @media (min-width: 30rem) { .vb-felder { grid-template-columns: 1fr 1fr; } }
 </style>

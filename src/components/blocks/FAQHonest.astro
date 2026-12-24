@@ -25,6 +25,7 @@
  *   />
  */
 import '../../styles/aufklappen.css';
+import { ueberschrift } from '../../utils/ueberschrift.js';
 
 export interface FAQHonestItem {
   q: string;
@@ -76,7 +77,7 @@ if (import.meta.env.DEV && skippedCount > 0) {
 {items.length > 0 && (
 <section class="faq-honest" data-cw-faq-honest>
   <header class="fh-header">
-    <h2 class="fh-heading">{heading}</h2>
+    <h2 class="fh-heading" set:html={ueberschrift(heading)} />
     {subheading && <p class="fh-subheading">{subheading}</p>}
   </header>
 
@@ -111,13 +112,13 @@ if (import.meta.env.DEV && skippedCount > 0) {
     margin: 2rem 0;
   }
   .fh-header {
-    margin-bottom: 1.5rem;
+    margin-bottom: var(--kopf-abstand);
   }
   .fh-heading {
-    font-size: var(--h2-size, clamp(1.375rem, 2.5vw, 1.75rem));
+    font-size: var(--h2-size);
     font-weight: 700;
-    color: var(--color-primary, #1D1E3B);
-    margin: 0 0 0.5rem;
+    color: var(--color-primary);
+    margin: 0 0 0.75rem;
   }
   .fh-subheading {
     font-size: 1rem;
@@ -133,8 +134,8 @@ if (import.meta.env.DEV && skippedCount > 0) {
   }
   .fh-item {
     background: var(--color-surface, #f8fafc);
-    border-radius: 6px;
-    border-left: 3px solid var(--color-accent, #EF7612);
+    border-radius: var(--ecke);
+    border-left: 3px solid var(--color-accent);
   }
   .fh-item.is-thin {
     border-left-color: #94a3b8;
@@ -143,7 +144,7 @@ if (import.meta.env.DEV && skippedCount > 0) {
     padding: 0.875rem 1.125rem;
     font-size: 1rem;
     font-weight: 600;
-    color: var(--color-primary, #1D1E3B);
+    color: var(--color-primary);
     cursor: pointer;
     list-style: none;
     user-select: none;
@@ -156,7 +157,7 @@ if (import.meta.env.DEV && skippedCount > 0) {
   .fh-question::after {
     content: "+";
     font-size: 1.25rem;
-    color: var(--color-accent, #EF7612);
+    color: var(--color-accent);
     transition: transform 0.2s;
     flex: 0 0 auto;
   }

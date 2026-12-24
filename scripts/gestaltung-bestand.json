@@ -1,152 +1,264 @@
 {
-  "src/components/blocks/AddOnsSection.astro|abschnitt": 1,
-  "src/components/blocks/AddOnsSection.astro|rundung": 1,
-  "src/components/blocks/AddOnsSection.astro|karte": 1,
-  "src/components/blocks/AddOnsSection.astro|hover": 1,
-  "src/components/blocks/AddOnsSection.astro|knopf": 2,
-  "src/components/blocks/AnswerBlock.astro|rundung": 2,
-  "src/components/blocks/AnswerBlock.astro|karte": 1,
-  "src/components/blocks/ArbeitgeberVorteile.astro|abschnitt": 1,
-  "src/components/blocks/ArbeitgeberVorteile.astro|rundung": 1,
-  "src/components/blocks/ArbeitgeberVorteile.astro|karte": 1,
-  "src/components/blocks/ArbeitgeberVorteile.astro|hover": 1,
-  "src/components/blocks/ArbeitgeberVorteile.astro|titel": 1,
-  "src/components/blocks/AuthorBox.astro|karte": 2,
-  "src/components/blocks/AuthorBox.astro|rundung": 3,
-  "src/components/blocks/AuthorBox.astro|knopf": 1,
-  "src/components/blocks/AuthorBox.astro|hover": 1,
-  "src/components/blocks/BehindTheJob.astro|rundung": 2,
-  "src/components/blocks/BentoGrid.astro|abschnitt": 1,
-  "src/components/blocks/BentoGrid.astro|karte": 1,
-  "src/components/blocks/BentoGrid.astro|rundung": 1,
-  "src/components/blocks/BentoGrid.astro|hover": 1,
-  "src/components/blocks/BentoGrid.astro|titel": 1,
-  "src/components/blocks/BewerbungsForm.astro|abschnitt": 1,
-  "src/components/blocks/BlogKurzGesagt.astro|rundung": 1,
-  "src/components/blocks/CTABlock.astro|abschnitt": 2,
-  "src/components/blocks/CTAHeroBlock.astro|knopf": 1,
-  "src/components/blocks/CTAHeroBlock.astro|rundung": 1,
-  "src/components/blocks/CTAHeroBlock.astro|hover": 1,
-  "src/components/blocks/CTAPrimary.astro|knopf": 3,
-  "src/components/blocks/CTAPrimary.astro|rundung": 1,
-  "src/components/blocks/CTAPrimary.astro|hover": 1,
-  "src/components/blocks/CalEmbed.astro|rundung": 2,
-  "src/components/blocks/CalEmbed.astro|hover": 1,
-  "src/components/blocks/CaseStudyBlock.astro|rundung": 3,
-  "src/components/blocks/DankePage.astro|knopf": 1,
-  "src/components/blocks/DankePage.astro|rundung": 1,
-  "src/components/blocks/DatenschutzBlock.astro|rundung": 1,
-  "src/components/blocks/EmpfehlungSection.astro|abschnitt": 1,
-  "src/components/blocks/EmpfehlungSection.astro|karte": 1,
-  "src/components/blocks/EmpfehlungSection.astro|rundung": 3,
-  "src/components/blocks/EmpfehlungSection.astro|knopf": 2,
-  "src/components/blocks/FAQ.astro|abschnitt": 1,
-  "src/components/blocks/FAQ.astro|rundung": 1,
-  "src/components/blocks/FAQHonest.astro|rundung": 2,
-  "src/components/blocks/FloatingCalButton.astro|hover": 1,
-  "src/components/blocks/FloatingCallButton.astro|hover": 1,
-  "src/components/blocks/GoogleBewertungen.astro|abschnitt": 1,
-  "src/components/blocks/Hero.astro|abschnitt": 4,
-  "src/components/blocks/Hero.astro|rundung": 2,
-  "src/components/blocks/HeroVideo.astro|abschnitt": 2,
-  "src/components/blocks/HeroVideo.astro|knopf": 2,
-  "src/components/blocks/HeroVideo.astro|rundung": 1,
-  "src/components/blocks/HeroVideo.astro|hover": 2,
-  "src/components/blocks/InformationspflichtBlock.astro|abschnitt": 1,
-  "src/components/blocks/KarriereHero.astro|abschnitt": 1,
-  "src/components/blocks/KarriereHero.astro|rundung": 1,
-  "src/components/blocks/Kuechenliste.astro|abschnitt": 1,
-  "src/components/blocks/Kuechenliste.astro|rundung": 3,
-  "src/components/blocks/KundenfeedbackSection.astro|rundung": 1,
-  "src/components/blocks/KundenfeedbackSection.astro|karte": 1,
-  "src/components/blocks/LeistungenSection.astro|rundung": 6,
-  "src/components/blocks/LeistungenSection.astro|karte": 1,
-  "src/components/blocks/LeistungenSection.astro|hover": 2,
-  "src/components/blocks/LeistungenSection.astro|titel": 1,
-  "src/components/blocks/LeistungenSection.astro|knopf": 2,
-  "src/components/blocks/LinkGrid.astro|rundung": 1,
-  "src/components/blocks/LinkGrid.astro|karte": 1,
-  "src/components/blocks/LocalProofMap.astro|rundung": 1,
-  "src/components/blocks/MapEmbed.astro|rundung": 1,
-  "src/components/blocks/NotFoundPage.astro|abschnitt": 1,
-  "src/components/blocks/NotFoundPage.astro|knopf": 1,
-  "src/components/blocks/NotFoundPage.astro|rundung": 1,
-  "src/components/blocks/PageHero.astro|abschnitt": 1,
-  "src/components/blocks/PageHero.astro|knopf": 1,
-  "src/components/blocks/PageHero.astro|rundung": 1,
-  "src/components/blocks/PageTOC.astro|rundung": 2,
-  "src/components/blocks/PainPoints.astro|abschnitt": 1,
-  "src/components/blocks/PainPoints.astro|rundung": 2,
-  "src/components/blocks/PainPoints.astro|karte": 1,
-  "src/components/blocks/PaketeSection.astro|abschnitt": 1,
-  "src/components/blocks/PaketeSection.astro|rundung": 1,
-  "src/components/blocks/PaketeSection.astro|karte": 1,
-  "src/components/blocks/PaketeSection.astro|knopf": 4,
-  "src/components/blocks/PaketeSection.astro|hover": 1,
-  "src/components/blocks/PriceList.astro|abschnitt": 1,
-  "src/components/blocks/PriceList.astro|rundung": 2,
-  "src/components/blocks/PriceList.astro|karte": 2,
-  "src/components/blocks/PriceList.astro|titel": 1,
-  "src/components/blocks/PriceTransparency.astro|rundung": 1,
-  "src/components/blocks/ProcessSteps.astro|abschnitt": 2,
-  "src/components/blocks/ProcessSteps.astro|rundung": 3,
-  "src/components/blocks/ProcessSteps.astro|titel": 2,
-  "src/components/blocks/RecentlyUpdated.astro|rundung": 3,
-  "src/components/blocks/ReferenzenGrid.astro|abschnitt": 1,
-  "src/components/blocks/ReferenzenGrid.astro|rundung": 2,
-  "src/components/blocks/RichContentBlocks.astro|titel": 1,
-  "src/components/blocks/RiskReversal.astro|rundung": 3,
-  "src/components/blocks/RiskReversal.astro|karte": 1,
-  "src/components/blocks/RiskReversal.astro|titel": 1,
-  "src/components/blocks/RiskReversal.astro|knopf": 2,
-  "src/components/blocks/RiskReversal.astro|hover": 1,
-  "src/components/blocks/Selbsttest.astro|rundung": 5,
-  "src/components/blocks/Selbsttest.astro|knopf": 1,
-  "src/components/blocks/ServiceTrioSection.astro|abschnitt": 2,
-  "src/components/blocks/ServiceTrioSection.astro|titel": 1,
-  "src/components/blocks/StatsGrid.astro|abschnitt": 1,
-  "src/components/blocks/StatsGrid.astro|karte": 1,
-  "src/components/blocks/StellenListe.astro|abschnitt": 1,
-  "src/components/blocks/StellenListe.astro|rundung": 2,
-  "src/components/blocks/StellenListe.astro|karte": 2,
-  "src/components/blocks/StellenListe.astro|titel": 1,
-  "src/components/blocks/StellenListe.astro|knopf": 2,
-  "src/components/blocks/StickyContact.astro|hover": 1,
-  "src/components/blocks/StickyMobileCTA.astro|knopf": 6,
-  "src/components/blocks/TeamGrid.astro|rundung": 2,
-  "src/components/blocks/TeamGrid.astro|karte": 1,
-  "src/components/blocks/TeamGrid.astro|titel": 1,
-  "src/components/blocks/TechExcellence.astro|rundung": 1,
-  "src/components/blocks/TechExcellence.astro|karte": 2,
-  "src/components/blocks/Testimonials.astro|abschnitt": 1,
-  "src/components/blocks/Testimonials.astro|rundung": 1,
-  "src/components/blocks/Testimonials.astro|karte": 1,
-  "src/components/blocks/TrustBadges.astro|rundung": 2,
-  "src/components/blocks/USPSection.astro|abschnitt": 1,
-  "src/components/blocks/USPSection.astro|rundung": 2,
-  "src/components/blocks/USPSection.astro|karte": 1,
-  "src/components/blocks/USPSection.astro|hover": 1,
-  "src/components/blocks/VergleichsTabelle.astro|rundung": 1,
-  "src/components/blocks/VideoClip.astro|rundung": 1,
-  "src/components/blocks/VideoEmbed.astro|abschnitt": 1,
-  "src/components/blocks/VideoEmbed.astro|rundung": 1,
-  "src/components/blocks/Vorbestellung.astro|abschnitt": 1,
-  "src/components/blocks/Vorbestellung.astro|rundung": 9,
-  "src/components/blocks/Vorbestellung.astro|titel": 1,
-  "src/components/forms/BriefingForm.astro|abschnitt": 1,
-  "src/components/forms/BriefingForm.astro|rundung": 11,
-  "src/components/forms/BriefingForm.astro|knopf": 2,
-  "src/components/forms/ContactForm.astro|rundung": 2,
-  "src/components/forms/ContactForm.astro|titel": 1,
-  "src/components/layout/DesignPreviewBanner.astro|abschnitt": 1,
-  "src/components/layout/DesignPreviewBanner.astro|rundung": 1,
-  "src/components/layout/Footer.astro|abschnitt": 1,
-  "src/components/layout/Header.astro|rundung": 3,
-  "src/components/layout/Header.astro|knopf": 2,
-  "src/components/primitives/ResponsiveTable.astro|rundung": 1,
-  "src/layouts/ContentPage.astro|abschnitt": 1,
-  "src/styles/tokens-base.css|knopf": 4,
-  "src/styles/tokens-base.css|rundung": 3,
-  "src/styles/tokens-base.css|hover": 2,
-  "src/styles/tokens-base.css|abschnitt": 2
+  "src/components/blocks/AEOSection.astro|h2": {
+    "stellen": [
+      ".aeo-container h2 { font-size: 1.25rem }"
+    ],
+    "grund": "Rechtstext oder Fließtext: H2 gliedert den Text, eine Abschnittsgröße wäre zu laut."
+  },
+  "src/components/blocks/AnswerBlock.astro|h2": {
+    "stellen": [
+      ".answer-question { font-size: clamp(1.125rem, 2vw, 1.375rem) }"
+    ],
+    "grund": "Kasten im Artikel mit eigener kleiner Überschrift, kein Abschnittskopf."
+  },
+  "src/components/blocks/AuthorBox.astro|knopf": {
+    "stellen": [
+      ".author-box-cta { font-size: 0.875rem }"
+    ],
+    "grund": "Textlink, kein Knopf"
+  },
+  "src/components/blocks/AuthorBox.astro|rundung": {
+    "stellen": [
+      ".author-box-cta:focus-visible { border-radius: 2px }"
+    ],
+    "grund": "höchstens 4 px an Fokusrahmen, Marke, Balken oder Galeriebild, keine Ecke der Skala"
+  },
+  "src/components/blocks/BehindTheJob.astro|h2": {
+    "stellen": [
+      ".btj-title { font-size: clamp(1.25rem, 2.5vw, 1.625rem) }"
+    ],
+    "grund": "Kasten im Artikel mit eigener kleiner Überschrift, kein Abschnittskopf."
+  },
+  "src/components/blocks/BehindTheJob.astro|kopf": {
+    "stellen": [
+      ".btj-header { margin-bottom: 1.5rem }"
+    ],
+    "grund": "Kasten im Artikel mit eigener kleiner Überschrift, kein Abschnittskopf."
+  },
+  "src/components/blocks/BehindTheJob.astro|titel": {
+    "stellen": [
+      ".btj-label { font-size: 0.8125rem }"
+    ],
+    "grund": "Kleine Beschriftung über dem Absatz, kein Kartentitel; H3 nur für die Gliederung."
+  },
+  "src/components/blocks/BlogKurzGesagt.astro|h2": {
+    "stellen": [
+      ".blog-kurz h2 { font-size: 1rem }"
+    ],
+    "grund": "Kasten im Artikel mit eigener kleiner Überschrift, kein Abschnittskopf."
+  },
+  "src/components/blocks/CTAHeroBlock.astro|h2": {
+    "stellen": [
+      ".cta-hero-headline { font-size: clamp(2rem, 5vw, 3.5rem) }"
+    ],
+    "grund": "Hero: eigene Größenordnung, kein Abschnittskopf."
+  },
+  "src/components/blocks/CTAHeroBlock.astro|kopf": {
+    "stellen": [
+      ".cta-hero-headline { margin: 0 0 1.5rem }",
+      ".cta-hero-sub { margin: 0 0 2rem }"
+    ],
+    "grund": "Hero: eigene Größenordnung, kein Abschnittskopf."
+  },
+  "src/components/blocks/CaseStudyBlock.astro|h2": {
+    "stellen": [
+      ".case-study-customer { font-size: clamp(1.25rem, 2vw, 1.5rem) }"
+    ],
+    "grund": "Kasten im Artikel mit eigener kleiner Überschrift, kein Abschnittskopf."
+  },
+  "src/components/blocks/CaseStudyBlock.astro|kopf": {
+    "stellen": [
+      ".case-study-header { margin-bottom: 1.25rem }"
+    ],
+    "grund": "Kasten im Artikel mit eigener kleiner Überschrift, kein Abschnittskopf."
+  },
+  "src/components/blocks/CaseStudyBlock.astro|rundung": {
+    "stellen": [
+      ".case-study-gallery img { border-radius: 4px }"
+    ],
+    "grund": "höchstens 4 px an Fokusrahmen, Marke, Balken oder Galeriebild, keine Ecke der Skala"
+  },
+  "src/components/blocks/CaseStudyBlock.astro|titel": {
+    "stellen": [
+      ".case-study-label { font-size: 0.75rem }"
+    ],
+    "grund": "Kleine Beschriftung über dem Absatz, kein Kartentitel; H3 nur für die Gliederung."
+  },
+  "src/components/blocks/DatenschutzBlock.astro|rundung": {
+    "stellen": [
+      ".datenschutz-block :global(code) { border-radius: 0.25rem }"
+    ],
+    "grund": "höchstens 4 px an Fokusrahmen, Marke, Balken oder Galeriebild, keine Ecke der Skala"
+  },
+  "src/components/blocks/FAQHonest.astro|rundung": {
+    "stellen": [
+      ".fh-dev-note { border-radius: 0 4px 4px 0 }"
+    ],
+    "grund": "höchstens 4 px an Fokusrahmen, Marke, Balken oder Galeriebild, keine Ecke der Skala"
+  },
+  "src/components/blocks/Hero.astro|abschnitt": {
+    "stellen": [
+      ".hero { padding: 5rem 0 4rem }",
+      ".hero--backdrop { padding: 6.5rem 0 5.5rem }",
+      "@media (max-width: 900px) .hero--backdrop { padding: 5rem 0 4.5rem }",
+      "@media (max-width: 640px) .hero { padding: 3.5rem 0 3rem }"
+    ],
+    "grund": "Bühne am Seitenanfang, kein Abschnitt der Skala"
+  },
+  "src/components/blocks/Hero.astro|kopf": {
+    "stellen": [
+      ".hero-sub { margin: 0 0 2.25rem }"
+    ],
+    "grund": "Hero: eigene Größenordnung, kein Abschnittskopf."
+  },
+  "src/components/blocks/HeroVideo.astro|abschnitt": {
+    "stellen": [
+      ".hero-video { padding: 4rem 1.5rem 3.5rem }",
+      "@media (min-width: 641px) .hero-video { padding: 6rem 1.5rem 5rem }"
+    ],
+    "grund": "Bühne am Seitenanfang, kein Abschnitt der Skala"
+  },
+  "src/components/blocks/HeroVideo.astro|kopf": {
+    "stellen": [
+      ".hero-sub { margin: 0 0 2.5rem }"
+    ],
+    "grund": "Hero: eigene Größenordnung, kein Abschnittskopf."
+  },
+  "src/components/blocks/InformationspflichtBlock.astro|h2": {
+    "stellen": [
+      ".informationspflicht-block :is(h2, h3) { font-size: 1.125rem }",
+      ".informationspflicht-block .ip-section-heading { font-size: 1.375rem }"
+    ],
+    "grund": "Rechtstext oder Fließtext: H2 gliedert den Text, eine Abschnittsgröße wäre zu laut."
+  },
+  "src/components/blocks/KarriereHero.astro|abschnitt": {
+    "stellen": [
+      ".karriere-hero { padding: 5rem 0 4rem }"
+    ],
+    "grund": "Bühne am Seitenanfang, kein Abschnitt der Skala"
+  },
+  "src/components/blocks/KarriereHero.astro|kopf": {
+    "stellen": [
+      ".hero-sub { margin: 0 0 2rem }"
+    ],
+    "grund": "Hero: eigene Größenordnung, kein Abschnittskopf."
+  },
+  "src/components/blocks/NotFoundPage.astro|abschnitt": {
+    "stellen": [
+      ".not-found { padding: 8rem 1rem }"
+    ],
+    "grund": "Bühne am Seitenanfang, kein Abschnitt der Skala"
+  },
+  "src/components/blocks/NotFoundPage.astro|h2": {
+    "stellen": [
+      ".not-found-heading { font-size: 1.5rem }"
+    ],
+    "grund": "Fehlerseite: steht unter der großen 404, kein Abschnittskopf."
+  },
+  "src/components/blocks/PageHero.astro|abschnitt": {
+    "stellen": [
+      ".page-hero { padding: 6rem 1.5rem 5rem }"
+    ],
+    "grund": "Bühne am Seitenanfang, kein Abschnitt der Skala"
+  },
+  "src/components/blocks/PageTOC.astro|rundung": {
+    "stellen": [
+      ".toc-link:focus-visible { border-radius: 4px }"
+    ],
+    "grund": "höchstens 4 px an Fokusrahmen, Marke, Balken oder Galeriebild, keine Ecke der Skala"
+  },
+  "src/components/blocks/PaketeSection.astro|knopf": {
+    "stellen": [
+      ".paket-cta-secondary { padding: 0.5rem 1rem }",
+      ".paket-cta-secondary { font-size: 0.8125rem }"
+    ],
+    "grund": "Textlink unter dem Knopf"
+  },
+  "src/components/blocks/PriceList.astro|h2": {
+    "stellen": [
+      ".pl-group-head h2 { font-size: clamp(2.25rem, 5vw, 3.25rem) }"
+    ],
+    "grund": "Speisekarte: große Gruppentitel sind die Gestalt des Bausteins."
+  },
+  "src/components/blocks/RecentlyUpdated.astro|rundung": {
+    "stellen": [
+      ".updated-tag { border-radius: 4px }"
+    ],
+    "grund": "höchstens 4 px an Fokusrahmen, Marke, Balken oder Galeriebild, keine Ecke der Skala"
+  },
+  "src/components/blocks/RichContentBlocks.astro|h2": {
+    "stellen": [
+      ".rich-content h2 { font-size: 1.5rem }"
+    ],
+    "grund": "Rechtstext oder Fließtext: H2 gliedert den Text, eine Abschnittsgröße wäre zu laut."
+  },
+  "src/components/blocks/Selbsttest.astro|rundung": {
+    "stellen": [
+      ".selbsttest-balken { border-radius: 4px }"
+    ],
+    "grund": "höchstens 4 px an Fokusrahmen, Marke, Balken oder Galeriebild, keine Ecke der Skala"
+  },
+  "src/components/blocks/StickyMobileCTA.astro|knopf": {
+    "stellen": [
+      ".sticky-mobile-cta { padding: 1rem 1.5rem }",
+      ".sticky-mobile-cta { padding-bottom: calc(1rem + env(safe-area-inset-bottom)) }",
+      ".sticky-mobile-cta { font-size: 1rem }",
+      ".sticky-mobile-cta__btn { padding: 1rem 0.75rem }",
+      ".sticky-mobile-cta__btn { padding-bottom: calc(1rem + env(safe-area-inset-bottom)) }",
+      ".sticky-mobile-cta__btn { font-size: 1rem }"
+    ],
+    "grund": "Leiste am unteren Rand, füllt die Breite"
+  },
+  "src/components/forms/BriefingForm.astro|h2": {
+    "stellen": [
+      ".cw-briefing-section-header h2 { font-size: 1.1875rem }"
+    ],
+    "grund": "Formular: Überschrift einer Feldgruppe, kein Abschnittskopf."
+  },
+  "src/components/forms/BriefingForm.astro|kopf": {
+    "stellen": [
+      ".cw-briefing-intro { margin-bottom: 1.5rem }",
+      ".cw-briefing-section-header { margin-bottom: 1.25rem }"
+    ],
+    "grund": "Formular: Überschrift einer Feldgruppe, kein Abschnittskopf."
+  },
+  "src/components/layout/DesignPreviewBanner.astro|abschnitt": {
+    "stellen": [
+      "html.has-preview-banner body { padding-top: 3rem }"
+    ],
+    "grund": "Platz für die feste Vorschauleiste"
+  },
+  "src/components/layout/DesignPreviewBanner.astro|rundung": {
+    "stellen": [
+      ".cw-preview-banner__dismiss { border-radius: 0.25rem }"
+    ],
+    "grund": "höchstens 4 px an Fokusrahmen, Marke, Balken oder Galeriebild, keine Ecke der Skala"
+  },
+  "src/components/layout/Footer.astro|abschnitt": {
+    "stellen": [
+      "footer { padding-top: 3.5rem }"
+    ],
+    "grund": "Seitenfuß, kein Abschnitt"
+  },
+  "src/components/layout/Footer.astro|h2": {
+    "stellen": [
+      ".footer-links h2 { font-size: 0.75rem }"
+    ],
+    "grund": "Spaltentitel im Footer, kein Abschnittskopf."
+  },
+  "src/components/layout/Header.astro|knopf": {
+    "stellen": [
+      "#main-nav .btn-accent { padding: 0.5rem 1.125rem }",
+      "#main-nav .btn-accent { font-size: 0.9375rem }"
+    ],
+    "grund": "Knopf in der Navigation, Kopfzeile bleibt niedrig"
+  },
+  "src/components/layout/Header.astro|rundung": {
+    "stellen": [
+      "#main-nav a:not(.btn-accent):focus-visible { border-radius: 2px }",
+      "#nav-toggle:focus-visible { border-radius: 4px }",
+      "#nav-toggle span { border-radius: 2px }"
+    ],
+    "grund": "höchstens 4 px an Fokusrahmen, Marke, Balken oder Galeriebild, keine Ecke der Skala"
+  }
 }

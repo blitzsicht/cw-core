@@ -42,7 +42,7 @@ const { items = [] } = Astro.props;
 
 <style>
   .stats-section {
-    padding: 3rem 0;
+    padding: calc(var(--abschnitt) / 2) 0;
     background: var(--color-surface);
   }
   .stats-grid {
@@ -69,7 +69,7 @@ const { items = [] } = Astro.props;
   }
   .stat-card {
     text-align: center;
-    padding: 1.5rem;
+    padding: var(--karte-innen);
   }
   .stat-value {
     font-size: clamp(2.5rem, 5vw, 3.5rem);

@@ -96,7 +96,7 @@ const { items, summaryLabel = 'Auf dieser Seite' } = Astro.props;
   .toc-link:hover { background: rgba(0, 0, 0, 0.06); }
 
   .toc-link[aria-current='location'] {
-    background: var(--color-primary, #1d1e3b);
+    background: var(--color-primary);
     color: white;
   }
 
@@ -130,14 +130,14 @@ const { items, summaryLabel = 'Auf dieser Seite' } = Astro.props;
   }
 
   .toc-mobile-list .toc-link {
-    border-radius: 6px;
+    border-radius: var(--knopf-ecke);
     white-space: normal;
     padding: 0.5rem 0.75rem;
   }
 
   .toc-mobile-list .toc-link[aria-current='location'] {
     background: transparent;
-    color: var(--color-accent, #ef7612);
+    color: var(--color-accent);
   }
 </style>
 

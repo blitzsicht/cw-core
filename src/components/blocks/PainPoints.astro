@@ -22,6 +22,7 @@
  *     lede="Das muss nicht sein. …"
  *   />
  */
+import { ueberschrift } from '../../utils/ueberschrift.js';
 export interface PainItem {
   /** Emoji/Icon-Zeichen. */
   icon?: string;
@@ -50,7 +51,7 @@ const { heading, subheading, items = [], proof, lede, bg = 'dark' } = Astro.prop
   <section class:list={['painpoints', `painpoints--${bg}`]} aria-labelledby="painpoints-heading">
     <div class="painpoints__container">
       <header class="painpoints__header">
-        <h2 id="painpoints-heading" class="painpoints__title">{heading}</h2>
+        <h2 id="painpoints-heading" class="painpoints__title" set:html={ueberschrift(heading)} />
         {subheading && <p class="painpoints__subline">{subheading}</p>}
       </header>
 
@@ -77,22 +78,22 @@ const { heading, subheading, items = [], proof, lede, bg = 'dark' } = Astro.prop
 
 <style>
   .painpoints {
-    padding: clamp(3rem, 6vw, 5rem) 1.25rem;
+    padding: var(--abschnitt) 1.25rem;
   }
   .painpoints--dark {
-    background: var(--color-primary, #1d1e3b);
+    background: var(--color-primary);
     color: #fff;
   }
   .painpoints--surface {
     background: var(--color-surface, #f8f9fb);
-    color: var(--color-primary, #1d1e3b);
+    color: var(--color-primary);
   }
   /* Inhaltsbreite des Seitencontainers (.container: --container-max minus 2 × 1.5rem). Bis v0.200.0 1200px: breiter
      als der Container, fiel nur nicht auf, weil der Text darin bei 640/720 px endete. */
   .painpoints__container { max-width: calc(var(--container-max, 72rem) - 3rem); margin: 0 auto; }
-  .painpoints__header { text-align: center; margin-bottom: clamp(1.5rem, 3vw, 2.5rem); }
+  .painpoints__header { text-align: center; margin-bottom: var(--kopf-abstand); }
   .painpoints__title {
-    font-size: var(--h2-size, clamp(1.6rem, 3.2vw, 2.25rem));
+    font-size: var(--h2-size);
     font-weight: 700;
     margin: 0;
     letter-spacing: -0.01em;
@@ -124,8 +125,8 @@ const { heading, subheading, items = [], proof, lede, bg = 'dark' } = Astro.prop
   }
 
   .pain-card {
-    border-radius: 14px;
-    padding: 1.5rem 1.35rem;
+    border-radius: var(--ecke);
+    padding: var(--karte-innen);
     display: flex;
     flex-direction: column;
     gap: 0.85rem;
@@ -153,8 +154,8 @@ const { heading, subheading, items = [], proof, lede, bg = 'dark' } = Astro.prop
     margin: clamp(1.75rem, 3.5vw, 2.5rem) auto 0;
     max-width: var(--text-max, none);
     padding: 1.25rem 1.5rem;
-    border-left: 3px solid var(--color-accent, #ef7612);
-    border-radius: 0 10px 10px 0;
+    border-left: 3px solid var(--color-accent);
+    border-radius: 0 var(--ecke) var(--ecke) 0;
   }
   .painpoints--dark .painpoints__proof { background: rgba(255, 255, 255, 0.03); }
   .painpoints--surface .painpoints__proof { background: rgba(29, 30, 59, 0.03); }

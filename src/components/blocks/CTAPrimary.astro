@@ -89,21 +89,18 @@ if (isVague && import.meta.env.DEV) {
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    padding: 0.875rem 1.5rem;
-    border-radius: 0.5rem;
-    font-size: 1rem;
-    font-weight: 600;
+    padding: var(--knopf-innen);
+    border-radius: var(--knopf-ecke);
+    font-size: var(--knopf-schrift);
+    font-weight: 700;
     text-decoration: none;
     /* Zwei Dauern: raus (Ruhelage) ist der Normalzustand der Transition,
      * rein wird in :active überschrieben. Asymmetrie ist Absicht. */
     transition: background 0.2s,
                 transform var(--motion-press-out, 200ms) var(--motion-ease-press, cubic-bezier(0.16, 1, 0.3, 1)),
                 filter var(--motion-press-out, 200ms) var(--motion-ease-press, cubic-bezier(0.16, 1, 0.3, 1));
-    min-height: 44px; /* WCAG touch target */
+    min-height: var(--knopf-hoehe); /* WCAG touch target */
     line-height: 1.2;
-  }
-  .cta-primary:hover {
-    transform: translateY(-1px);
   }
   /* Der Druckpunkt muss UNTER die Ruhelage gehen, nicht auf sie zurück.
    * Vorher stand hier `translateY(0)` — das hebt lediglich den Hover-Versatz
@@ -127,34 +124,34 @@ if (isVague && import.meta.env.DEV) {
     }
   }
   .cta-primary:focus-visible {
-    outline: 2px solid var(--color-accent, #EF7612);
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
 
   .cta-primary {
-    background: var(--color-primary, #1D1E3B);
+    background: var(--color-primary);
     color: #ffffff;
   }
   .cta-primary:hover {
-    background: var(--color-primary-dark, #15162e);
+    background: var(--color-primary-dark, color-mix(in srgb, var(--color-primary), #000 18%));
   }
 
   .cta-accent {
-    background: var(--color-accent, #EF7612);
+    background: var(--color-accent);
     color: #ffffff;
   }
   .cta-accent:hover {
-    background: var(--color-accent-dark, #d6610a);
+    background: var(--color-accent-hover, color-mix(in srgb, var(--color-accent), #000 18%));
   }
 
   .cta-outline {
     background: transparent;
-    color: var(--color-primary, #1D1E3B);
-    border: 2px solid var(--color-primary, #1D1E3B);
-    padding: calc(0.875rem - 2px) calc(1.5rem - 2px);
+    color: var(--color-primary);
+    border: 2px solid var(--color-primary);
+    padding-block: calc(var(--knopf-hoch) - 2px);
   }
   .cta-outline:hover {
-    background: var(--color-primary, #1D1E3B);
+    background: var(--color-primary);
     color: #ffffff;
   }
 </style>

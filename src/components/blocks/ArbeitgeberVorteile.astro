@@ -11,6 +11,7 @@
  *     siteName={siteData.name}
  *   />
  */
+import { ueberschrift } from '../../utils/ueberschrift.js';
 export interface BenefitItem {
   /** Emoji or short string used as icon. */
   icon: string;
@@ -44,7 +45,7 @@ const subheading = subheadingTemplate.replace('{siteName}', siteName);
 <section class="vorteile-section">
   <div class="container">
     <div class="section-header">
-      <h2 class="section-heading">{heading}</h2>
+      <h2 class="section-heading" set:html={ueberschrift(heading)} />
       <p class="section-subheading">{subheading}</p>
     </div>
 
@@ -62,8 +63,8 @@ const subheading = subheadingTemplate.replace('{siteName}', siteName);
 )}
 
 <style>
-  .vorteile-section { padding: 5rem 0; background: var(--color-surface); }
-  .section-header { text-align: center; margin-bottom: 3rem; }
+  .vorteile-section { padding: var(--abschnitt) 0; background: var(--color-surface); }
+  .section-header { text-align: center; margin-bottom: var(--kopf-abstand); }
   .vorteile-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -71,16 +72,12 @@ const subheading = subheadingTemplate.replace('{siteName}', siteName);
   }
   .vorteil-card {
     background: white;
-    border-radius: 0.75rem;
-    padding: 1.75rem;
-    border: 1px solid #e5e7eb;
+    border-radius: var(--ecke);
+    padding: var(--karte-innen);
+    border: 1px solid var(--linie);
     transition: box-shadow 0.2s, transform 0.2s;
   }
-  .vorteil-card:hover {
-    box-shadow: 0 4px 20px rgba(0,0,0,0.08);
-    transform: translateY(-2px);
-  }
   .vorteil-icon { font-size: 2rem; margin-bottom: 0.875rem; display: block; }
-  .vorteil-card h3 { font-size: 1rem; margin-bottom: 0.5rem; color: var(--color-primary); }
+  .vorteil-card h3 { font-size: var(--h3-size); margin-bottom: 0.5rem; color: var(--color-primary); }
   .vorteil-card p { font-size: 0.9rem; color: var(--color-muted); line-height: 1.6; margin: 0; }
 </style>

@@ -260,7 +260,7 @@ const titelId = `${praefix}-titel`;
   .selbsttest-einleitung { margin: 0 0 1.25rem; }
   .selbsttest {
     border: 1px solid var(--color-border, var(--color-muted));
-    border-radius: 12px;
+    border-radius: var(--ecke);
     padding: 1.5rem;
     background: var(--color-bg, #fff);
   }
@@ -293,28 +293,31 @@ const titelId = `${praefix}-titel`;
   .selbsttest-ergebnis-titel {
     padding: 0;
     margin: 0 0 1rem;
-    font-size: 1.25rem;
     font-weight: 700;
     color: var(--color-primary);
   }
+  .selbsttest-frage legend { font-size: 1.25rem; }
+  .selbsttest-ergebnis-titel { font-size: var(--h3-size); }
   .selbsttest-ergebnis {
     margin-top: 1.5rem;
-    padding: 1.25rem;
-    border-radius: 8px;
+    padding: var(--karte-innen);
+    border: 1px solid var(--linie);
+    border-radius: var(--ecke);
     background: var(--color-surface-emph, var(--color-surface));
   }
   .selbsttest-ergebnis p { margin: 0; }
   .selbsttest-link,
   .selbsttest-knoepfe button {
-    min-height: 3rem;
-    padding: 0.5rem 1.5rem;
+    min-height: var(--knopf-hoehe);
+    padding: var(--knopf-innen);
     border: 2px solid var(--color-primary);
-    border-radius: 8px;
+    border-radius: var(--knopf-ecke);
     background: var(--color-bg, #fff);
     color: var(--color-primary);
     font: inherit;
-    font-weight: 600;
+    font-weight: 700;
     cursor: pointer;
+    font-size: var(--knopf-schrift);
   }
   .selbsttest-link {
     display: inline-flex;
@@ -332,7 +335,7 @@ const titelId = `${praefix}-titel`;
     padding: 0.5rem 1rem;
     margin-block-end: 0.5rem;
     border: 1px solid var(--color-muted);
-    border-radius: 8px;
+    border-radius: var(--ecke);
     cursor: pointer;
   }
   .selbsttest-antwort:has(input:checked) {

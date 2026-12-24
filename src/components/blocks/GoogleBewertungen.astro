@@ -1,5 +1,6 @@
 ---
 import { PRUEFHINWEIS_GOOGLE } from '../../utils/pruefhinweis.js';
+import { ueberschrift } from '../../utils/ueberschrift.js';
 /**
  * @cw/core – GoogleBewertungen.astro
  *
@@ -140,7 +141,7 @@ const sternPfade = [0, 1, 2, 3, 4].map((i) => `translate(${i * 24} 0)`);
 ---
 <section class="google-bewertungen">
   <div class="container">
-    <h2 class="gb-heading">{heading}</h2>
+    <h2 class="gb-heading" set:html={ueberschrift(heading)} />
 
     {mitZahlen && (
       <p class="gb-zahlen">
@@ -185,15 +186,15 @@ const sternPfade = [0, 1, 2, 3, 4].map((i) => `translate(${i * 24} 0)`);
 
 <style>
   .google-bewertungen {
-    padding: 4rem 0;
+    padding: var(--abschnitt) 0;
     background: var(--color-surface);
     text-align: center;
   }
   .gb-heading {
-    font-size: var(--h2-size, clamp(1.5rem, 2.5vw, 2rem));
+    font-size: var(--h2-size);
     font-weight: 700;
     color: var(--color-primary);
-    margin: 0 0 1rem;
+    margin: 0 0 var(--kopf-abstand);
   }
   .gb-zahlen {
     display: flex;

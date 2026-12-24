@@ -20,6 +20,7 @@
  *     ]}
  *   />
  */
+import { ueberschrift, ohneBetonung } from '../../utils/ueberschrift.js';
 
 export interface Competitor {
   name: string;
@@ -52,7 +53,7 @@ const {
 const schemaItemList = {
   '@context': 'https://schema.org',
   '@type': 'ItemList',
-  name: heading,
+  name: ohneBetonung(heading),
   description: subheading,
   itemListElement: criteria.map((row, i) => ({
     '@type': 'ListItem',
@@ -65,7 +66,7 @@ const schemaItemList = {
 
 <section class="vergleich-section">
   <div class="container">
-    {heading && <h2 class="vergleich-heading">{heading}</h2>}
+    {heading && <h2 class="vergleich-heading" set:html={ueberschrift(heading)} />}
     {subheading && <p class="vergleich-sub">{subheading}</p>}
 
     <div class="vergleich-wrapper" tabindex="0" role="region" aria-label="Vergleichstabelle (horizontal scrollbar)">
@@ -104,21 +105,22 @@ const schemaItemList = {
 
 <style>
   .vergleich-section {
-    padding: var(--section-padding, 5rem) 0;
+    padding: var(--abschnitt) 0;
     background: var(--color-surface, #f8f9fa);
   }
   .vergleich-heading {
     text-align: center;
-    margin-bottom: 0.5rem;
+    margin: 0 0 var(--kopf-abstand);
   }
+  .vergleich-heading:has(+ .vergleich-sub) { margin-bottom: 0.75rem; }
   .vergleich-sub {
     text-align: center;
     color: var(--color-muted);
-    margin-bottom: 2.5rem;
+    margin-bottom: var(--kopf-abstand);
   }
   .vergleich-wrapper {
     overflow-x: auto;
-    border-radius: 0.75rem;
+    border-radius: var(--ecke);
     box-shadow: 0 1px 3px rgba(0,0,0,.08);
   }
   /* `background: white` war bis blitzsicht-ops#817 hart verdrahtet — auf einem

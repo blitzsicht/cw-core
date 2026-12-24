@@ -158,7 +158,7 @@ const teamLabel = hasImage ? await bildLabel({ bildHerkunft }, teamImage) : null
     /* Bezugsbreite fuer die Badge-Groesse (clamp(..., 2.4cqw, ...) in AiLabelAmBild).
        Ohne diesen Container misst cqw das Browserfenster statt des Bildes. */
     container-type: inline-size;
-    border-radius: 1rem;
+    border-radius: var(--ecke);
     overflow: hidden;
     box-shadow: 0 24px 64px rgba(0,0,0,0.35);
   }

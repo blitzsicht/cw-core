@@ -37,6 +37,16 @@ function kernKlassen() {
   return namen;
 }
 
+/**
+ * Statistik und Fehlermeldung, nach dem Host. Nie die Seite selbst und nie nach dem Pfad: `/leistungen/google-ads` ist eine Kundenseite.
+ * @param {string} url @param {string} typ resourceType
+ */
+export function istMessung(url, typ) {
+  if (typ === 'document') return false;
+  const { hostname, pathname } = new URL(url);
+  return /plausible|google|sentry/.test(hostname) || pathname === '/api/event';
+}
+
 /** @param {string[]} klassen @param {Set<string>} kern */
 export function herkunft(klassen, kern) {
   if (klassen.some((k) => kern.has(k))) return 'cw-core';
@@ -64,7 +74,7 @@ async function main() {
   const kontext = async () => {
     const c = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce', locale: 'de-DE' });
     // Bilder und Messung bleiben draußen: Gemessen werden Maße aus dem CSS, und kein Besuch soll in einer Statistik landen.
-    await c.route('**/*', (r) => (['image', 'media'].includes(r.request().resourceType()) || /plausible|google|sentry|api\/event/.test(r.request().url()) ? r.abort() : r.continue()));
+    await c.route('**/*', (r) => (['image', 'media'].includes(r.request().resourceType()) || istMessung(r.request().url(), r.request().resourceType()) ? r.abort() : r.continue()));
     return c;
   };
 

@@ -17,6 +17,7 @@
  *     ...
  *   ]} />
  */
+import { ueberschrift } from '../../utils/ueberschrift.js';
 
 export interface TechItem {
   /** Emoji oder SVG-URL */
@@ -85,7 +86,7 @@ const {
   <div class="container">
     <div class="tech-intro">
       <span class="tech-badge">Unter der Haube</span>
-      <h2>{heading}</h2>
+      <h2 set:html={ueberschrift(heading)} />
       <p class="tech-sub">{subheading}</p>
     </div>
 
@@ -109,8 +110,8 @@ const {
 
 <style>
   .tech-section {
-    padding: var(--section-padding, 5rem) 0;
-    background: var(--color-primary, #1d1e3b);
+    padding: var(--abschnitt) 0;
+    background: var(--color-primary);
     color: white;
   }
   .container {
@@ -120,13 +121,13 @@ const {
   }
   .tech-intro {
     max-width: var(--text-max, none);
-    margin: 0 auto 3rem;
+    margin: 0 auto var(--kopf-abstand);
     text-align: center;
   }
   .tech-badge {
     display: inline-block;
     padding: 0.375rem 0.875rem;
-    background: var(--color-accent, #ef7612);
+    background: var(--color-accent);
     color: white;
     font-size: 0.75rem;
     font-weight: 700;
@@ -136,8 +137,8 @@ const {
     margin-bottom: 1rem;
   }
   .tech-intro h2 {
-    font-size: var(--h2-size, clamp(1.5rem, 3vw, 2.25rem));
-    margin: 0 0 1rem;
+    font-size: var(--h2-size);
+    margin: 0 0 0.75rem;
     color: white;
     line-height: 1.2;
   }
@@ -159,13 +160,9 @@ const {
   .tech-card {
     background: rgba(255, 255, 255, 0.04);
     border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 0.75rem;
-    padding: 1.75rem 1.5rem;
+    border-radius: var(--ecke);
+    padding: var(--karte-innen);
     transition: border-color 0.2s, background 0.2s;
-  }
-  .tech-card:hover {
-    border-color: var(--color-accent, #ef7612);
-    background: rgba(255, 255, 255, 0.06);
   }
   .tech-icon {
     font-size: 2rem;
@@ -173,7 +170,7 @@ const {
     margin-bottom: 0.875rem;
   }
   .tech-title {
-    font-size: 1.125rem;
+    font-size: var(--h3-size);
     font-weight: 700;
     margin: 0 0 0.25rem;
     color: white;
@@ -181,7 +178,7 @@ const {
   .tech-stack {
     font-size: 0.75rem;
     font-family: var(--font-mono);
-    color: var(--color-accent, #ef7612);
+    color: var(--color-accent);
     margin-bottom: 0.875rem;
     letter-spacing: 0.02em;
   }
@@ -203,7 +200,6 @@ const {
   /* stylelint-disable-next-line plugin/no-max-width-media -- Legacy Desktop-First, TODO: refactor to Mobile-First */
   @media (max-width: 640px) {
     .tech-card {
-      padding: 1.5rem 1.25rem;
     }
   }
 </style>

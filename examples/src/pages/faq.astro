@@ -1,8 +1,8 @@
 ---
 /**
  * Beispiel- und Testseite für das weiche Aufklappen (`src/styles/aufklappen.css`).
- * `e2e/faq-filter.spec.ts` misst hier in Chromium, WebKit und Firefox. Die Seite lädt bewusst KEIN
- * `tokens-base.css`: So fällt auf, wenn der Regel die Rückfallwerte für Dauer und Kurve fehlen.
+ * `e2e/faq-filter.spec.ts` misst hier in Chromium, WebKit und Firefox. Den Rückfallwert der
+ * Dauer prüft der Test, indem er den Token aus `tokens-base.css` wegnimmt.
  */
 import ExampleLayout from '../layouts/ExampleLayout.astro';
 import FAQ from '@cw/core/components/blocks/FAQ.astro';

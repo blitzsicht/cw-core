@@ -139,7 +139,7 @@ const page = {
 
 <style>
   .lokale-content {
-    padding: var(--section-padding, 5rem) 0;
+    padding: var(--abschnitt) 0;
   }
   .container {
     max-width: var(--container-max, 72rem);

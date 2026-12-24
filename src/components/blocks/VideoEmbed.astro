@@ -24,6 +24,7 @@
 import AiLabelAmBild from './AiLabelAmBild.astro';
 import VideoClip from './VideoClip.astro';
 import { bildLabel } from '../../utils/bildlabel.js';
+import { ueberschrift } from '../../utils/ueberschrift.js';
 
 interface Props {
   /** YouTube-Video-ID (Facade-Modus). Genau eines von youtubeId/src. */
@@ -57,7 +58,7 @@ const posterLabel = await bildLabel({ bildHerkunft }, poster);
   <div class="container">
     {(heading || sub) && (
       <div class="section-header">
-        {heading && <h2 class="section-heading">{heading}</h2>}
+        {heading && <h2 class="section-heading" set:html={ueberschrift(heading)} />}
         {sub && <p class="section-subheading">{sub}</p>}
       </div>
     )}
@@ -112,7 +113,7 @@ const posterLabel = await bildLabel({ bildHerkunft }, poster);
 
 <style>
   .video-embed {
-    padding: 5rem 0;
+    padding: var(--abschnitt) 0;
     background: var(--color-surface, #f8f9fb);
   }
   .container {
@@ -120,9 +121,9 @@ const posterLabel = await bildLabel({ bildHerkunft }, poster);
     margin-inline: auto;
     padding-inline: 1.5rem;
   }
-  .section-header { text-align: center; margin-bottom: 2.5rem; }
+  .section-header { text-align: center; margin-bottom: var(--kopf-abstand); }
   .section-heading {
-    font-size: var(--h2-size, clamp(1.5rem, 2.5vw, 2rem));
+    font-size: var(--h2-size);
     font-weight: 700;
     color: var(--color-primary);
     margin: 0 0 0.75rem;
@@ -138,7 +139,7 @@ const posterLabel = await bildLabel({ bildHerkunft }, poster);
     margin-inline: auto;
     position: relative;
     aspect-ratio: 16 / 9;
-    border-radius: 0.875rem;
+    border-radius: var(--ecke);
     overflow: hidden;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
     background: #000;
@@ -155,7 +156,7 @@ const posterLabel = await bildLabel({ bildHerkunft }, poster);
     height: 100%;
   }
   .video-facade:focus-visible {
-    outline: 3px solid var(--color-accent, #ef7612);
+    outline: 3px solid var(--color-accent);
     outline-offset: -3px;
   }
   .video-poster {

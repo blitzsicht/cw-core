@@ -19,6 +19,7 @@
  *     note="Paraphrasierte Kundenaussagen."
  *   />
  */
+import { ueberschrift } from '../../utils/ueberschrift.js';
 export interface FeedbackItem {
   /** Quote text. */
   text: string;
@@ -54,7 +55,7 @@ const laufbandDauer = `--cw-feedback-dauer-auto:${items.length * SEKUNDEN_JE_KAR
 <section class="feedback-section">
   <div class="container">
     <div class="feedback-header">
-      <h2>{heading}</h2>
+      <h2 set:html={ueberschrift(heading)} />
       {subheading && <p>{subheading}</p>}
     </div>
   </div>
@@ -82,19 +83,19 @@ const laufbandDauer = `--cw-feedback-dauer-auto:${items.length * SEKUNDEN_JE_KAR
 
 <style>
   .feedback-section {
-    padding: var(--section-padding, 5rem) 0;
+    padding: var(--abschnitt) 0;
     background: var(--color-surface);
     overflow: hidden;
   }
   .feedback-header {
     text-align: center;
-    margin-bottom: 3rem;
+    margin-bottom: var(--kopf-abstand);
     max-width: var(--text-max, none);
     margin-left: auto;
     margin-right: auto;
   }
   .feedback-header h2 {
-    font-size: var(--h2-size, clamp(1.5rem, 3vw, 2rem));
+    font-size: var(--h2-size);
     color: var(--color-primary);
     margin-bottom: 0.75rem;
   }
@@ -130,9 +131,9 @@ const laufbandDauer = `--cw-feedback-dauer-auto:${items.length * SEKUNDEN_JE_KAR
     flex: 0 0 auto;
     width: 320px;
     background: white;
-    border-radius: 0.75rem;
-    padding: 1.75rem;
-    border: 1px solid #e5e7eb;
+    border-radius: var(--ecke);
+    padding: var(--karte-innen);
+    border: 1px solid var(--linie);
     margin: 0;
     position: relative;
   }

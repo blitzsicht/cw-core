@@ -15,9 +15,9 @@
 interface Props {
   /** Primary blob color. Defaults to `var(--color-accent)`. */
   colorA?: string;
-  /** Secondary blob color. Defaults to `var(--color-primary-light, #3b3d6b)`. */
+  /** Secondary blob color. Defaults to `var(--color-primary-light, var(--color-primary))`. */
   colorB?: string;
-  /** Tertiary blob color. Defaults to `var(--color-primary, #1D1E3B)`. */
+  /** Tertiary blob color. Defaults to `var(--color-primary)`. */
   colorC?: string;
   /** Base opacity 0-1. Defaults to 0.55. */
   opacity?: number;
@@ -30,8 +30,8 @@ interface Props {
 
 const {
   colorA = 'var(--color-accent)',
-  colorB = 'var(--color-primary-light, #3b3d6b)',
-  colorC = 'var(--color-primary, #1D1E3B)',
+  colorB = 'var(--color-primary-light, var(--color-primary))',
+  colorC = 'var(--color-primary)',
   opacity = 0.55,
   blur = '80px',
   disabled = false,

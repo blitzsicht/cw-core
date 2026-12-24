@@ -385,7 +385,7 @@ const HeadingTag = hideLeadIntro ? 'h3' : 'h2';
 <style>
   /* Läuft in der Breite des umgebenden Containers wie DatenschutzBlock (cw-core#82). Bis v0.200.0: eigene
      48rem-Spalte, zentriert, mit eigenem Seitenrand — der Art.-13-Teil wirkte eingerückt. */
-  .informationspflicht-block { padding: 2rem 0 5rem; }
+  .informationspflicht-block { padding: 2rem 0 var(--abschnitt); }
   .ip-lead {
     font-size: 1rem;
     line-height: 1.7;
@@ -405,7 +405,7 @@ const HeadingTag = hideLeadIntro ? 'h3' : 'h2';
     font-size: 1.375rem;
     margin-top: 2.5rem;
     color: var(--color-primary);
-    border-top: 2px solid var(--color-accent, #4d9918);
+    border-top: 2px solid var(--color-accent);
     padding-top: 2rem;
   }
   .informationspflicht-block p, .informationspflicht-block li {

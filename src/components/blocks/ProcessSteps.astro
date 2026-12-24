@@ -22,6 +22,7 @@ import { Image } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
 import AiLabelAmBild from './AiLabelAmBild.astro';
 import { bildLabel } from '../../utils/bildlabel.js';
+import { ueberschrift } from '../../utils/ueberschrift.js';
 
 export interface ProcessStep {
   /** Step number (rendered as large faded background number). */
@@ -123,7 +124,7 @@ const subheading = subheadingTemplate.replace('{count}', String(items.length));
 <section class="process-section">
   <div class="container">
     <div class="section-header">
-      <h2 class="section-heading">{heading}</h2>
+      <h2 class="section-heading" set:html={ueberschrift(heading)} />
       <p class="section-subheading">{subheading}</p>
     </div>
 
@@ -168,8 +169,8 @@ const subheading = subheadingTemplate.replace('{count}', String(items.length));
      `columns={2|3|4}` gesetzt ist. Davor brach `.cols-4` (specificity 0,2,0)
      die `@media (max-width: 500px) .steps { 1fr }` Override (specificity 0,1,0)
      und zwang 4 Spalten bei 375 px. */
-  .process-section { padding: 4.5rem 0 5rem; background: white; }
-  .section-header { text-align: center; margin-bottom: 2.5rem; }
+  .process-section { padding: var(--abschnitt) 0; background: white; }
+  .section-header { text-align: center; margin-bottom: var(--kopf-abstand); }
 
   .steps,
   .steps.cols-2,
@@ -203,9 +204,10 @@ const subheading = subheadingTemplate.replace('{count}', String(items.length));
   }
   .step-body {
     background: var(--color-surface);
-    border-radius: 0.75rem;
+    border-radius: var(--ecke);
     padding: 1.5rem;
     height: 100%;
+    border: 1px solid var(--linie);
   }
   .step-icon { font-size: 1.75rem; margin-bottom: 0.75rem; display: block; }
   /* Opt-in v0.171.0: Bild statt Symbol, randlos oben in der Karte. */
@@ -213,8 +215,8 @@ const subheading = subheadingTemplate.replace('{count}', String(items.length));
     /* Anker und Bezugsbreite fuer die KI-Kennzeichnung. */
     position: relative;
     container-type: inline-size;
-    margin: -1.5rem -1.5rem 1rem;
-    border-radius: 0.75rem 0.75rem 0 0;
+    margin: calc(-1 * var(--karte-innen)) calc(-1 * var(--karte-innen)) 1rem;
+    border-radius: var(--ecke) var(--ecke) 0 0;
     overflow: hidden;
     aspect-ratio: 4 / 3;
     background: var(--color-surface);
@@ -225,12 +227,10 @@ const subheading = subheadingTemplate.replace('{count}', String(items.length));
     height: 100%;
     object-fit: cover;
   }
-  .step-body h3 { font-size: 1.0625rem; margin-bottom: 0.5rem; }
+  .step-body h3 { font-size: var(--h3-size); margin-bottom: 0.5rem; }
   .step-body p { font-size: 0.9rem; color: var(--color-muted); line-height: 1.65; margin: 0; }
 
   @media (min-width: 560px) {
-    .process-section { padding: 5rem 0; }
-    .section-header { margin-bottom: 3.5rem; }
     .steps { gap: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
     .steps.cols-2,
     .steps.cols-3,
@@ -261,7 +261,7 @@ const subheading = subheadingTemplate.replace('{count}', String(items.length));
   .weg-bild {
     position: relative;
     container-type: inline-size;
-    border-radius: 1.125rem;
+    border-radius: var(--ecke);
     overflow: hidden;
     aspect-ratio: 4 / 3;
     background: var(--color-surface);
@@ -278,7 +278,7 @@ const subheading = subheadingTemplate.replace('{count}', String(items.length));
     color: var(--color-primary);
     opacity: 0.8;
   }
-  .weg-text h3 { margin: 1rem 0 0.5rem; font-size: clamp(1.4rem, 2.6vw, 1.9rem); line-height: 1.15; }
+  .weg-text h3 { margin: 1rem 0 0.5rem; font-size: var(--h3-abschnitt-size); line-height: 1.15; }
   .weg-text p { margin: 0; font-size: 1.1rem; line-height: 1.6; max-width: var(--text-max, none); }
 
   @media (min-width: 760px) {

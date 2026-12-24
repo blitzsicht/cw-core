@@ -27,6 +27,8 @@ import { Image } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
 import AiLabelAmBild from './AiLabelAmBild.astro';
 import { bildLabel } from '../../utils/bildlabel.js';
+import { rasterSpalten } from '../../utils/raster-spalten.js';
+import { ueberschrift } from '../../utils/ueberschrift.js';
 
 export interface LinkCard {
   /** Card title. Required. */
@@ -66,19 +68,24 @@ const bildDaten = { bildHerkunft };
 const kartenLabel = await Promise.all(
   items.map((c) => (c.image ? bildLabel(bildDaten, c.image) : null)),
 );
+
+/* sizes folgt .cw-kartenraster: eine Spalte, ab 40rem zwei, ab 64rem `spalten`. Container 72rem minus 2 × 1,5rem Rand. */
+const spalten = rasterSpalten(items.length);
+const breite = (n: number) => `calc((100vw - 3rem - ${(n - 1) * 1.5}rem) / ${n})`;
+const sizes = `(min-width: 72rem) ${Math.round((1104 - (spalten - 1) * 24) / spalten)}px, (min-width: 64rem) ${breite(spalten)}, (min-width: 40rem) ${breite(2)}, calc(100vw - 3rem)`;
 ---
 {items.length > 0 && (
 <section class:list={['link-grid-section', background === 'surface' && 'is-surface']}>
   <div class="container">
-    {heading && <h2 class="link-grid-heading">{heading}</h2>}
+    {heading && <h2 class="link-grid-heading" set:html={ueberschrift(heading)} />}
     {intro && <p class="link-grid-intro">{intro}</p>}
 
-    <div class="link-grid">
+    <div class="link-grid cw-kartenraster" style={`--spalten:${spalten}`}>
       {items.map((c, idx) => (
         <a href={c.href} class:list={['link-card', c.image && 'has-image']}>
           {c.image
             ? <span class="link-card-image">
-                <Image src={c.image} alt={c.imageAlt ?? ''} role={c.imageAlt ? undefined : 'presentation'} widths={[320, 480, 640]} sizes="(max-width: 559px) 100vw, (max-width: 919px) 50vw, 25vw" loading="lazy" format="webp" class="link-card-img" />
+                <Image src={c.image} alt={c.imageAlt ?? ''} role={c.imageAlt ? undefined : 'presentation'} widths={[320, 480, 640, 960]} sizes={sizes} loading="lazy" format="webp" class="link-card-img" />
                 {kartenLabel[idx] && <AiLabelAmBild ergebnis={kartenLabel[idx]!.ergebnis} theme={kartenLabel[idx]!.theme} />}
               </span>
             : c.icon && <span class="link-card-icon" aria-hidden="true">{c.icon}</span>}
@@ -92,48 +99,43 @@ const kartenLabel = await Promise.all(
 )}
 
 <style>
-  .link-grid-section { padding: var(--section-padding, 4rem) 0; background: #fff; }
+  .link-grid-section { padding: var(--abschnitt) 0; background: #fff; }
   .link-grid-section.is-surface { background: var(--color-surface, #f8fafc); }
   .container { max-width: var(--container-max, 72rem); margin: 0 auto; padding: 0 1.5rem; }
   .link-grid-heading {
     text-align: center;
     font-family: var(--font-heading, inherit);
     color: var(--color-primary);
-    font-size: var(--h2-size, 2rem);
-    margin: 0 0 0.75rem;
+    font-size: var(--h2-size);
+    margin: 0 0 var(--kopf-abstand);
   }
+  .link-grid-heading:has(+ .link-grid-intro) { margin-bottom: 0.75rem; }
   .link-grid-intro {
     text-align: center;
     color: var(--color-muted, #4b5563);
     max-width: var(--text-max, none);
-    margin: 0 auto 2.5rem;
+    margin: 0 auto var(--kopf-abstand);
     font-size: 1.0625rem;
-  }
-  .link-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-    gap: 1.25rem;
   }
   .link-card {
     display: block;
     background: #fff;
-    border: 1px solid #e5e7eb;
-    border-radius: 0.75rem;
-    padding: 1.25rem 1.5rem;
+    border: 1px solid var(--linie);
+    border-radius: var(--ecke);
+    padding: var(--karte-innen);
     text-decoration: none;
     color: inherit;
     transition: box-shadow 0.2s, border-color 0.2s;
   }
   .is-surface .link-card { background: #fff; }
-  .link-card:hover {
-    border-color: var(--color-accent);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  @media (hover: hover) {
+    .link-card:hover { border-color: var(--color-accent); box-shadow: var(--hover-schatten); }
   }
   .link-card-icon { font-size: 1.5rem; display: block; margin-bottom: 0.5rem; }
   /* Opt-in v0.181.0: Bild statt Symbol, randlos oben in der Karte. Padding der
      Karte wird per negativem Margin zurueckgenommen — dasselbe Muster wie
      `.step-image` in ProcessSteps, damit beide Bloecke gleich aussehen. */
-  .link-card.has-image { padding: 0 0 1.25rem; overflow: hidden; }
+  .link-card.has-image { padding: 0 0 var(--karte-innen); overflow: hidden; }
   .link-card-image {
     /* Anker und Bezugsbreite fuer die KI-Kennzeichnung. */
     position: relative;
@@ -145,12 +147,12 @@ const kartenLabel = await Promise.all(
   }
   .link-card-img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .link-card.has-image strong,
-  .link-card.has-image .link-card-desc { padding: 0 1.5rem; }
+  .link-card.has-image .link-card-desc { padding: 0 var(--karte-innen); }
   .link-card.has-image strong { padding-bottom: 0; }
   .link-card strong {
     display: block;
     color: var(--color-primary);
-    font-size: 1.0625rem;
+    font-size: var(--h3-size);
     margin-bottom: 0.375rem;
   }
   .link-card-desc { color: var(--color-muted, #4b5563); font-size: 0.9375rem; line-height: 1.5; }
