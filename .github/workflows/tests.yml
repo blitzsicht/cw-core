@@ -215,16 +215,16 @@ jobs:
       - run: pnpm --dir examples build
 
       # 7 Formular-Tests + 12 Turnstile (cw-core#324, #328) + 4 ScrollProgress (kein scrollHeight beim Laden, Startwert im Rückfall, 09.11.2026)
-      # + 11 Selbsttest-Baustein (selbsttest.spec.ts, 22.12.2026, ops#1481)
+      # + 13 Selbsttest-Baustein (selbsttest.spec.ts, 22.12.2026, ops#1481; 2 davon für den Layout-Sprung beim Laden, ops#1493)
       # + 33 Aufklappen und Filter (faq-filter.spec.ts, 11 Tests je in Chromium, WebKit und Firefox, 23.12.2026)
-      - name: Formulare absenden, ScrollProgress, Selbsttest, Aufklappen und Filter (67 Tests erwartet)
+      - name: Formulare absenden, ScrollProgress, Selbsttest, Aufklappen und Filter (69 Tests erwartet)
         working-directory: e2e
         run: |
           set -euo pipefail
           pnpm exec playwright test | tee ausgabe.txt
           ANZAHL=$(grep -oE '[0-9]+ passed' ausgabe.txt | grep -oE '[0-9]+' || echo 0)
-          if [ "${ANZAHL:-0}" -ne 67 ]; then
-            echo "::error::Erwartet waren 67 bestandene Tests, gezählt: $ANZAHL"
+          if [ "${ANZAHL:-0}" -ne 69 ]; then
+            echo "::error::Erwartet waren 69 bestandene Tests, gezählt: $ANZAHL"
             exit 1
           fi
           # Die Summe allein sagt nicht, ob WebKit und Firefox dabei waren.
