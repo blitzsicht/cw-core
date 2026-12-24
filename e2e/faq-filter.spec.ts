@@ -78,7 +78,10 @@ for (const { name, erste, antwort } of AUFKLAPPER) {
     await page.goto('/faq/');
     expect(await anteileNachKlick(page, erste, 'auf'), 'Öffnen springt').toEqual([25, 50, 75]);
     // Safari klappt sofort zu (aufklappen.css). Ohne diese Zeile bliebe der Test grün, wenn es alle tun.
-    expect(await anteileNachKlick(page, erste, 'zu'), 'Schließen').toEqual(browserName === 'webkit' ? [0, 0, 0] : [75, 50, 25]);
+    const [zu, sonst] = browserName === 'webkit'
+      ? [[0, 0, 0], 'Schließen: Kann Safari es jetzt weich ([75, 50, 25])? Dann diesen Zweig streichen, dazu den Satz in aufklappen.css und in docs/ui-lexikon.md (accordion)']
+      : [[75, 50, 25], 'Schließen springt'];
+    expect(await anteileNachKlick(page, erste, 'zu'), sonst as string).toEqual(zu);
 
     // Mit der echten Dauer: ganz auf, nichts abgeschnitten, kein Rest nach dem Zuklappen.
     const start = await hoehe(page, erste);

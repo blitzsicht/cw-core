@@ -60,28 +60,40 @@ async function plausibleStub(page: Page) {
  */
 async function mitAngehaltenemHtml(basis: string, lauf: (url: string) => Promise<void>) {
   let pausen = 0;
+  let laeuft = true;
+  let fehler: Error | undefined;
   const server = createServer(async (req, res) => {
-    const antwort = await fetch(new URL(req.url ?? '/', basis));
-    const typ = antwort.headers.get('content-type') ?? '';
-    res.writeHead(antwort.status, { 'content-type': typ });
-    if (!typ.includes('text/html')) return void res.end(Buffer.from(await antwort.arrayBuffer()));
-    const teile = (await antwort.text()).split('</form>');
-    for (const [i, teil] of teile.entries()) {
-      res.write(teil + (i < teile.length - 1 ? '</form>' : ''));
-      if (i < teile.length - 1) {
-        pausen += 1;
-        await new Promise((r) => setTimeout(r, 300));
+    try {
+      const antwort = await fetch(new URL(req.url ?? '/', basis));
+      const typ = antwort.headers.get('content-type') ?? '';
+      res.writeHead(antwort.status, { 'content-type': typ });
+      if (!typ.includes('text/html')) return void res.end(Buffer.from(await antwort.arrayBuffer()));
+      const teile = (await antwort.text()).split('</form>');
+      for (const [i, teil] of teile.entries()) {
+        res.write(teil + (i < teile.length - 1 ? '</form>' : ''));
+        if (i < teile.length - 1) {
+          pausen += 1;
+          await new Promise((r) => setTimeout(r, 300));
+        }
       }
+      res.end();
+    } catch (e) {
+      // Sonst hinge die Anfrage bis zum Zeitlimit, und niemand erführe den Grund.
+      if (laeuft) fehler ??= new Error(`Testserver: Nachladen von ${req.url} scheiterte`, { cause: e });
+      res.destroy();
     }
-    res.end();
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   try {
     await lauf(`http://127.0.0.1:${(server.address() as AddressInfo).port}${SEITE}`);
+  } catch (e) {
+    throw fehler ?? e; // die Ursache, nicht das „net::ERR_EMPTY_RESPONSE“ danach
   } finally {
+    laeuft = false;
     server.closeAllConnections();
     server.close();
   }
+  if (fehler) throw fehler;
   expect(pausen, 'zwei Formulare, sonst hat der Server nichts angehalten').toBe(2);
 }
 
@@ -217,15 +229,19 @@ test.describe('Selbsttest', () => {
 
   test('nichts springt beim Laden, auch wenn das HTML vor dem Skript stockt', async ({ page, baseURL }) => {
     await page.addInitScript(() => {
-      const w = window as unknown as { __cls: number; __bilder: number };
+      const w = window as unknown as { __cls: number; __bilder: number; __tot: number };
       w.__cls = 0;
       w.__bilder = 0;
+      w.__tot = 0;
       new PerformanceObserver((l) => {
         for (const e of l.getEntries()) w.__cls += (e as unknown as { value: number }).value;
       }).observe({ type: 'layout-shift', buffered: true });
       // Bilder, in denen ein Formular da ist, sein Skript aber noch nicht lief.
       const bild = () => {
         if (document.querySelector('[data-selbsttest]:not([data-bereit]) .selbsttest-ohne-js')) w.__bilder += 1;
+        // Davon die, in denen „Weiter“ schon zu sehen ist, obwohl ein Klick noch nichts tut.
+        const weiter = document.querySelector('[data-selbsttest]:not([data-bereit]) [data-weiter]');
+        if (weiter?.checkVisibility({ visibilityProperty: true })) w.__tot += 1;
         if (document.readyState !== 'complete') requestAnimationFrame(bild);
       };
       requestAnimationFrame(bild);
@@ -233,11 +249,13 @@ test.describe('Selbsttest', () => {
     await mitAngehaltenemHtml(baseURL!, async (url) => {
       await page.goto(url, { waitUntil: 'networkidle' });
       const m = await page.evaluate(() => {
-        const w = window as unknown as { __cls: number; __bilder: number };
-        return { cls: w.__cls, bilder: w.__bilder };
+        const w = window as unknown as { __cls: number; __bilder: number; __tot: number };
+        return { cls: w.__cls, bilder: w.__bilder, tot: w.__tot };
       });
       expect(m.bilder, 'kein Bild vor dem Skript: die Messung hätte nichts sehen können').toBeGreaterThan(2);
       expect(m.cls).toBe(0);
+      expect(m.tot, 'Bilder mit sichtbarem, aber wirkungslosem „Weiter“').toBe(0);
+      for (const t of [T1, T2]) await expect(page.locator(`${t} [data-weiter]`)).toBeVisible();
     });
   });
 
