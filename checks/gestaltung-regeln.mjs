@@ -390,6 +390,13 @@ export const HOVER = {
     soll: 'nicht anklickbar',
     html: seite(`${TOKENS} .karte[data-reveal]:hover { transform: translateY(-4px); }`, GUT.replaceAll('<div class="karte"', '<div data-reveal class="karte"')),
   },
+  // Gestaffeltes Einblenden: Die Verzögerung fiele sonst zwischen die beiden Messungen und sähe wie Anheben aus.
+  'verzögert eingeblendete Karte ist kein Anheben': {
+    soll: null,
+    html: seite(`${TOKENS} .karte[data-reveal] { transform: translateY(20px); transition: transform 0.4s 0.12s; } .karte[data-reveal].da { transform: none; }`,
+      `<div style="height:1600px"></div>${GUT.replaceAll('<div class="karte"', '<div data-reveal class="karte"')}`)
+      .replace('</body>', `<script>new IntersectionObserver((e) => e.forEach((x) => x.isIntersecting && x.target.classList.add('da'))).observe(document.querySelector('[data-reveal]'));</script></body>`),
+  },
   'Karte höher als das Fenster unter klebendem Kopf': {
     soll: 'nicht anklickbar',
     html: seite(`${TOKENS} header { position: sticky; top: 0; height: 90px; background: #fff; z-index: 9; } div.karte { min-height: 2400px; } div.karte:hover { transform: translateY(-4px); }`, `<header></header>${GUT}`),

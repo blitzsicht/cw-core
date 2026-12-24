@@ -140,6 +140,13 @@ test('Lightbox: Bildkarte ohne href wird Auslöser, Dialog mit Label', async () 
   assert.match(dialog, /aria-label="Schließen"/);
 });
 
+test('Lightbox: Betonung aus der Überschrift steht nicht im Namen des Dialogs', async () => {
+  const img = await bild();
+  const html = await render(LS, { heading: 'Unsere <b>Leistungen</b>', cardStyle: 'image', lightbox: true, items: [{ title: 'Empfang', imageSrc: img, imageAlt: 'Tresen' }] });
+  assert.match(html, /<h2[^>]*>Unsere <b>Leistungen<\/b>/);
+  assert.match(html, /<dialog class="leistung-lightbox" aria-label="Bild vergrößert: Unsere Leistungen">/);
+});
+
 test('Gegenprobe Lightbox: ohne lightbox kein Dialog, keine Auslöser', async () => {
   const img = await bild();
   const html = await render(LS, { cardStyle: 'image', items: [{ title: 'Empfang', imageSrc: img }] });

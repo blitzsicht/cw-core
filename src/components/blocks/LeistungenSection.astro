@@ -25,7 +25,7 @@ import type { ImageMetadata } from 'astro';
 import AiLabelAmBild from './AiLabelAmBild.astro';
 import { bildLabel } from '../../utils/bildlabel.js';
 import { ctaAttrs } from '../../utils/analytics/cta-kind.js';
-import { ueberschrift } from '../../utils/ueberschrift.js';
+import { ueberschrift, ohneBetonung } from '../../utils/ueberschrift.js';
 
 export interface LeistungItem {
   /** Emoji or short string used as a decorative icon. */
@@ -200,7 +200,7 @@ const leistungSizes = `(max-width: 640px) calc(100vw - 3rem), (min-width: 1152px
       </div>
     </div>
     {hatLightbox && (
-      <dialog class="leistung-lightbox" aria-label={`Bild vergrößert: ${heading}`}>
+      <dialog class="leistung-lightbox" aria-label={`Bild vergrößert: ${ohneBetonung(heading)}`}>
         <form method="dialog" class="leistung-lightbox-bar">
           <p class="leistung-lightbox-titel"></p>
           <button class="leistung-lightbox-close" aria-label="Schließen">

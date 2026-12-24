@@ -92,5 +92,5 @@ const serviceForSchema = siteData.services.find(s => s.id === slug);
     padding: 0.75rem 2rem; border-radius: 0.375rem; font-weight: 600;
     text-decoration: none; transition: background 0.2s;
   }
-  .btn-primary:hover { background: var(--color-accent-hover); }
+  .btn-primary:hover { background: var(--color-accent-hover, color-mix(in srgb, var(--color-accent), #000 18%)); }
 </style>

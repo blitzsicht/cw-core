@@ -44,3 +44,28 @@ test('Gegenprobe: der alte Wert aus PageHero wird gemeldet', () => {
   const alt = '<style>.ph-btn-primary { background: var(--color-accent); color: var(--color-primary-dark, var(--color-primary)); }</style>';
   assert.equal(ohneToken(alt).treffer.length, 1);
 });
+
+/** Hintergründe beim Überfahren aus `--color-accent-hover`, die ohne das Token nichts ändern oder ungültig (durchsichtig) sind. */
+export function hoverOhneReaktion(css) {
+  const werte = [...ohneKommentare(css).matchAll(/:hover[^{}]*\{[^{}]*?background(?:-color)?:\s*(var\(--color-accent-hover[^;}]*)/g)].map((m) => m[1].trim());
+  return { gesehen: werte.length, treffer: werte.filter((w) => !/^var\(--color-accent-hover,\s*color-mix\(/.test(w)) };
+}
+
+test('Akzentknöpfe reagieren beim Überfahren auch ohne --color-accent-hover', () => {
+  const dateien = readdirSync(ORDNER).filter((d) => d.endsWith('.astro')).map((d) => new URL(d, ORDNER));
+  dateien.push(new URL('../src/styles/tokens-base.css', import.meta.url), new URL('../src/templates/leistung-page.astro.template', import.meta.url));
+  let gesehen = 0;
+  const treffer = [];
+  for (const datei of dateien) {
+    const r = hoverOhneReaktion(readFileSync(datei, 'utf8'));
+    gesehen += r.gesehen;
+    treffer.push(...r.treffer.map((t) => `${datei.pathname.split('/').pop()}: ${t}`));
+  }
+  assert.ok(gesehen >= 10, `nur ${gesehen} Regeln gefunden, der Test misst nichts mehr`);
+  assert.deepEqual(treffer, []);
+});
+
+test('Gegenprobe: Ruhefarbe als Ersatzwert und fehlender Ersatzwert werden gemeldet', () => {
+  assert.equal(hoverOhneReaktion('.a:hover { background: var(--color-accent-hover, var(--color-accent)); }').treffer.length, 1);
+  assert.equal(hoverOhneReaktion('.a:hover { background: var(--color-accent-hover); }').treffer.length, 1);
+});

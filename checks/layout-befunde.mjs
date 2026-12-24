@@ -192,7 +192,7 @@ export function layoutBefunde() {
 export async function bereiteVor(page) {
   await page.addStyleTag({
     content: `
-      *, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; }
+      *, *::before, *::after { animation-duration: 0s !important; animation-delay: 0s !important; transition-duration: 0s !important; transition-delay: 0s !important; }
       [data-reveal] { opacity: 1 !important; }
       :root:not([data-hover-messung]) [data-reveal] { transform: none !important; }
     `,
