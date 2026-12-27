@@ -22,6 +22,26 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 
 ---
 
+## [Unreleased]
+
+**Feature:** Klick-Fragen im Kontaktformular — ContactForm `extraFields` mit `type: 'radio'`, `extraFieldsPosition`, `messageRequired` (blitzsicht-ops#1486)
+
+Kontext: Vergleich mit zwei Lead-Portalen für Kopierer am 27.12.2026. Beide fragen zuerst per Klick nach dem Bedarf und
+erst danach nach den Kontaktdaten. Unser Formular verlangte einen selbst geschriebenen Text. Ob Klick-Fragen mehr
+Anfragen bringen, ist nicht gemessen. Das Telefonfeld gibt es seit v0.196.0 (`phone`).
+
+- `extraFields`, neuer Typ `radio`: alle Antworten sichtbar, `fieldset` mit `legend`, keine Vorauswahl, Klickfläche 44 px.
+- `extraFieldsPosition: 'vor-nachricht' | 'zuerst'` (Default `'vor-nachricht'`): `'zuerst'` stellt die Fragen vor die
+  Kontaktdaten, im Markup und damit auch in der Tab-Reihenfolge.
+- `messageRequired` (Default `true`): `false` macht die Nachricht freiwillig. Der Server verlangt sie ohnehin nicht.
+
+Tests: `tests/blocks/contactform-klickfragen.test.js` (8, neu), vor der Umsetzung 6 rot. Ohne die neuen Props bleibt das
+Markup gleich, das prüfen die Schnappschüsse in `contactform-pflichtfelder.test.js`.
+
+Keine `[kunde]`-Zeile: reines Opt-in. **Migrations-Hinweis:** Keiner.
+
+---
+
 ## v0.206.1 (2026-12-23)
 
 **Fix:** Die Rettungskopie an Telegram kommt vollständig an, und eine Anfrage kann den Bot nicht fluten (Review von #333)

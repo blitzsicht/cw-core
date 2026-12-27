@@ -384,10 +384,13 @@ Features: Loading-Spinner, Honeypot-Spamschutz, Inline-Erfolg/Fehler-Zustand, No
 | Prop | Typ | Default | Wirkung |
 |---|---|---|---|
 | `phone` | `'off' \| 'optional' \| 'required'` | `'off'` | Feld `telefon` (`type="tel"`) unter der E-Mail |
-| `extraFields` | `Array<{ name, label, type, required?, options?, placeholder?, maxlength?, autocomplete?, toolparamdescription? }>` | `[]` | Felder zwischen „Unternehmen“ und „Nachricht“; `type`: `'text' \| 'textarea' \| 'select' \| 'tel'` |
+| `extraFields` | `Array<{ name, label, type, required?, options?, placeholder?, maxlength?, autocomplete?, toolparamdescription? }>` | `[]` | Felder zwischen „Unternehmen“ und „Nachricht“; `type`: `'text' \| 'textarea' \| 'select' \| 'tel' \| 'radio'` |
+| `extraFieldsPosition` | `'vor-nachricht' \| 'zuerst'` | `'vor-nachricht'` | `'zuerst'`: Zusatzfelder vor den Kontaktdaten (Klick-Fragen) |
+| `messageRequired` | `boolean` | `true` | `false`: Nachricht freiwillig, sinnvoll nur mit `extraFields` zum Anliegen |
 
-Ohne beide Props ist das Markup Byte für Byte das bisherige. Ein `select` hat immer eine leere erste
-Option („Bitte wählen“, per `placeholder` änderbar). Mit `agentTool` tragen die neuen Felder
+Ohne diese Props ist das Markup Byte für Byte das bisherige. Ein `select` hat immer eine leere erste
+Option („Bitte wählen“, per `placeholder` änderbar). `radio` zeigt alle Antworten zum Anklicken, ohne
+Vorauswahl, und lässt sich nicht abwählen: Freiwillige Fragen brauchen eine Antwort wie „Weiß ich noch nicht“. Mit `agentTool` tragen die neuen Felder
 `toolparamdescription` (Default: das Label).
 
 `required` im Formular hält nur den Browser auf. Am Server prüft `requiredFields`; die Feldnamen
