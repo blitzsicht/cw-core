@@ -39,10 +39,15 @@ interface ContactFormExtraField {
   name: string;
   /** Sichtbares Label, z. B. 'Anliegen / Thema'. */
   label: string;
-  type: 'text' | 'textarea' | 'select' | 'tel';
+  /** `radio`: alle Antworten sichtbar zum Anklicken, ohne Vorauswahl. */
+  type: 'text' | 'textarea' | 'select' | 'tel' | 'radio';
   /** HTML-`required` plus Pflicht-Stern im Label; ohne steht „(optional)“ dahinter. */
   required?: boolean;
-  /** Nur `select`: die Auswahl. Davor steht immer eine leere Option. */
+  /**
+   * Nur `select` und `radio`: die Auswahl. Beim `select` steht davor immer eine leere Option.
+   * Ein Radio lässt sich nicht abwählen, deshalb bei freiwilligen Fragen eine Antwort wie
+   * „Weiß ich noch nicht“ mitgeben.
+   */
   options?: string[];
   /** `text`/`tel`/`textarea`: Platzhalter. Bei `select`: Text der leeren ersten Option (Default „Bitte wählen“). */
   placeholder?: string;
@@ -113,6 +118,17 @@ interface Props {
    * steht es doppelt in der Mail, und im Formular `maxlength: 60` setzen.
    */
   extraFields?: ContactFormExtraField[];
+  /**
+   * Nur `formType="contact"`: Platz der `extraFields`. `'vor-nachricht'` (Default) = wie bisher
+   * nach den Kontaktdaten. `'zuerst'` = vor den Kontaktdaten, für Klick-Fragen zum Bedarf
+   * (blitzsicht-ops#1486). Ob das mehr Anfragen bringt, ist nicht gemessen.
+   */
+  extraFieldsPosition?: 'vor-nachricht' | 'zuerst';
+  /**
+   * Nur `formType="contact"`: `false` macht die Nachricht freiwillig, sinnvoll nur, wenn
+   * `extraFields` das Anliegen abfragen. Default `true`. Der Server verlangt sie nicht.
+   */
+  messageRequired?: boolean;
   /**
    * Antwortfrist, die der Kunde SELBST zugesagt hat — `siteData.antwortfrist`, z. B.
    * `'24 Stunden'` (die Dauer, wie sie hinter „innerhalb von“ steht). Nur formType
@@ -203,6 +219,8 @@ const {
   antwortfrist,
   phone = 'off',
   extraFields = [],
+  extraFieldsPosition = 'vor-nachricht',
+  messageRequired = true,
 } = Astro.props;
 
 if (agentTool && adsConsent) {
@@ -245,6 +263,12 @@ if (!turnstileSiteKey && import.meta.env.PROD) {
     'Setze PUBLIC_TURNSTILE_SITE_KEY in Vercel-Env oder übergib turnstileSiteKey-Prop.'
   );
 }
+
+// Reihenfolge der drei Blöcke im Kontaktformular. Im Markup statt per CSS `order`, sonst
+// läuft die Tab-Reihenfolge gegen die sichtbare.
+const kontaktTeile = extraFieldsPosition === 'zuerst'
+  ? (['zusatz', 'kontakt', 'nachricht'] as const)
+  : (['kontakt', 'zusatz', 'nachricht'] as const);
 
 const useWeb3Forms = !actionUrl;
 const hasKey = useWeb3Forms ? (!!formKey && !formKey.startsWith('TODO')) : true;
@@ -300,7 +324,7 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
         <input type="hidden" name={f} data-attribution={f} value="" />
       ))}
 
-      {formType === 'contact' && (
+      {formType === 'contact' && kontaktTeile.map((teil) => teil === 'kontakt' ? (
         <>
           <div class="form-row">
             <label for="cf-name">Ihr Name <span aria-hidden="true">*</span></label>
@@ -323,13 +347,30 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
             <label for="cf-company">Unternehmen <span class="optional">(optional)</span></label>
             <input type="text" id="cf-company" name="company" autocomplete="organization" toolparamdescription={param('Firmenname, falls die Anfrage für ein Unternehmen ist (optional)')} />
           </div>
+        </>
+      ) : teil === 'zusatz' ? (
+        <>
           {/* Zusatzfelder (Prop `extraFields`) nach den Kontaktdaten, vor der Nachricht: sie
               beschreiben das Anliegen (Thema, Ort, Erreichbarkeit), die Nachricht ergänzt es.
-              Name, E-Mail, Telefon und Unternehmen bleiben als Kontaktblock zusammen. */}
+              Name, E-Mail, Telefon und Unternehmen bleiben als Kontaktblock zusammen. Mit
+              `extraFieldsPosition="zuerst"` stehen sie davor. */}
           {extraFields.map((f) => {
             const id = `cf-${f.name}`;
             const pflicht = f.required === true;
             const beschreibung = param(f.toolparamdescription ?? (pflicht ? f.label : `${f.label} (optional)`));
+            if (f.type === 'radio') return (
+              <fieldset class="form-row form-choice">
+                <legend>{f.label}{' '}{pflicht ? <span aria-hidden="true">*</span> : <span class="optional">(optional)</span>}</legend>
+                <div class="form-choice-options">
+                  {(f.options ?? []).map((o) => (
+                    <label class="form-choice-option">
+                      <input type="radio" name={f.name} value={o} required={pflicht} toolparamdescription={beschreibung} />
+                      <span>{o}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            );
             return (
               <div class="form-row">
                 <label for={id}>{f.label}{' '}{pflicht ? <span aria-hidden="true">*</span> : <span class="optional">(optional)</span>}</label>
@@ -346,12 +387,13 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
               </div>
             );
           })}
-          <div class="form-row">
-            <label for="cf-message">Nachricht <span aria-hidden="true">*</span></label>
-            <textarea id="cf-message" name="message" rows="4" required toolparamdescription={param('Das Anliegen in eigenen Worten')}></textarea>
-          </div>
         </>
-      )}
+      ) : (
+        <div class="form-row">
+          <label for="cf-message">Nachricht {messageRequired ? <span aria-hidden="true">*</span> : <span class="optional">(optional)</span>}</label>
+          <textarea id="cf-message" name="message" rows="4" required={messageRequired} toolparamdescription={param(messageRequired ? 'Das Anliegen in eigenen Worten' : 'Das Anliegen in eigenen Worten (optional)')}></textarea>
+        </div>
+      ))}
 
       {formType === 'audit' && (
         <>
@@ -857,7 +899,7 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
   .contact-form label {
     font-size: 0.875rem;
     font-weight: 600;
-    color: var(--color-primary);
+    color: var(--form-label-color, var(--color-primary));
   }
 
   .contact-form .optional {
@@ -868,7 +910,8 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
 
   .contact-form input,
   .contact-form textarea,
-  .contact-form select {
+  .contact-form select,
+  .contact-form .form-choice-option {
     padding: 0.625rem 0.875rem;
     border: 1px solid #d1d5db;
     border-radius: 0.375rem;
@@ -895,6 +938,55 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
     .contact-form textarea,
     .contact-form select { font-size: 1rem; }
   }
+
+  /* Klick-Fragen (`extraFields` mit type "radio"). Das native Radio bleibt sichtbar: es zeigt
+     den Zustand auch ohne Farbe und behält Pfeiltasten und Fokus des Browsers. Rahmen,
+     Rundung und Innenabstand teilt sich die Antwort mit den Textfeldern (Regel oben), die
+     weiße Fläche nicht: Ihre Schrift ist die Label-Farbe, und die ist auf dunklen Seiten hell.
+     Dunkle Seiten setzen `--form-label-color`, das färbt Labels, Fragen und Auswahl zusammen. */
+  .contact-form .form-choice {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+  .contact-form .form-choice legend {
+    padding: 0;
+    margin-bottom: 0.375rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--form-label-color, var(--color-primary));
+  }
+  .form-choice-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .contact-form .form-choice-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: auto;
+    min-height: 2.75rem;
+    font-weight: 400;
+    background: transparent;
+    cursor: pointer;
+  }
+  .contact-form .form-choice-option:has(input:checked) {
+    border-color: currentColor;
+    box-shadow: inset 0 0 0 1px currentColor;
+  }
+  .contact-form .form-choice-option input {
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+    padding: 0;
+    flex-shrink: 0;
+    color: inherit;
+    accent-color: currentColor;
+  }
+  /* Fokusrahmen nur bei Tastaturbedienung, nicht nach jedem Klick. */
+  .contact-form .form-choice-option input:focus:not(:focus-visible) { outline: none; }
 
   /* Hinweiszeile unter/zwischen Feldern (formType="empfehlung"). */
   .contact-form .form-hint {

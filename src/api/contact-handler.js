@@ -136,7 +136,8 @@ import { erstelleRateLimit } from './rate-limit.js';
  *   oder feste Felder (`telefon`, `zeitfenster`, `company` …).
  * @property {Record<string, string>} [extraFieldLabels] – Anzeigename je Feld aus `extraFields`
  *   in der Mail ans Postfach (Text und HTML) und in der Meldung von `requiredFields`. Ohne
- *   Eintrag bleibt der Feldname. Telegram zeigt Zusatzfelder nicht (außer `paket` im
+ *   Eintrag bleibt der Feldname, und das Feld fehlt im Zitat des Antwort-Knopfs (es geht an
+ *   den Kunden zurück). Telegram zeigt Zusatzfelder nicht (außer `paket` im
  *   Minimalmodus, mit festem Label); die Bestätigungsmail bekommt sie weiter unter dem Feldnamen.
  */
 
@@ -806,7 +807,12 @@ export function createContactHandler(config) {
       leadAttribution: attribution,
       subject: verdacht ? `[Spamverdacht] ${subject}` : subject,
       ...(extras.length
-        ? { extraFields: extras.filter(([, v]) => v).map(([k, v]) => /** @type {[string, string]} */ ([labelFuer(k), v])) }
+        ? {
+            extraFields: extras.filter(([, v]) => v).map(([k, v]) => /** @type {[string, string]} */ ([labelFuer(k), v])),
+            // Ins Zitat an den Kunden nur Felder mit eigenem Label. Ohne Label ist es ein technisches
+            // Feld (z. B. der Seitenpfad), das nur das Postfach angeht.
+            quoteFields: extras.filter(([k, v]) => v && labelFuer(k) !== k).map(([k, v]) => /** @type {[string, string]} */ ([labelFuer(k), v])),
+          }
         : {}),
     });
 

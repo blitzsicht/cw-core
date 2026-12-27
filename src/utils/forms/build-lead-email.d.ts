@@ -18,6 +18,13 @@ export interface BuildLeadEmailInput {
   leadEmpfohlen?: string;
   /** gclid + utm_* (Ad-Herkunft) */
   leadAttribution?: Record<string, string>;
+  /** Zusätzliche „Label: Wert“-Paare in der Lead-Mail (Reihenfolge bleibt) */
+  extraFields?: Array<[string, string]>;
+  /**
+   * Zusatzfelder für das Zitat „Ursprüngliche Anfrage“ hinter dem Antwort-Knopf. Es geht an den
+   * Kunden zurück, deshalb keine technischen Felder (z. B. Seitenpfad).
+   */
+  quoteFields?: Array<[string, string]>;
   /** Betreff der Lead-Mail (intern beim Customer) */
   subject: string;
 }
