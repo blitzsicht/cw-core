@@ -58,7 +58,8 @@ export interface ContactHandlerConfig {
   /**
    * Anzeigename je Feld aus `extraFields` (Default `{}`), z. B. `{ anliegen: 'Anliegen / Thema' }`.
    * Gilt für die Mail ans Postfach (Text und HTML) und die Meldung von `requiredFields`. Ohne
-   * Eintrag bleibt der Feldname. Telegram zeigt Zusatzfelder nicht (außer `paket` bei
+   * Eintrag bleibt der Feldname, und das Feld fehlt im Zitat des Antwort-Knopfs (es geht an den
+   * Kunden zurück). Telegram zeigt Zusatzfelder nicht (außer `paket` bei
    * `leadSink: 'minimal'`, mit festem Label); `confirmation.text` bekommt weiter die Feldnamen.
    */
   extraFieldLabels?: Record<string, string>;

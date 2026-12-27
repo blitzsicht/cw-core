@@ -15,6 +15,7 @@
  */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { renderer, schliessen, normalize } from './_render-astro.js';
 import { checkWebMcpForms } from '../../src/integrations/ai-discovery/webmcp-form-check.js';
 
@@ -100,4 +101,23 @@ test('agentTool: Radios tragen eine Beschreibung, der WebMCP-Guard meldet nichts
   const html = await form({ extraFields: FRAGEN, agentTool: true });
   assert.ok(radios(html, 'Format').every((a) => /toolparamdescription="Welches Format brauchen Sie\? \(optional\)"/.test(a)));
   assert.deepEqual(checkWebMcpForms([{ page: '/kontakt', html }]), []);
+});
+
+/**
+ * Dunkle Seiten überschreiben nur `.contact-form label` und die Textfelder (customer-platzfrei,
+ * tokens.css). Eine feste helle Fläche unter der Antwort ergäbe dort Hell auf Weiß (Review #339).
+ * Geprüft wird die Quelle, die Farben im Browser misst dieser Test nicht.
+ */
+test('radio: Antwort ohne eigene Fläche, Frage und Label teilen sich eine Farbvariable', async () => {
+  const css = /<style>([\s\S]*?)<\/style>/.exec(await readFile(new URL(`../../${FORM}`, import.meta.url), 'utf8'))?.[1] ?? '';
+  const regeln = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .map(([, s, d]) => ({ sel: s.split(',').map((t) => t.trim()), dekl: d }));
+  /** Letzter Wert einer Eigenschaft für genau diesen Selektor. @param {string} sel @param {string} prop */
+  const wert = (sel, prop) => regeln.filter((r) => r.sel.includes(sel))
+    .flatMap((r) => [...r.dekl.matchAll(new RegExp(`(?:^|[;\\s])${prop}:\\s*([^;]+)`, 'g'))].map((m) => m[1].trim())).at(-1);
+  assert.equal(wert('.contact-form input', 'background'), '#fff', 'Kontrolle: der Leser findet Regeln');
+  assert.equal(wert('.contact-form .form-choice-option', 'background'), 'transparent');
+  const label = wert('.contact-form label', 'color');
+  assert.match(label ?? '', /^var\(--form-label-color,/);
+  assert.equal(wert('.contact-form .form-choice legend', 'color'), label);
 });

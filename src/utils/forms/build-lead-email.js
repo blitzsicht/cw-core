@@ -34,6 +34,9 @@ const FOOTER_LINK = 'https://blitzsicht.com';
  * @property {string} [leadEmpfohlen] – Vorname oder Firma der empfohlenen Person (formType="empfehlung")
  * @property {Record<string, string>} [leadAttribution] – gclid + utm_* (Ad-Herkunft)
  * @property {Array<[string, string]>} [extraFields] – zusätzliche "Label: Wert"-Paare (Reihenfolge bleibt)
+ * @property {Array<[string, string]>} [quoteFields] – Zusatzfelder fuer das Zitat „Ursprüngliche
+ *                                   Anfrage“ hinter dem Antwort-Knopf. Es geht an den Kunden
+ *                                   zurueck, deshalb keine technischen Felder (z. B. Seitenpfad)
  * @property {string}  subject       – Betreff der Lead-Mail (intern)
  */
 
@@ -103,6 +106,7 @@ export function buildLeadEmail(input) {
     leadEmpfohlen = '',
     leadAttribution = undefined,
     extraFields = [],
+    quoteFields = [],
     subject,
   } = input;
 
@@ -119,12 +123,15 @@ export function buildLeadEmail(input) {
 
   // Mailto-Body mit freundlichem Opener + originaler Anfrage als Quote
   const replyGreeting = leadName.trim() ? `Hallo ${leadName},` : 'Hallo,';
+  const zitat = [quoteFields.map(([label, value]) => `${label}: ${value}`).join('\n'), leadMessage]
+    .filter(Boolean)
+    .join('\n\n');
   const replyBody =
     `${replyGreeting}\n\n` +
     `vielen Dank für Ihre Anfrage über unsere Website. ` +
     `Gerne komme ich auf Ihr Anliegen zurück.\n\n` +
     `Mit freundlichen Grüßen\n\n\n` +
-    `---\nUrsprüngliche Anfrage:\n${leadMessage || '(keine Nachricht)'}`;
+    `---\nUrsprüngliche Anfrage:\n${zitat || '(keine Nachricht)'}`;
   const replySubject = `Re: Ihre Anfrage über ${siteName}`;
   const mailtoHref =
     `mailto:${encodeURIComponent(leadEmail)}` +

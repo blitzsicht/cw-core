@@ -425,6 +425,9 @@ export default createContactHandler({
   ohne `formType` (Audit, Bewerbung, Warteliste) an diesem Endpoint.
 - `zeitfenster` (max. 60 Zeichen) erscheint in der Mail als „Zeitfenster“ und in Telegram. Die
   übrigen Zusatzfelder erscheinen nur in der Mail, mit ihrem Label aus `extraFieldLabels`.
+- Der Antwort-Knopf in der Mail zitiert die Anfrage für den Kunden: Felder mit Label und die Nachricht.
+  Technische Felder (z. B. den Seitenpfad) deshalb ohne Label lassen.
+- Dunkle Seiten setzen `--form-label-color`: färbt Labels, Klick-Fragen und die gewählte Antwort.
 
 ## Neue Kundensite aufsetzen
 

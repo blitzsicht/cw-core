@@ -34,8 +34,12 @@ Anfragen bringen, ist nicht gemessen. Das Telefonfeld gibt es seit v0.196.0 (`ph
 - `extraFieldsPosition: 'vor-nachricht' | 'zuerst'` (Default `'vor-nachricht'`): `'zuerst'` stellt die Fragen vor die
   Kontaktdaten, im Markup und damit auch in der Tab-Reihenfolge.
 - `messageRequired` (Default `true`): `false` macht die Nachricht freiwillig. Der Server verlangt sie ohnehin nicht.
+- Antwort-Knopf in der Lead-Mail: Das Zitat enthält jetzt auch die Zusatzfelder mit Label aus `extraFieldLabels`. Vorher
+  stand bei leerer Nachricht „(keine Nachricht)“, obwohl die Fragen beantwortet waren. Felder ohne Label bleiben draußen.
+- `--form-label-color` (Default `--color-primary`): färbt Labels, Klick-Fragen und Auswahl auf dunklen Seiten zusammen.
 
-Tests: `tests/blocks/contactform-klickfragen.test.js` (8, neu), vor der Umsetzung 6 rot. Ohne die neuen Props bleibt das
+Tests: `tests/blocks/contactform-klickfragen.test.js` (9, neu) und `tests/api/contact-handler-antwortzitat.test.js` (4, neu),
+vor der Umsetzung 6 von 8 rot, die Nachträge aus dem Review 3 von 5. Ohne die neuen Props bleibt das
 Markup gleich, das prüfen die Schnappschüsse in `contactform-pflichtfelder.test.js`.
 
 Keine `[kunde]`-Zeile: reines Opt-in. **Migrations-Hinweis:** Keiner.
