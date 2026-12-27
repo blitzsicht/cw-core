@@ -36,7 +36,7 @@ still; der Mailversand bleibt davon unberührt.
 | GlitchTip | Zustellfehler, nicht freigeschaltete Formulare — **kein** Anfrageinhalt | Blitzsicht | GlitchTip-Aufbewahrung |
 | Upstash Redis* | IP-Zähler fürs Rate-Limit | — | Fensterlänge (Standard 10 min) |
 | `conversion_queue`* | Klick-ID, Zeitpunkt, utm_*, Einwilligungs-Version | Blitzsicht (cw-ads) | bis zum Upload |
-| Plausible | Ereignisse `Form Start`/`Form Submit`/`Form Abandoned` mit Formularart und Status, **keine** Feldinhalte | Blitzsicht, ggf. Kunde | Plausible-Aufbewahrung |
+| Plausible | Ereignisse `Form Start`/`Form Submit`/`Form Abandoned` mit Formularart und Status, **keine** Feldinhalte. IP-Adresse des Besuchers nur für Tageskennung und ungefähren Ort, danach verworfen (Regel `/api/event` in `vercel.json`) | Blitzsicht, ggf. Kunde | Plausible-Aufbewahrung, Schlüssel der Kennung höchstens 3 Tage |
 | Vercel-Logs | IP bei Honeypot-/Spam-Treffern, Fehler — keine Anfrageinhalte | Blitzsicht | Vercel-Log-Aufbewahrung |
 
 **Keine eigene Datenbank:** Anfragen werden nicht dauerhaft auf Blitzsicht-Seite

@@ -22,6 +22,21 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 
 ---
 
+## [Unreleased]
+
+- [kunde] Die Datenschutzerklärung beschreibt genauer, wie die Besucherzählung ohne Cookies arbeitet.
+
+**Fix:** Ein Besucher zählt in Plausible als einer (blitzsicht-ops#1514)
+
+- **Regel**: `wire-site-analytics.mjs` setzt für neue Seiten in `vercel.json` eine `routes`-Regel, die dem Zähler die Adresse
+  des Besuchers mitschickt. Für Seiten, die schon zählen, ergänzt `--nur-adresse` nur diese Regel.
+- **Zähler-Linter**: Der Build warnt, wenn die Regel fehlt oder abweicht. Er bricht nicht ab (Opt-out `checkZaehler: false`).
+- **DatenschutzBlock**: Bei `hasPlausible` steht jetzt, dass die IP-Adresse in die Tageskennung eingeht und danach verworfen
+  wird. „Ohne Erfassung personenbezogener Daten“ ist gestrichen.
+
+**Migrations-Hinweis:** Je Seite `wire-site-analytics.mjs --repo … --nur-adresse --apply` im selben PR wie der Pin-Bump. Seiten
+ohne `DatenschutzBlock` oder mit `hasPlausible={false}` brauchen den Satz von Hand, bevor die Regel live geht.
+
 ## v0.206.1 (2026-12-23)
 
 **Fix:** Die Rettungskopie an Telegram kommt vollständig an, und eine Anfrage kann den Bot nicht fluten (Review von #333)

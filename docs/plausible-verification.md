@@ -71,6 +71,24 @@ ist nicht (mehr) gültig. Wer das als Site-Problem liest, sucht an der falschen 
 Gegenprobe: denselben Key gegen eine **Bestandssite** feuern. Scheitert der auch, liegt es
 am Key, nicht an der neuen Site.
 
+## Zählt ein Besuch als einer?
+
+Leitet die Website `/api/event` nur über `rewrites` weiter, sieht der Zähler statt des Besuchers die wechselnde Adresse von
+Vercel und zerlegt ihn in mehrere Kennungen (blitzsicht-ops#1514). Seitenaufrufe stimmen dann, Besucher, Verweildauer und
+Absprungrate nicht. Die Regel in `routes` schickt die Adresse mit:
+
+```bash
+node scripts/onboard/wire-site-analytics.mjs --repo ../customer-<slug> --nur-adresse           # nur ansehen
+node scripts/onboard/wire-site-analytics.mjs --repo ../customer-<slug> --nur-adresse --apply
+```
+
+- **Regel und Datenschutzerklärung gehen zusammen live.** Mit der Regel geht die IP-Adresse in die Tageskennung ein, und das
+  muss dort stehen. `DatenschutzBlock` bringt den Satz bei `hasPlausible` mit. Seiten mit eigenem Text brauchen ihn von Hand.
+- Fehlt die Regel oder weicht sie ab, warnt der Build (`Zähler-Linter`). Er bricht nicht ab.
+- Beleg nach dem Deploy: Ein Testbesuch über mehrere Seiten ergibt genau eine Kennung. Vorher und nachher auf siluri.de: 28 %
+  und 0 % der Verweildauer-Meldungen ohne passenden Seitenaufruf.
+- Der Bruch gehört ins Protokoll der Seite: Ab dem Tag der Umstellung sinkt die Besucherzahl, ohne dass weniger Leute kommen.
+
 ## Verifikations-Ablauf
 
 ```bash

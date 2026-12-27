@@ -33,6 +33,7 @@ import type { AstroIntegration } from 'astro';
 import { checkCspCompleteness, extractCspValuesFromVercelJson } from './csp-check.js';
 import { auditHtml, formatFinding } from './csp-audit.js';
 import { checkCacheHeaders, extractHeaderRulesFromVercelJson } from './cache-header-check.js';
+import { checkZaehler } from './zaehler-check.js';
 import { checkTableScroll, type TableIssue } from './table-scroll-check.js';
 import { checkAnchorIntegrity, type AnchorIssue } from './anchor-integrity-check.js';
 import { checkWebMcpForms, type WebMcpIssue } from './webmcp-form-check.js';
@@ -431,6 +432,9 @@ export interface AiDiscoveryOptions<T extends AiDiscoverySiteData = AiDiscoveryS
   checkTableScroll?: boolean;
   /** Tabellen-Scroll-Guard bricht den Build ab. Default: true. */
   strictTableScroll?: boolean;
+  /** Zähler-Linter: warnt, wenn vercel.json /api/event ohne die Adresse des Besuchers weiterleitet (blitzsicht-ops#1514).
+   *  Bricht den Build nie ab. Default: true. */
+  checkZaehler?: boolean;
   checkCacheHeaders?: boolean;
   /**
    * Default TRUE seit v0.67.0 (strict-Flip, blitzsicht-ops#538) → Build-Fail
@@ -4036,6 +4040,19 @@ export default function aiDiscovery<T extends AiDiscoverySiteData>(
                 );
               }
             }
+          }
+        }
+
+        // -------------------------------------------------------------------
+        // Zähler-Linter: schickt die Website die Adresse des Besuchers mit?
+        // -------------------------------------------------------------------
+        // Fehlt die Regel, zählt ein Besucher als mehrere, ohne dass etwas rot
+        // wird (blitzsicht-ops#1514). Nur Warnung: Eine falsche Zählung darf
+        // keinen Deploy aufhalten. Siehe zaehler-check.js.
+        if (options.checkZaehler !== false) {
+          const vercelPath = [join(process.cwd(), 'vercel.json'), join(distDir, '..', 'vercel.json')].find((p) => existsSync(p));
+          for (const zi of vercelPath ? checkZaehler(readFileSync(vercelPath, 'utf-8')) : []) {
+            logger.warn(`Zähler-Linter: [${zi.type}] ${zi.details}`);
           }
         }
 
