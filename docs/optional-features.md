@@ -1,16 +1,15 @@
 # Optional Features — cw-core
 
-Features die nicht standardmäßig aktiv sind und nur auf expliziten
-Customer-Wunsch eingeschaltet werden.
+Zusatzfunktionen und was sie leisten. Nicht jede ist abgeschaltet: llms.txt entsteht mit `ai-discovery` immer.
 
 ## llms.txt / llms-full.txt — `integrations/ai-discovery`
 
-**Status:** opt-in, kein Default.
+**Status:** entsteht bei jedem Build mit `ai-discovery`. Kein Hebel für Suche oder KI-Antworten.
 
 **Was es macht:** Generiert `/llms.txt` und `/llms-full.txt` aus `site-data.ts`
 nach dem [llmstxt.org-Spec](https://llmstxt.org/).
 
-**Aktivierung:**
+**Einbindung:**
 
 ```typescript
 // astro.config.ts
@@ -27,19 +26,12 @@ export default defineConfig({
 });
 ```
 
-### Warum nicht Default?
+### Was die Datei nicht leistet
 
-[Cyrus Shepard AI Citation Ranking-Studie (Mai 2026, 54 Studien)](https://cyrusshepard.com/ai-citation-ranking) hat llms.txt mit Score **2.0** gerankt — **kein nachgewiesener Citation-Effekt**. Google-Guide vom 15.05.2026 sagt explizit: "llms.txt is not required".
-
-Wir bieten die Generation an für Customers die:
-1. Eine vertraglich zugesicherte llms.txt brauchen (z.B. Procurement-Anforderung)
-2. Auf das Feature aus früheren SEO-Beratungen wertlegen
-3. Selbst Experimente fahren wollen
-
-Wir empfehlen es **nicht aktiv**. Cost-Benefit ist unklar — Wartungsaufwand minimal, aber gleichzeitig:
-- Bietet Marketing-Floskel ohne Substanz
-- Macht Schwächen sichtbar (alle Pages auf einer Datei)
-- Risiko, dass künftige Search-Engines llms.txt als Spam-Signal werten
+Google schreibt im [Leitfaden zu KI-Funktionen](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide)
+(Stand 02.12.2026) über llms.txt: „Doing so will neither harm nor help your site's visibility or rankings in Google Search, as Google
+Search ignores them.“ Die Bing-Richtlinien nennen die Datei nicht. Wir verkaufen sie deshalb nicht und führen sie in keinem Bericht
+als Maßnahme. Sie bleibt für Agenten, die sie von sich aus lesen.
 
 ### Cleanup bestehender llms.txt
 
@@ -70,5 +62,5 @@ DSGVO-konform genau weil es **wenige** Events tracked.
 ## Verwandte Dokumentation
 
 - [google-ai-guide-compliance.md](./google-ai-guide-compliance.md) — was wir machen / nicht machen
-- [bing-indexnow.md](./bing-indexnow.md) — default-aktive Integration (im Gegensatz zu llms.txt)
-- [non-commodity-content-guide.md](./non-commodity-content-guide.md) — was AI-Citations wirklich treibt
+- [bing-indexnow.md](./bing-indexnow.md): Änderungen an Bing melden
+- [non-commodity-content-guide.md](./non-commodity-content-guide.md): Bausteine für eigene Inhalte

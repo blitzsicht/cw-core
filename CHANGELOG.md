@@ -66,6 +66,13 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 - **Vor dem Rollout:** Betroffene Websites bekommen eine neue Kopfzeile unter den Warnungen. Der Release-Train zählt sie mit.
 - Die Vorlage `lokale-seite.astro.template` empfiehlt keine Seite je Stadt×Leistung mehr.
 
+**Docs:** Suchrichtlinien von Google und Bing auf dem Stand vom 28.12.2026
+
+- `docs/google-ai-guide-compliance.md` neu geschrieben und an den Originalseiten geprüft: Leitfaden vom 02.12.2026, Schalter
+  „Search generative AI“, KI-Bericht mit Klicks, neuer API-Parameter, `<lastmod>` mit Zeitzone, dazu ein Abschnitt zu Bing.
+- Zitate, die im heutigen Leitfaden nicht stehen, und drei tote Links entfernt. llms.txt steht nirgends mehr als Maßnahme für KI-Antworten,
+  auch `docs/optional-features.md`, `docs/non-commodity-content-guide.md` und `docs/bing-indexnow.md` sind berichtigt.
+
 ## v0.206.1 (2026-12-23)
 
 **Fix:** Die Rettungskopie an Telegram kommt vollständig an, und eine Anfrage kann den Bot nicht fluten (Review von #333)
