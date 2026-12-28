@@ -22,6 +22,20 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 
 ---
 
+## [Unreleased]
+
+**Feature:** Änderungsdatum je Seite in der Sitemap, das stimmt oder fehlt
+
+- **`<lastmod>` aus einer eingecheckten Datei**: `src/data/sitemap-lastmod.json` hält je Seite eine Prüfsumme des Textes in
+  `<main>` und ein Datum mit Uhrzeit und Zeitzone. Gleicher Text: Das Datum kommt in die Sitemap, egal wann und wo gebaut
+  wird. Anderer Text oder kein Eintrag: Das Feld fehlt, und der Build warnt in einer Zeile. **Ohne die Datei ändert sich nichts.**
+- **Befehl**: `node node_modules/@cw/core/scripts/sitemap-lastmod-fortschreiben.mjs` legt die Datei nach einem Build an und
+  schreibt sie fort. Beim ersten Mal kommt das Datum aus der git-Historie, wo eine Seitendatei eindeutig ist, sonst bleibt es leer.
+- **Vorhandenes `<lastmod>`** aus der Kundenkonfiguration bleibt stehen. Steht dort überall der Bautag, warnt der Build:
+  Google wertet das Feld nur, wenn es nachweislich stimmt.
+- Neue Optionen `sitemapLastmod` und `sitemapLastmodDatei`, neues Attribut `data-lastmod-egal` für tagesabhängige Stellen.
+  Ablauf und Grenzen: `docs/sitemap-lastmod.md`.
+
 ## v0.206.1 (2026-12-23)
 
 **Fix:** Die Rettungskopie an Telegram kommt vollständig an, und eine Anfrage kann den Bot nicht fluten (Review von #333)

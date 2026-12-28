@@ -36,6 +36,7 @@ Audit-Drift-Vermeidung: Beim ersten Deploy direkt einen cw-audit-Run gegen die L
 ## 4. Astro-Site-Inhalte (cw-core-Komponenten)
 
 - [ ] **`astro.config.mjs` aus Template:** `cw-core/src/templates/astro.config.template.mjs` kopieren — enthält den Pflicht-Performance-Standard (`prefetch` viewport + `inlineStylesheets: 'always'`, Rationale: `docs/caching-rationale.md`) plus faviconIco/aiDiscovery/bingIndexNow-Wiring. Der ai-discovery-Perf-Linter warnt, wenn Seiten render-blockendes CSS ausliefern.
+- [ ] **Sitemap-Datum:** nach dem ersten fertigen Build `src/data/sitemap-lastmod.json` anlegen und einchecken ([sitemap-lastmod.md](sitemap-lastmod.md))
 - [ ] **`<StickyMobileCTA href="/kontakt" label="..." />`** in `src/pages/index.astro` einbinden — ist NICHT auto-included in BaseLayout.astro
 - [ ] **LocalBusiness JSON-LD** über `<LocalBusinessSchema>` (oder manuell) im BaseLayout — Pflicht für lokale Suche
 - [ ] **FAQ-Block** mit FAQPage-Schema auf der Hauptseite (Google AI Overview-Sichtbarkeit)

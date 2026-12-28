@@ -65,6 +65,7 @@ import { checkStickyTel } from './sticky-tel-check.js';
 import { checkOpeningHours } from './opening-hours-check.js';
 import { pruefeSeite as pruefeFooterRechtsform } from './footer-rechtsform-check.js';
 import { pruefePlatzhaltertext, istZuPruefen, vermerkeFundstelle } from './platzhaltertext-check.js';
+import { sitemapLastmod } from './sitemap-lastmod.js';
 import {
   pruefeVerbotsliste,
   pruefeErlaubteListe,
@@ -613,6 +614,17 @@ export interface AiDiscoveryOptions<T extends AiDiscoverySiteData = AiDiscoveryS
    * welche zu zeigen. Default: leer (heute hat kein Kunde so eine Seite, gemessen 26.10.2026).
    */
   platzhaltertextAusnahmen?: string[];
+
+  /**
+   * Trägt je Seite das Datum der letzten Textänderung als `<lastmod>` in die Sitemap ein, sobald
+   * im Kundenrepo eine Datei mit Prüfsummen und Daten liegt. Geänderte Seiten ohne neues Datum
+   * bleiben ohne Feld und werden gemeldet. Ohne Datei ändert sich nichts. Default an.
+   * Ablauf und Befehl: docs/sitemap-lastmod.md.
+   */
+  sitemapLastmod?: boolean;
+
+  /** Ort dieser Datei, relativ zum Projektordner. Default `src/data/sitemap-lastmod.json`. */
+  sitemapLastmodDatei?: string;
 
   /**
    * Verbotslisten-Guard: meldet Formulierungen aus einer Liste im ausgelieferten Text —
@@ -4833,6 +4845,11 @@ export default function aiDiscovery<T extends AiDiscoverySiteData>(
               `Link-Vorschau-Prüfung: unerwarteter Fehler (${e instanceof Error ? e.message : String(e)}) — übersprungen.`,
             );
           }
+        }
+
+        // Zuletzt, damit die Prüfsummen über das fertige HTML laufen. Logik in sitemap-lastmod.js.
+        if (options.sitemapLastmod !== false) {
+          for (const m of sitemapLastmod({ distDir, datei: options.sitemapLastmodDatei }).meldungen) logger[m.stufe](m.text);
         }
       },
     },
