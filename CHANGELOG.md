@@ -55,6 +55,17 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 - **Geändert:** `scripts/onboard/registry-add-customer.mjs` verlangt `--business-type` und nennt die bekannten Werte. Bisher
   bekam jeder Eintrag ohne Angabe still `professional-service`.
 
+**Feature:** Ortsseiten-Schutz meldet Serien fast gleicher Seiten
+
+- **Neuer Guard im Build** (Default an, nur Warnung): Er vergleicht den Text in `<main>` von Seiten im selben Ordner und von
+  gleich benannten Seiten in Nachbarordnern (`/leistungen/<x>/<ort>/`). Ab drei Seiten mit im Mittel mindestens 35 % gemeinsamen
+  Fünf-Wort-Folgen gibt es eine Meldung mit Mittelwert, ähnlichstem Paar und dem, was zu tun ist. Google zählt solche Serien
+  in den Spam-Richtlinien zu den Türseiten („Doorway abuse“).
+- Schwelle an zwei echten Websites geeicht und an zwei weiteren geprüft, Messwerte im Kopf von `schwesterseiten-check.js`.
+- Neue Optionen `checkSchwesterseiten`, `strictSchwesterseiten` und `schwesterseitenAusnahmen`.
+- **Vor dem Rollout:** Betroffene Websites bekommen eine neue Kopfzeile unter den Warnungen. Der Release-Train zählt sie mit.
+- Die Vorlage `lokale-seite.astro.template` empfiehlt keine Seite je Stadt×Leistung mehr.
+
 ## v0.206.1 (2026-12-23)
 
 **Fix:** Die Rettungskopie an Telegram kommt vollständig an, und eine Anfrage kann den Bot nicht fluten (Review von #333)

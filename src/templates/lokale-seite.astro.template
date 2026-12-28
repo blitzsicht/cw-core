@@ -5,16 +5,20 @@
  * Copy to: src/pages/[slug].astro  (statisch)
  * Or:      src/pages/[city]/[service].astro  (dynamisch)
  *
- * Zweck: Eine pro Stadt×Leistung-Kombination. Jede Seite rankt für
- * "[Leistung] [Stadt]"-Suchanfragen und stärkt die lokale Autorität.
+ * Zweck: Eine Seite für einen Ort oder eine Branche, zu dem es Eigenes zu sagen gibt:
+ * ausgeführte Arbeiten, Ansprechpartner, Bilder, Besonderheiten vor Ort.
+ *
+ * NICHT für jede Stadt×Leistung-Kombination dieselbe Vorlage mit getauschtem Ortsnamen:
+ * Solche Serien zählt Google zu den Türseiten (Spam-Richtlinien, „Doorway abuse“), und der
+ * Build meldet sie (`checkSchwesterseiten`). Ohne eigenen Inhalt gehört der Ort als Absatz auf
+ * die Leistungsseite.
  *
  * Beispiel-Seiten die daraus entstehen:
  *   /webdesign-regensburg     → "Webdesign Regensburg"
  *   /website-elektriker       → "Website für Elektriker"
  *   /website-barbing          → "Website Barbing"
  *
- * SEO-Prinzip: Je eine Seite pro Stadt/Branche — nicht alles auf
- * der Homepage stopfen. Google rankt Seiten mit klarem Fokus höher.
+ * SEO-Prinzip: ein Thema je Seite, nicht alles auf die Startseite.
  *
  * Requirements:
  *   - src/data/lokale-seiten.ts  (Array von LokaleSeite, siehe unten)
