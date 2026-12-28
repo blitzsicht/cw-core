@@ -1,110 +1,110 @@
-# Google AI Optimization Guide — Compliance bei cw-core
+# Suchrichtlinien von Google und Bing: Stand und Umsetzung in cw-core
 
-> **Zweck:** Dieses Dokument erklärt, welche Empfehlungen aus dem
-> Google AI Optimization Guide vom 15.05.2026 + parallelen Studien
-> in cw-core umgesetzt sind, welche bewusst NICHT umgesetzt sind und warum.
+> **Zweck:** Was sagen Google und Bing zu KI-Antworten in der Suche, was davon setzt cw-core um, was bewusst nicht.
+> **Stand:** 28.12.2026. Jede Aussage über Google und Bing ist an diesem Tag an der Originalseite gelesen, wörtliche Zitate
+> stehen in Anführungszeichen auf Englisch. Vor dem nächsten Gebrauch das
+> [Änderungsprotokoll](https://developers.google.com/search/updates) ([RSS](https://developers.google.com/search/updates/search_docs_updates.rss)) gegenlesen.
 
-## Quellen
+## Kurzfassung
 
-| Quelle | Datum | Was sie sagt (Kurzfassung) |
+- Für KI-Antworten gelten dieselben Grundlagen wie für die Suche. Google nennt AEO und GEO „still SEO“.
+- Zusatzdateien wie llms.txt, besondere Auszeichnung oder zerlegte Texte bringen in Google nichts.
+- Was zählt: eigene, nützliche Inhalte, eine Seite, die sich lesen und indexieren lässt, und Angaben, die stimmen.
+- Weder Google noch Bing garantieren eine Nennung. Das sagen wir auch Kunden nie zu.
+
+## Google
+
+| Thema | Was gilt | Quelle |
 |---|---|---|
-| [Google AI Optimization Guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide) | 15.05.2026 | AI Overviews + AI Mode nutzen RAG + Query Fan-out auf Search Index. SEO bleibt fundamental. llms.txt, Chunking, AI-Rewrites, Special Schema sind laut Google nicht nötig. |
-| [SISTRIX AI Overview CTR Impact](https://www.sistrix.com/blog/ai-overview-ctr-impact) | Feb 2026 | Pos 1 in DE verliert 59% CTR durch AI Overviews. 265M Klicks/Monat verloren. AI Overviews auf 20% DE-Keywords. |
-| [Cyrus Shepard AI Citation Ranking Factors](https://cyrusshepard.com/ai-citation-ranking) | 07.05.2026 | 54 Studien analysiert. Top-Faktoren: URL accessibility (9.5), search rank (9.4), fan-out rank (9.3), preview control (9.2), query-answer match (9.2). llms.txt: 2.0 (no credible evidence). |
-| [Ahrefs AI Overview Citations Study](https://ahrefs.com/blog/ai-overview-citations) | Apr 2026 | 38% AI Overview Citations aus Google Top 10. Win SEO = Win AI Citations. |
-| Google March 2026 Core Update | März 2026 | Templated Location Pages mit nur Stadt-Swap depriorisiert. Home Services als betroffene Branche explizit genannt. |
+| Leitfaden zu KI-Funktionen | Zuletzt geändert am 02.12.2026. Die frühere Seite „AI features and your website“ leitet seitdem dorthin. | [Leitfaden](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide) |
+| Voraussetzung | Eine Seite muss indexiert und mit Textauszug zeigbar sein, und die Website muss in der Search Console für die KI-Funktionen eingeschlossen sein. | Leitfaden, „Search technical requirements“ |
+| Eigene Inhalte | „unique, compelling, and useful“ wirkt langfristig mehr als jeder andere Rat im Leitfaden. | Leitfaden, „non-commodity content“ |
+| Seiten für jede Suchvariante | Verstößt gegen die Spam-Richtlinien, wenn sie vor allem Rankings oder KI-Antworten beeinflussen sollen („scaled content abuse“). | Leitfaden, [Spam-Richtlinien](https://developers.google.com/search/docs/essentials/spam-policies) |
+| Türseiten | „Doorway abuse“ umfasst Seiten für einzelne Regionen oder Städte, die auf eine Seite führen, und Seiten, die einander wesentlich gleichen. | Spam-Richtlinien |
+| llms.txt | „Google Search ignores them“: weder Nutzen noch Schaden. | Leitfaden, „Mythbusting“ |
+| Strukturierte Daten | Für KI-Antworten nicht nötig, „no special schema.org markup you need to add“. Sinnvoll bleiben sie für Rich Results. | Leitfaden, „Mythbusting“ |
+| Unternehmenstyp | „Use the most specific LocalBusiness sub-type possible“. | [LocalBusiness](https://developers.google.com/search/docs/appearance/structured-data/local-business) |
+| FAQ-Auszeichnung | Rich Results für FAQ zeigt Google seit dem 07.05.2026 nicht mehr. | Änderungsprotokoll, 08.05. und 15.06.2026 |
+| `<lastmod>` | Google nutzt das Feld, wenn es „consistently and verifiably […] accurate“ ist. Eine Uhrzeit braucht eine Zeitzone (Protokoll 07.12.2026), ein reines Datum bleibt erlaubt. Ein neues Copyright-Jahr ist keine Änderung. | [Sitemaps](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap) |
 
-## Was cw-core MACHT
+### Schalter und Messung in der Search Console
 
-### ✓ Non-Commodity-Content-Components (Plan-Phase 1.1)
+- **Schalter „Search generative AI“** (Einstellungen der Property, weltweit seit 31.08.2026): Standard ist „Include“, bei einer
+  Property mit übergeordneter Property „Inherit control from parent“. „Exclude“ nimmt die Website aus KI-Übersichten, KI-Modus
+  und den KI-Funktionen in Discover heraus. Der Schalter ist kein Ranking-Signal und regelt nicht das Training von Modellen.
+  [Hilfeseite](https://support.google.com/webmasters/answer/16908024)
+- **KI-Bericht** (seit 01.12.2026): Klicks und durchschnittliche CTR zusätzlich zu den Impressionen. Themengruppen („AI query groups“)
+  und der Anteil an den Impressionen kommen schrittweise.
+  [Ankündigung](https://developers.google.com/search/blog/2026/12/search-generative-ai-insights)
+- **API** (seit 09.12.2026): Der Parameter `scope` mit dem Wert `generativeAi` liefert in der Search Analytics API Klicks,
+  Impressionen und CTR der KI-Funktionen, zurück bis 18.05.2026. Keine Position, keine Aufteilung nach Suchanfragen.
+  [Ankündigung](https://developers.google.com/search/blog/2026/12/search-console-api-ai-platforms)
 
-8 neue Components für strukturierte First-Hand-Inhalte:
+## Bing und Copilot
 
-- `AnswerBlock` — Lead-with-Answer für Service-Pages
-- `RecentlyUpdated` — sichtbares dateModified-Signal
-- `CTAPrimary` — Agent-Friendly Markup mit data-cta-type
-- `CaseStudyBlock` — echte Aufträge mit Customer/Location/Year
-- `BehindTheJob` — Learnings + Mistakes (First-Hand-Content)
-- `PriceTransparency` — verhindert "auf Anfrage"-Antipattern
-- `LocalProofMap` — lokale Referenzen statt Map-Embed
-- `FAQHonest` — Thin-Content-Prevention via minAnswerChars
+Quelle: [Bing Webmaster Guidelines](https://www.bing.com/webmasters/help/webmaster-guidelines-30fba23a), nur mit JavaScript lesbar.
 
-**Rationale:** Cyrus Shepard belegt query-answer match (9.2) und preview control (9.2) als Top-Faktoren. Lead-with-Answer im AnswerBlock adressiert beides.
+- Bing nennt GEO ausdrücklich: Es geht um die Eignung von Inhalten als Beleg in KI-Antworten. Die Grundlagen der Suche gelten dafür weiter.
+- Keine Zusage: „SEO does not guarantee rankings or traffic, and GEO does not guarantee grounding or citations in AI experiences“.
+- Änderungen meldet man über IndexNow, wenn Seiten hinzukommen, sich ändern oder wegfallen. Ein richtiges `<lastmod>` hilft Bing zusätzlich.
+- Strukturierte Daten „may support clearer grounding“, garantieren aber keine Sichtbarkeit und müssen zum sichtbaren Inhalt passen.
+- Doppelte Inhalte unter mehreren Adressen schwächen die Zuordnung. Text, der KI-Systeme steuern soll, kann zum Ausschluss führen.
 
-### ✓ Schema-Helpers — Subtype-aware (Plan-Phase 1.2)
+## Was cw-core macht
 
-`localBusinessSchema()` mapped Customer-Service-Profile auf Schema.org-Subtypes (Plumber, Electrician, HVACBusiness, Bakery, ...). Generic `LocalBusiness` gibt Build-Warning.
+| Baustein | Wozu | Fundstelle |
+|---|---|---|
+| Ortsseiten-Schutz | Warnt ab drei fast gleichen Seiten (Orte, Varianten) | `checkSchwesterseiten`, `schwesterseiten-check.js` |
+| Änderungsdatum je Seite | `<lastmod>` stimmt oder fehlt, mit Uhrzeit und Zeitzone | [sitemap-lastmod.md](./sitemap-lastmod.md) |
+| Unternehmenstyp | `LocalBusiness` plus der genaue Typ, den die Seite nennt. `ProfessionalService` ist nicht mehr Vorgabe, schema.org führt ihn als veraltet | `SchemaOrg.astro`, `src/schema/local-business.ts` |
+| `nofollow` im Footer | Der Agentur-Link auf jeder Kundenseite vererbt keine Wertung | `Footer.astro` |
+| IndexNow | Meldet die Adressen der Sitemap beim Produktions-Build an Bing und die übrigen Teilnehmer | [bing-indexnow.md](./bing-indexnow.md) |
+| Bausteine für eigene Inhalte | `AnswerBlock`, `CaseStudyBlock`, `BehindTheJob`, `PriceTransparency`, `LocalProofMap`, `FAQHonest`, `RecentlyUpdated`, `CTAPrimary` | [non-commodity-content-guide.md](./non-commodity-content-guide.md) |
+| Prüfungen im Build | JSON-LD, Meta-Längen, Überschriften, Alt-Texte: standardmäßig Warnungen, je Prüfung auf Abbruch stellbar | `ai-discovery`, `quality-checks` |
 
-**Rationale:** Google-Guide sagt explizit: "Use the most specific schema.org type that applies to your business". AI Overviews kategorisieren über Subtypes.
+## Was cw-core nicht macht
 
-### ✓ Bing IndexNow — Default-Aktiv (Plan-Phase 1.4)
+### llms.txt wird erzeugt, ist aber kein Hebel für Sichtbarkeit
 
-`integrations/bing-indexnow` ist **default-aktiviert** für alle Customer-Sites (Opt-out via Config).
+`ai-discovery` schreibt bei jedem Build `/llms.txt` und `/llms-full.txt`. Google wertet die Dateien nicht aus, die Bing-Richtlinien
+nennen sie nicht. Sie bleiben, weil sie nichts kosten und einzelne Agenten sie lesen können. In Angeboten, Berichten und
+Kundentexten stehen sie nicht als Maßnahme für Suche oder KI-Antworten.
 
-**Rationale:** ChatGPT nutzt Bing-Index für Real-Time-Retrieval. IndexNow reduziert Indexierungs-Lag von Wochen auf Stunden. Im Gegensatz zu llms.txt hat IndexNow nachgewiesenen Nutzen.
+### Keine eigene Auszeichnung für KI
 
-### ✓ Build-Time-Checks (Plan-Phase 1.3, in Vorbereitung)
+`aiOptimized`, `@type: AIContent`, `aiKeywords` und Ähnliches gibt es im Output nicht. Google braucht keine besondere Auszeichnung.
 
-- 1× `<h1>` pro Page (Build-Fail bei Verstoß)
-- AnswerBlock-Pflicht für Service-Pages (Build-Warning bei Fehlen)
-- Vague-CTA-Labels-Warning in `CTAPrimary`
+### Keine künstlichen FAQ
 
-### ✓ Schema-Validation im Build
+Fragen kommen vom Betrieb und seinen Kunden. FAQ-Auszeichnung ist weder ein Weg zu Rich Results (eingestellt) noch einer in
+KI-Antworten. `FAQHonest` lässt Antworten unter `minAnswerChars` (Vorgabe 150 Zeichen) aus dem Schema weg.
 
-JSON-LD-Output wird gegen schema.org-Spec validiert. CI-Fail bei invalid Schema.
+### Keine Ortsseiten aus einer Vorlage
 
-## Was cw-core NICHT MACHT (mit Begründung)
+Eine Seite je Ort braucht eigenen Inhalt zum Ort: ausgeführte Arbeiten, Ansprechpartner, Bilder, Besonderheiten. Fehlt der, gehört
+der Ort als Absatz auf die Leistungsseite. Der Ortsseiten-Schutz meldet Serien, bei denen im Mittel mindestens 35 % der
+Fünf-Wort-Folgen gleich sind.
 
-### ~ llms.txt wird erzeugt, aber nicht als Ranking-Hebel verkauft
+### Keine Zusage von Nennungen
 
-Korrektur 14.09.2026: Hier stand „bleibt opt-in“. Das stimmt nicht mehr. Die
-astro.config-Vorlage bindet `aiDiscovery({ siteData })` immer ein, und `ai-discovery`
-erzeugt bei jedem Build `/llms.txt` und `/llms-full.txt`. Gemessen am 14.09.2026: 17 von
-18 Live-Seiten liefern `/llms.txt` mit 200 aus.
+Weder „AI-ready“ noch „GEO-optimiert“ als Werbeaussage. Messbar ist der KI-Bericht der Search Console, zusagen lässt sich nichts.
 
-**Rationale bleibt:** Cyrus Shepard Ranking-Score 2.0, also kein nachgewiesener
-Zitations-Effekt, und der Google-Guide sagt „llms.txt is not required“. Die Datei kostet
-nichts und hilft Agenten, die sie lesen. Gegenüber Kunden wird sie aber nicht als
-Sichtbarkeits-Hebel verkauft.
+## Studien Dritter
 
-### ✗ Keine Custom-AI-Schema-Properties
+Hinweise, keine Regeln von Google oder Bing. Zahlen am 28.12.2026 an den Originalseiten gelesen.
 
-`aiOptimized`, `@type: AIContent`, `aiKeywords`-Meta-Tags etc. sind nicht im Komponenten-Output.
-
-**Rationale:** Google-Guide listet diese explizit als "not needed". cw-audit's `aiCargoCultCheck` flaggt sie als Findings.
-
-### ✗ Keine künstliche FAQ-Generation
-
-`FAQHonest.astro` enforced `minAnswerChars` (default 150). Antworten unter Schwelle werden nicht ins FAQPage-Schema aufgenommen.
-
-**Rationale:** Thin-Content-FAQs werden von Google als Spam-Signal gewertet. Besser ehrlich kürzere FAQ ohne Schema als gefüllte FAQ mit dünnen Antworten.
-
-### ✗ Keine Stadt-Page-Multiplikation ohne Unique-Content
-
-cw-core liefert **keine** Astro-Dynamic-Route-Templates für programmatic-SEO. Customer-Sites die `[stadt].astro` einsetzen wollen, müssen pro Stadt-Page substantiellen Unique-Content liefern (CaseStudyBlock + LocalProofMap-Entries für die Stadt + AnswerBlock mit Stadt-Bezug).
-
-**Rationale:** Google March 2026 Core Update hat templated Location Pages depriorisiert. cw-audit's `programmaticContentCheck` warnt vor scaled-content-abuse-Risk.
-
-### ✗ Keine "AI-optimierten" Marketing-Floskeln
-
-Component-Defaults und Doku verwenden sachliche Sprache. "AI-friendly", "GEO-optimized", "AEO-ready" tauchen nirgends als Hero-Claim auf.
-
-**Rationale:** Diese Begriffe sind Marketing-Etiketten ohne technische Substanz (Google-Guide: "AEO/GEO are just SEO marketing terms"). Schema-Markup ist Defense (Klarheit für Crawler), nicht Offense.
+| Quelle | Datum | Aussage |
+|---|---|---|
+| [SISTRIX, AI Overviews in Germany](https://www.sistrix.com/blog/ai-overviews-in-germany/) | 25.02.2026 | Mit KI-Übersicht fällt die Klickrate auf Position 1 in Deutschland von 27 % auf 11 % |
+| [Zyppy, AI Citation Ranking Factors](https://signal.zyppy.com/p/ai-citation-ranking-factors) | 07.05.2026 | Auswertung von 54 Quellen: Erreichbarkeit der Seite vorn (9,5), llms.txt zuletzt (2). Zusammenhänge, keine Ursachen |
+| [Ahrefs, AI Overview Citations](https://ahrefs.com/blog/ai-overview-citations-top-10/) | 2026 | 38 % der Nennungen in KI-Übersichten stammen aus den ersten zehn Ergebnissen |
 
 ## Verwandte Dokumentation
 
-- [non-commodity-content-guide.md](./non-commodity-content-guide.md) — Component-Usage
-- [bing-indexnow.md](./bing-indexnow.md) — IndexNow-Setup
-- [optional-features.md](./optional-features.md) — opt-in Features
+- [sitemap-lastmod.md](./sitemap-lastmod.md): Änderungsdatum je Seite
+- [non-commodity-content-guide.md](./non-commodity-content-guide.md): Bausteine für eigene Inhalte
+- [bing-indexnow.md](./bing-indexnow.md): IndexNow einrichten
+- [optional-features.md](./optional-features.md): weitere Funktionen
 
-## Audit-Tooling
-
-`cw-audit` enthält 82+ Checker, davon 11 spezifisch für AI-Citation-Readiness:
-- `contentFreshnessCheck` · `aiCargoCultCheck` · `bingIndexNowCheck`
-- `agentReadinessCheck` · `answerFrontLoadingCheck`
-- `localBusinessSubtypeCheck` · `programmaticContentCheck`
-- `searchConsoleCheck` · `reviewSpecificityCheck` · `commodityContentCheck`
-
-Portfolio-Mode: `pnpm cw portfolio --filter slug1,slug2 --dry-run`
-
-Report-Output: PDF mit dedizierter "AI-Citation-Readiness"-Section + SISTRIX-Kontext.
+`cw-audit` prüft fertige Seiten auf dieselben Punkte (z. B. `aiCargoCultCheck`, `programmaticContentCheck`, `localBusinessSubtypeCheck`,
+`bingIndexNowCheck`).

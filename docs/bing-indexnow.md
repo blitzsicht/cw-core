@@ -1,13 +1,13 @@
 # Bing IndexNow Integration
 
-> Aktiviert in cw-core v0.11+. Reduziert Bing-Indexierungs-Lag von
-> Wochen auf Stunden. Pflicht für ChatGPT-Sichtbarkeit.
+> Aktiviert in cw-core v0.11+. Meldet Bing neue, geänderte und entfernte Seiten sofort,
+> statt auf den nächsten Besuch des Crawlers zu warten.
 
 ## Hintergrund
 
-ChatGPT nutzt seit 2024 den **Bing-Index** für Real-Time-Retrieval ("Browse with Bing"). Sites die nicht im Bing-Index sind, sind für ChatGPT effektiv unsichtbar. Bings organische Indexierung ist langsam (Wochen bis Monate für neue Pages). IndexNow ist eine Push-API die Search-Engines aktiv über URL-Updates informiert.
+Die [Bing Webmaster Guidelines](https://www.bing.com/webmasters/help/webmaster-guidelines-30fba23a) (gelesen am 28.12.2026) empfehlen IndexNow, wenn Seiten hinzukommen, sich ändern oder wegfallen. Das hält den Index aktuell und verhindert veraltete Adressen in der Suche und in Copilot-Antworten.
 
-**Cyrus Shepard AI Citation Ranking (54 Studien, Mai 2026):** URL accessibility = 9.5 (höchster Faktor). IndexNow trifft direkt darauf.
+IndexNow beschleunigt das Entdecken. Eine Aufnahme in den Index, ein Rang oder eine Nennung in KI-Antworten folgt daraus nicht: „GEO does not guarantee grounding or citations in AI experiences“ (ebd.). Google steht nicht in der [Teilnehmerliste](https://www.indexnow.org/searchengines.json) (28.12.2026).
 
 ## Setup pro Customer
 
@@ -116,4 +116,4 @@ Oder Integration einfach nicht in `integrations: [...]` aufnehmen.
 
 - [IndexNow Official Spec](https://www.indexnow.org/documentation)
 - [Bing Webmaster Tools API](https://learn.microsoft.com/en-us/bingwebmaster/getting-access)
-- [google-ai-guide-compliance.md](./google-ai-guide-compliance.md) — warum default-aktiv
+- [google-ai-guide-compliance.md](./google-ai-guide-compliance.md): Suchrichtlinien von Google und Bing

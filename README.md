@@ -439,7 +439,7 @@ Vollständiger Ablauf: `customer-websites/docs/09-howto-onboard-new-customer.md`
 `BaseLayout` generiert automatisch:
 - `<title>`, Meta-Description, Canonical
 - Open Graph + Twitter Card
-- `LocalBusiness + ProfessionalService` JSON-LD (Adresse, Kontakt, sameAs)
+- `LocalBusiness` JSON-LD (Adresse, Kontakt, sameAs), genauer Untertyp über `additionalTypes` in der `schemaConfig` (z. B. `['Plumber']`)
 - `WebSite` JSON-LD
 - Plausible-Analytics-Script (nur wenn `siteData.analytics.plausibleScript` gesetzt)
 

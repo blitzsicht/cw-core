@@ -214,6 +214,16 @@ const brandBacklinkHref = brandBacklinkSource
   ? `https://blitzsicht.com/?utm_source=${encodeURIComponent(brandBacklinkSource)}&utm_medium=footer`
   : 'https://blitzsicht.com/?utm_medium=footer';
 
+/**
+ * Backlink und Status-Links stehen auf jeder Unterseite jeder Kundenseite. Google nennt
+ * „widely distributed links in the footers or templates of various sites“ in den
+ * Spam-Richtlinien als Linkspam (developers.google.com/search/docs/essentials/spam-policies,
+ * gelesen am 28.12.2026). `nofollow` nimmt ihnen die Wertung, der Klick und die Zählung über
+ * `utm_source` bleiben. Auf blitzsicht.com selbst sind es Links innerhalb der eigenen Marke.
+ */
+const eigeneMarke = Astro.site?.hostname.replace(/^www\./, '') === 'blitzsicht.com';
+const relBlitzsicht = eigeneMarke ? 'noopener' : 'nofollow noopener';
+
 const psiBadgeUrl = psiBadge && effectiveSlug
   ? `https://status.blitzsicht.com/badge/${effectiveSlug}/psi.svg`
   : null;
@@ -300,18 +310,18 @@ const psiDetailUrl = effectiveSlug
 
     <div class="footer-bottom">
       <p>© {year} {copyrightOwner}{legalForm ? ` · ${legalForm}` : ''}{city ? ` · ${city}` : ''}</p>
-      <p class="footer-credit">{tagline && <span class="footer-tagline">{tagline} · </span>}Erstellt von <a href={brandBacklinkHref} target="_blank" rel="noopener" data-brand-backlink>Blitzsicht</a></p>
+      <p class="footer-credit">{tagline && <span class="footer-tagline">{tagline} · </span>}Erstellt von <a href={brandBacklinkHref} target="_blank" rel={relBlitzsicht} data-brand-backlink>Blitzsicht</a></p>
     </div>
 
     {(badgeUrl || psiBadgeUrl) && (
       <div class="footer-status">
         {badgeUrl && (
-          <a href={statusUrl} target="_blank" rel="noopener" aria-label={`${badgeAlt} — Live-Verfügbarkeit prüfen`}>
+          <a href={statusUrl} target="_blank" rel={relBlitzsicht} aria-label={`${badgeAlt} — Live-Verfügbarkeit prüfen`}>
             <img src={badgeUrl} alt={badgeAlt} width="120" height="20" loading="lazy" />
           </a>
         )}
         {psiBadgeUrl && (
-          <a href={psiDetailUrl} target="_blank" rel="noopener" aria-label="Google PageSpeed Score — täglich gemessen, Details ansehen">
+          <a href={psiDetailUrl} target="_blank" rel={relBlitzsicht} aria-label="Google PageSpeed Score — täglich gemessen, Details ansehen">
             <img src={psiBadgeUrl} alt="Google PageSpeed Score — täglich gemessen" width="120" height="20" loading="lazy" />
           </a>
         )}

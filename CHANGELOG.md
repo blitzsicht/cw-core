@@ -22,6 +22,57 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 
 ---
 
+## [Unreleased]
+
+- [kunde] Die Firmenangaben, die Suchmaschinen auslesen, nennen keinen veralteten Unternehmenstyp mehr.
+
+**Feature:** Änderungsdatum je Seite in der Sitemap, das stimmt oder fehlt
+
+- **`<lastmod>` aus einer eingecheckten Datei**: `src/data/sitemap-lastmod.json` hält je Seite eine Prüfsumme des Textes in
+  `<main>` und ein Datum mit Uhrzeit und Zeitzone. Gleicher Text: Das Datum kommt in die Sitemap, egal wann und wo gebaut
+  wird. Anderer Text oder kein Eintrag: Das Feld fehlt, und der Build warnt in einer Zeile. **Ohne die Datei ändert sich nichts.**
+- **Befehl**: `node node_modules/@cw/core/scripts/sitemap-lastmod-fortschreiben.mjs` legt die Datei nach einem Build an und
+  schreibt sie fort. Beim ersten Mal kommt das Datum aus der git-Historie, wo eine Seitendatei eindeutig ist, sonst bleibt es leer.
+- **Vorhandenes `<lastmod>`** aus der Kundenkonfiguration bleibt stehen. Steht dort überall der Bautag, warnt der Build:
+  Google wertet das Feld nur, wenn es nachweislich stimmt.
+- Neue Optionen `sitemapLastmod` und `sitemapLastmodDatei`, neues Attribut `data-lastmod-egal` für tagesabhängige Stellen.
+  Ablauf und Grenzen: `docs/sitemap-lastmod.md`.
+
+**Fix:** Backlink und Status-Links im Footer tragen `nofollow`
+
+- „Erstellt von Blitzsicht“ und die beiden Status-Links stehen auf jeder Unterseite jeder Kundenseite. Google nennt breit
+  gestreute Links in Fußzeilen und Vorlagen in den Spam-Richtlinien als Linkspam. Sie tragen jetzt `rel="nofollow noopener"`,
+  außer auf blitzsicht.com selbst. Klick und Zählung über `utm_source` bleiben.
+
+**Fix:** veralteter Schema-Typ `ProfessionalService` nicht mehr in der Vorgabe
+
+- schema.org führt `ProfessionalService` als veraltet (Verwechslung mit `Service`). `SchemaOrg.astro` setzte ihn bei jeder
+  Seite zusätzlich zu `LocalBusiness`. Jetzt steht dort `LocalBusiness` plus das, was die Seite in `additionalTypes` nennt,
+  jeder Typ einmal. Wer `ProfessionalService` ausdrücklich nennt, behält ihn.
+- Seiten ohne `additionalTypes` tragen danach nur noch `LocalBusiness`. Google empfiehlt den genauesten Untertyp: vor dem
+  Pin-Bump je Seite nachtragen, wo es einen passenden gibt.
+- `validateLocalBusiness()` warnt bei `professional-service`; der Hinweis zu `sameAs` verspricht keine KI-Wirkung mehr.
+- **Geändert:** `scripts/onboard/registry-add-customer.mjs` verlangt `--business-type` und nennt die bekannten Werte. Bisher
+  bekam jeder Eintrag ohne Angabe still `professional-service`.
+
+**Feature:** Ortsseiten-Schutz meldet Serien fast gleicher Seiten
+
+- **Neuer Guard im Build** (Default an, nur Warnung): Er vergleicht den Text in `<main>` von Seiten im selben Ordner und von
+  gleich benannten Seiten in Nachbarordnern (`/leistungen/<x>/<ort>/`). Ab drei Seiten mit im Mittel mindestens 35 % gemeinsamen
+  Fünf-Wort-Folgen gibt es eine Meldung mit Mittelwert, ähnlichstem Paar und dem, was zu tun ist. Google zählt solche Serien
+  in den Spam-Richtlinien zu den Türseiten („Doorway abuse“).
+- Schwelle an zwei echten Websites geeicht und an zwei weiteren geprüft, Messwerte im Kopf von `schwesterseiten-check.js`.
+- Neue Optionen `checkSchwesterseiten`, `strictSchwesterseiten` und `schwesterseitenAusnahmen`.
+- **Vor dem Rollout:** Betroffene Websites bekommen eine neue Kopfzeile unter den Warnungen. Der Release-Train zählt sie mit.
+- Die Vorlage `lokale-seite.astro.template` empfiehlt keine Seite je Stadt×Leistung mehr.
+
+**Docs:** Suchrichtlinien von Google und Bing auf dem Stand vom 28.12.2026
+
+- `docs/google-ai-guide-compliance.md` neu geschrieben und an den Originalseiten geprüft: Leitfaden vom 02.12.2026, Schalter
+  „Search generative AI“, KI-Bericht mit Klicks, neuer API-Parameter, `<lastmod>` mit Zeitzone, dazu ein Abschnitt zu Bing.
+- Zitate, die im heutigen Leitfaden nicht stehen, und drei tote Links entfernt. llms.txt steht nirgends mehr als Maßnahme für KI-Antworten,
+  auch `docs/optional-features.md`, `docs/non-commodity-content-guide.md` und `docs/bing-indexnow.md` sind berichtigt.
+
 ## v0.206.1 (2026-12-23)
 
 **Fix:** Die Rettungskopie an Telegram kommt vollständig an, und eine Anfrage kann den Bot nicht fluten (Review von #333)

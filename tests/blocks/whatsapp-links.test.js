@@ -8,8 +8,11 @@
  * den echten WhatsApp-Werten der Flotte (`fixtures/whatsapp-links-v0.160.0.json`).
  * Für jede Eingabe mit Ländervorwahl muss das Markup Byte für Byte gleich bleiben.
  *
- * EINE Abweichung ist gewollt: nationale Schreibweise („0151 2345678“). Vorher entstand
- * `wa.me/01512345678` — kein gültiger WhatsApp-Link. Jetzt `wa.me/491512345678`.
+ * ZWEI Abweichungen sind gewollt, der Schnappschuss bleibt dafür unverändert:
+ *   1. Nationale Schreibweise („0151 2345678“). Vorher entstand `wa.me/01512345678`, kein
+ *      gültiger WhatsApp-Link. Jetzt `wa.me/491512345678`.
+ *   2. Der Backlink im Footer trägt `nofollow` (`mitNofollow`, eigene Proben in
+ *      footer-nofollow.test.js). Alles andere am Footer bleibt bytegleich.
  */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -37,6 +40,16 @@ const WA = {
 };
 const TEXT = 'Hallo, ich interessiere mich für Ihr Angebot & mehr?';
 
+/**
+ * Der Footer-Schnappschuss mit genau der einen gewollten Änderung am Backlink.
+ * @param {string} html
+ */
+function mitNofollow(html) {
+  const alt = 'rel="noopener" data-brand-backlink';
+  assert.equal(html.split(alt).length, 2, 'Vorbedingung: genau ein Backlink im Schnappschuss');
+  return html.replace(alt, 'rel="nofollow noopener" data-brand-backlink');
+}
+
 /** @param {string} datei @param {Record<string, unknown>} props */
 async function render(datei, props) {
   const r = await renderer();
@@ -50,16 +63,16 @@ for (const [k, v] of Object.entries(WA)) {
   test(`StickyContact „${v}“ mit Default-Text: bytegleich v0.160.0`, async () => {
     assert.equal(await render(STICKY, { whatsapp: v }), FIXTURE.sticky[`${k}-default`]);
   });
-  test(`Footer „${v}“: bytegleich v0.160.0`, async () => {
-    assert.equal(await render(FOOTER, { siteName: 'Testkunde', whatsapp: v, phone: v, email: 'a@b.de' }), FIXTURE.footer[k]);
+  test(`Footer „${v}“: bis auf nofollow bytegleich v0.160.0`, async () => {
+    assert.equal(await render(FOOTER, { siteName: 'Testkunde', whatsapp: v, phone: v, email: 'a@b.de' }), mitNofollow(FIXTURE.footer[k]));
   });
 }
 
-test('ohne oder mit leerer WhatsApp-Nummer: kein Link, bytegleich v0.160.0', async () => {
+test('ohne oder mit leerer WhatsApp-Nummer: kein Link, sonst bytegleich v0.160.0', async () => {
   assert.equal(await render(STICKY, { whatsapp: '', phone: '+49 171 3285526' }), FIXTURE.sticky.leer);
   assert.equal(await render(STICKY, { phone: '+49 171 3285526' }), FIXTURE.sticky.ohne);
-  assert.equal(await render(FOOTER, { siteName: 'Testkunde', whatsapp: '' }), FIXTURE.footer.leer);
-  assert.equal(await render(FOOTER, { siteName: 'Testkunde' }), FIXTURE.footer.ohne);
+  assert.equal(await render(FOOTER, { siteName: 'Testkunde', whatsapp: '' }), mitNofollow(FIXTURE.footer.leer));
+  assert.equal(await render(FOOTER, { siteName: 'Testkunde' }), mitNofollow(FIXTURE.footer.ohne));
 });
 
 test('Gegenprobe: der Schnappschuss trägt den kaputten nationalen Link', () => {
@@ -71,7 +84,7 @@ test('nationale Nummer „0151 2345678“: jetzt wa.me/49…, sonst bytegleich (
   const sticky = await render(STICKY, { whatsapp: '0151 2345678' });
   const footer = await render(FOOTER, { siteName: 'Testkunde', whatsapp: '0151 2345678' });
   assert.equal(sticky, FIXTURE.sticky['national-0151'].replace('wa.me/01512345678', 'wa.me/491512345678'));
-  assert.equal(footer, FIXTURE.footer['national-0151'].replace('wa.me/01512345678', 'wa.me/491512345678'));
+  assert.equal(footer, mitNofollow(FIXTURE.footer['national-0151']).replace('wa.me/01512345678', 'wa.me/491512345678'));
 });
 
 test('beide Komponenten bauen den Link nicht mehr selbst', () => {

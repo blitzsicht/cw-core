@@ -6,11 +6,12 @@
 
 ## Hintergrund
 
-Der Google AI Optimization Guide vom 15.05.2026 sagt explizit:
+Googles [Leitfaden zu KI-Funktionen](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide) (Stand 02.12.2026):
 
-> "AI Overviews and AI Mode use RAG + Query Fan-out on the Search Index. Schema
-> markup, llms.txt, AI-rewrites or special AI-content are not required.
-> Non-commodity content (first-hand, expert-led, concrete) is the primary lever."
+> "Creating content that people find unique, compelling, and useful will likely influence your website's presence in
+> generative AI search in the long run more than any of the other suggestions in this guide."
+
+Besondere Auszeichnung, llms.txt und Texte eigens für KI-Systeme sind laut Leitfaden nicht nötig.
 
 Parallele Studien (Cyrus Shepard 54-Studien-Ranking, Mai 2026):
 - Top AI-Citation-Faktoren: URL accessibility (9.5), search rank (9.4), fan-out rank (9.3), preview control (9.2), query-answer match (9.2)
@@ -125,12 +126,13 @@ import {
 | Bäckerei | `bakery` |
 | Weinhandel | `wine-store` |
 | Ferienunterkunft | `bed-and-breakfast` oder `lodging` |
-| Garten- und Landschaftsbau | `garden-store` (oder `professional-service`) |
+| Garten- und Landschaftsbau | keiner, Feld weglassen (`garden-store` nur bei Verkauf) |
 | Immobilienmakler | `real-estate-agent` |
 | Allgemeiner Bauunternehmer | `general-contractor` |
-| Reinigung (keine spezifischer Type) | `professional-service` |
+| Reinigung und andere ohne eigenen Subtype | keiner, Feld weglassen |
 
-Generic `LocalBusiness` (Fallback) gibt Build-Warning aus.
+Ohne `businessType` bleibt es beim allgemeinen `LocalBusiness`. Das ist gültig; `validateLocalBusiness()` weist darauf hin.
+`professional-service` nicht neu vergeben: schema.org führt `ProfessionalService` als veraltet (Verwechslung mit `Service`).
 
 ## Customer-Onboarding-Checklist (Non-Commodity-Setup)
 
@@ -150,13 +152,13 @@ Pro neuer Customer-Site:
 ## Was bewusst NICHT gemacht wird
 
 - ❌ **Keine künstliche FAQ-Generation** — Antworten müssen aus Customer-Input kommen
-- ❌ **Keine Stadt-Page-Multiplikation** ohne Unique-Content (Google March 2026 Core Update)
-- ❌ **Keine llms.txt-Generierung als Standard** (kein nachgewiesener Citation-Effekt)
+- ❌ **Keine Ortsseiten aus einer Vorlage** ohne eigenen Inhalt zum Ort (Google-Spam-Richtlinien, „Doorway abuse“; der Build warnt)
+- ❌ **llms.txt nicht als Maßnahme verkaufen** (die Datei entsteht automatisch, Google wertet sie nicht aus)
 - ❌ **Keine Custom-AI-Schema-Properties** (`aiOptimized`, `AIContent` etc.)
 - ❌ **Keine "Wir sind die Besten"-Marketing-Floskeln** als Page-Top-Content
 
 ## Verwandte Dokumentation
 
 - [google-ai-guide-compliance.md](./google-ai-guide-compliance.md) — was Blitzsicht macht / nicht macht / warum
-- [optional-features.md](./optional-features.md) — opt-in Features wie llms.txt
+- [optional-features.md](./optional-features.md): weitere Funktionen und was sie nicht leisten
 - [bing-indexnow.md](./bing-indexnow.md) — IndexNow-Setup (Default-Aktiv)

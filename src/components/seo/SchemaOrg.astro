@@ -3,7 +3,7 @@
  * @cw/core – SchemaOrg.astro
  *
  * Emits JSON-LD scripts into the `<head>`:
- *   1. LocalBusiness + ProfessionalService (+ optional additionalTypes) —
+ *   1. LocalBusiness (+ optional additionalTypes, z. B. 'Plumber') —
  *      oder Organization, wenn `schemaType: 'Organization'` (Produkt-/SaaS-Seiten)
  *   2. WebSite
  *   3. Service (if `service` provided — for individual service pages)
@@ -150,8 +150,10 @@ interface Props {
   // --- New props ---
 
   /**
-   * Grundtyp des Firmenknotens. Default `'LocalBusiness'` → `['LocalBusiness',
-   * 'ProfessionalService', ...additionalTypes]`, unverändert wie vor v0.163.0.
+   * Grundtyp des Firmenknotens. Default `'LocalBusiness'` → `['LocalBusiness', ...additionalTypes]`.
+   * `ProfessionalService` steht nicht mehr in der Vorgabe: schema.org führt den Typ als
+   * „deprecated due to confusion with Service“ (schema.org/ProfessionalService, gelesen am
+   * 28.12.2026). Wer ihn in `additionalTypes` nennt, behält ihn.
    *
    * `'Organization'` für Produkt-/SaaS-Seiten ohne Ladenbetrieb (falzmarke, platzfrei …):
    * `@type` wird `['Organization', ...additionalTypes]`, und die Felder, die nur
@@ -163,8 +165,11 @@ interface Props {
   schemaType?: 'LocalBusiness' | 'Organization';
 
   /**
-   * Additional schema.org @type values merged into the LocalBusiness node.
-   * Example: `['RealEstateAgent']` → `@type: ['LocalBusiness', 'ProfessionalService', 'RealEstateAgent']`
+   * Additional schema.org @type values merged into the LocalBusiness node (Duplikate fallen weg).
+   * Example: `['RealEstateAgent']` → `@type: ['LocalBusiness', 'RealEstateAgent']`
+   *
+   * Google: „Use the most specific LocalBusiness sub-type possible“. Ohne Angabe bleibt es
+   * beim allgemeinen `LocalBusiness`.
    */
   additionalTypes?: string[] | readonly string[];
 
@@ -276,11 +281,11 @@ const areaServedValue = areaServedArr
 const resolvedLogo = logoUrl ?? null;
 const resolvedImage = new URL(ogImage, url).toString();
 
-// Build @type array: LocalBusiness + ProfessionalService (Default) oder Organization, plus any extras
+// Build @type array: LocalBusiness (Default) oder Organization, plus any extras, jeder Typ einmal
 const isOrganization = schemaType === 'Organization';
-const typeArray = isOrganization
-  ? ['Organization', ...(additionalTypes as string[])]
-  : ['LocalBusiness', 'ProfessionalService', ...(additionalTypes as string[])];
+const typeArray = [
+  ...new Set([isOrganization ? 'Organization' : 'LocalBusiness', ...(additionalTypes as string[])]),
+];
 
 // schema-dts enforces a single `@type` literal per object; we emit an array
 // because JSON-LD allows multiple types per node. Cast the composite object.

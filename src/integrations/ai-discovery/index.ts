@@ -65,6 +65,8 @@ import { checkStickyTel } from './sticky-tel-check.js';
 import { checkOpeningHours } from './opening-hours-check.js';
 import { pruefeSeite as pruefeFooterRechtsform } from './footer-rechtsform-check.js';
 import { pruefePlatzhaltertext, istZuPruefen, vermerkeFundstelle } from './platzhaltertext-check.js';
+import { sitemapLastmod } from './sitemap-lastmod.js';
+import { meldung as schwesterMeldung, pruefeSchwesterseiten } from './schwesterseiten-check.js';
 import {
   pruefeVerbotsliste,
   pruefeErlaubteListe,
@@ -613,6 +615,30 @@ export interface AiDiscoveryOptions<T extends AiDiscoverySiteData = AiDiscoveryS
    * welche zu zeigen. Default: leer (heute hat kein Kunde so eine Seite, gemessen 26.10.2026).
    */
   platzhaltertextAusnahmen?: string[];
+
+  /**
+   * Ortsseiten-Schutz: meldet Serien ab drei fast gleicher Seiten, etwa dieselbe Leistung für zehn
+   * Orte, bei der nur der Ortsname wechselt. Google zählt solche Serien zu den Türseiten.
+   * Default an. Maß, Schwelle und Eichung: schwesterseiten-check.js.
+   */
+  checkSchwesterseiten?: boolean;
+
+  /** `true` bricht den Build ab, statt nur zu warnen. Default `false` (Soft-Warn-Start). */
+  strictSchwesterseiten?: boolean;
+
+  /** Seiten, die der Ortsseiten-Schutz überspringt: Pfad-Anfänge relativ zu `dist/`, z. B. `['produkte/']`. */
+  schwesterseitenAusnahmen?: string[];
+
+  /**
+   * Trägt je Seite das Datum der letzten Textänderung als `<lastmod>` in die Sitemap ein, sobald
+   * im Kundenrepo eine Datei mit Prüfsummen und Daten liegt. Geänderte Seiten ohne neues Datum
+   * bleiben ohne Feld und werden gemeldet. Ohne Datei ändert sich nichts. Default an.
+   * Ablauf und Befehl: docs/sitemap-lastmod.md.
+   */
+  sitemapLastmod?: boolean;
+
+  /** Ort dieser Datei, relativ zum Projektordner. Default `src/data/sitemap-lastmod.json`. */
+  sitemapLastmodDatei?: string;
 
   /**
    * Verbotslisten-Guard: meldet Formulierungen aus einer Liste im ausgelieferten Text —
@@ -4271,6 +4297,18 @@ export default function aiDiscovery<T extends AiDiscoverySiteData>(
           }
         }
 
+        // Ortsseiten-Schutz: Serien fast gleicher Seiten. Begründung im Modul.
+        if (options.checkSchwesterseiten !== false) {
+          const seiten = walkHtml(distDir).map((f) => ({ pfad: f.slice(distDir.length), html: readFileSync(f, 'utf-8') }));
+          const { geprueft, funde } = pruefeSchwesterseiten(seiten, { ausnahmen: options.schwesterseitenAusnahmen });
+          for (const zeile of funde.flatMap(schwesterMeldung)) logger.warn(zeile);
+          if (funde.length > 0 && options.strictSchwesterseiten === true) {
+            throw new Error(`[ai-discovery] strictSchwesterseiten=true: Build abgebrochen — ${funde.length} Gruppe(n) fast gleicher Seiten.`);
+          }
+          if (geprueft === 0) logger.info('Ortsseiten-Schutz: ? keine Seite mit genug Text in <main> — nicht geprüft.');
+          else if (funde.length === 0) logger.info(`Ortsseiten-Schutz: ✓ ${geprueft} Seite(n), keine Serie fast gleicher Seiten.`);
+        }
+
         // -------------------------------------------------------------------
         // Verbotslisten-Guard: Garantie-Prädikate und Kundenformulierungen im Text
         // -------------------------------------------------------------------
@@ -4833,6 +4871,11 @@ export default function aiDiscovery<T extends AiDiscoverySiteData>(
               `Link-Vorschau-Prüfung: unerwarteter Fehler (${e instanceof Error ? e.message : String(e)}) — übersprungen.`,
             );
           }
+        }
+
+        // Zuletzt, damit die Prüfsummen über das fertige HTML laufen. Logik in sitemap-lastmod.js.
+        if (options.sitemapLastmod !== false) {
+          for (const m of sitemapLastmod({ distDir, datei: options.sitemapLastmodDatei }).meldungen) logger[m.stufe](m.text);
         }
       },
     },
