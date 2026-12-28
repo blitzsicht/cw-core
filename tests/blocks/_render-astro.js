@@ -42,8 +42,22 @@ function mitKundenAlias(resolveCfg) {
   return { ...resolveCfg, alias: [...eintraege, ...vorhanden] };
 }
 
-/** @type {Promise<{ render: (datei: string, props?: Record<string, unknown>) => Promise<string>, laden: (datei: string) => Promise<Record<string, any>>, close: () => Promise<void> }> | null} */
+/** @type {Promise<{ render: (datei: string, props?: Record<string, unknown>, site?: string) => Promise<string>, laden: (datei: string) => Promise<Record<string, any>>, close: () => Promise<void> }> | null} */
 let instanz = null;
+
+/**
+ * Setzt `Astro.site`. Der Container-Renderer kennt die Angabe nicht (astro 5.18: `createManifest`
+ * lässt `site` weg), im echten Build steht dort `site` aus astro.config.
+ * @param {any} komponente @param {string} site
+ */
+function mitSite(komponente, site) {
+  const huelle = (/** @type {any} */ result, /** @type {any[]} */ ...rest) => {
+    const echt = result.createAstro;
+    result.createAstro = (/** @type {any[]} */ ...a) => Object.defineProperty(echt(...a), 'site', { value: new URL(site) });
+    return komponente(result, ...rest);
+  };
+  return Object.assign(huelle, komponente);
+}
 
 async function starten() {
   const astroReq = createRequire(createRequire(import.meta.url).resolve('astro/package.json'));
@@ -64,10 +78,11 @@ async function starten() {
     /**
      * @param {string} datei Pfad relativ zum Repo-Root, z. B. 'src/components/forms/ContactForm.astro'
      * @param {Record<string, unknown>} [props]
+     * @param {string} [site] Wert für `Astro.site`, ohne Angabe `undefined`
      */
-    async render(datei, props = {}) {
+    async render(datei, props = {}, site) {
       const mod = await server.ssrLoadModule(resolve(ROOT, datei));
-      return container.renderToString(mod.default, { props });
+      return container.renderToString(site ? mitSite(mod.default, site) : mod.default, { props });
     },
     /**
      * Lädt ein Modul über denselben Vite-Server — für TypeScript mit endungslosen

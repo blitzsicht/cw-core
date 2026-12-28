@@ -36,6 +36,12 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 - Neue Optionen `sitemapLastmod` und `sitemapLastmodDatei`, neues Attribut `data-lastmod-egal` für tagesabhängige Stellen.
   Ablauf und Grenzen: `docs/sitemap-lastmod.md`.
 
+**Fix:** Backlink und Status-Links im Footer tragen `nofollow`
+
+- „Erstellt von Blitzsicht“ und die beiden Status-Links stehen auf jeder Unterseite jeder Kundenseite. Google nennt breit
+  gestreute Links in Fußzeilen und Vorlagen in den Spam-Richtlinien als Linkspam. Sie tragen jetzt `rel="nofollow noopener"`,
+  außer auf blitzsicht.com selbst. Klick und Zählung über `utm_source` bleiben.
+
 ## v0.206.1 (2026-12-23)
 
 **Fix:** Die Rettungskopie an Telegram kommt vollständig an, und eine Anfrage kann den Bot nicht fluten (Review von #333)
