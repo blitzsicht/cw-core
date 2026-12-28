@@ -125,12 +125,13 @@ import {
 | Bäckerei | `bakery` |
 | Weinhandel | `wine-store` |
 | Ferienunterkunft | `bed-and-breakfast` oder `lodging` |
-| Garten- und Landschaftsbau | `garden-store` (oder `professional-service`) |
+| Garten- und Landschaftsbau | keiner, Feld weglassen (`garden-store` nur bei Verkauf) |
 | Immobilienmakler | `real-estate-agent` |
 | Allgemeiner Bauunternehmer | `general-contractor` |
-| Reinigung (keine spezifischer Type) | `professional-service` |
+| Reinigung und andere ohne eigenen Subtype | keiner, Feld weglassen |
 
-Generic `LocalBusiness` (Fallback) gibt Build-Warning aus.
+Ohne `businessType` bleibt es beim allgemeinen `LocalBusiness`. Das ist gültig; `validateLocalBusiness()` weist darauf hin.
+`professional-service` nicht neu vergeben: schema.org führt `ProfessionalService` als veraltet (Verwechslung mit `Service`).
 
 ## Customer-Onboarding-Checklist (Non-Commodity-Setup)
 

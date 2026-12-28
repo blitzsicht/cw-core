@@ -24,6 +24,8 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 
 ## [Unreleased]
 
+- [kunde] Die Firmenangaben, die Suchmaschinen auslesen, nennen keinen veralteten Unternehmenstyp mehr.
+
 **Feature:** Änderungsdatum je Seite in der Sitemap, das stimmt oder fehlt
 
 - **`<lastmod>` aus einer eingecheckten Datei**: `src/data/sitemap-lastmod.json` hält je Seite eine Prüfsumme des Textes in
@@ -41,6 +43,17 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 - „Erstellt von Blitzsicht“ und die beiden Status-Links stehen auf jeder Unterseite jeder Kundenseite. Google nennt breit
   gestreute Links in Fußzeilen und Vorlagen in den Spam-Richtlinien als Linkspam. Sie tragen jetzt `rel="nofollow noopener"`,
   außer auf blitzsicht.com selbst. Klick und Zählung über `utm_source` bleiben.
+
+**Fix:** veralteter Schema-Typ `ProfessionalService` nicht mehr in der Vorgabe
+
+- schema.org führt `ProfessionalService` als veraltet (Verwechslung mit `Service`). `SchemaOrg.astro` setzte ihn bei jeder
+  Seite zusätzlich zu `LocalBusiness`. Jetzt steht dort `LocalBusiness` plus das, was die Seite in `additionalTypes` nennt,
+  jeder Typ einmal. Wer `ProfessionalService` ausdrücklich nennt, behält ihn.
+- Seiten ohne `additionalTypes` tragen danach nur noch `LocalBusiness`. Google empfiehlt den genauesten Untertyp: vor dem
+  Pin-Bump je Seite nachtragen, wo es einen passenden gibt.
+- `validateLocalBusiness()` warnt bei `professional-service`; der Hinweis zu `sameAs` verspricht keine KI-Wirkung mehr.
+- **Geändert:** `scripts/onboard/registry-add-customer.mjs` verlangt `--business-type` und nennt die bekannten Werte. Bisher
+  bekam jeder Eintrag ohne Angabe still `professional-service`.
 
 ## v0.206.1 (2026-12-23)
 

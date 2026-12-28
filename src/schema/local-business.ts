@@ -1,10 +1,10 @@
 /**
  * LocalBusiness Schema-Generator — Subtype-aware (Plan-Phase 1.2).
  *
- * Hintergrund: Generic @type 'LocalBusiness' ist 2026 unter-spezifiziert.
- * Google + AI Overviews bevorzugen spezifische Subtypes (Plumber, Bakery,
- * RoofingContractor, HVACBusiness, ...). Schema.org-Hierarchie:
- *   LocalBusiness → HomeAndConstructionBusiness → Plumber
+ * Hintergrund: Google empfiehlt den genauesten Untertyp („Use the most specific LocalBusiness
+ * sub-type possible“, developers.google.com/search/docs/appearance/structured-data/local-business),
+ * also Plumber, Bakery, RoofingContractor, HVACBusiness, ... statt LocalBusiness.
+ * Schema.org-Hierarchie: LocalBusiness → HomeAndConstructionBusiness → Plumber
  *
  * Verwendung:
  *   import { localBusinessSchema } from '@cw/core/schema/local-business';
@@ -22,6 +22,7 @@ export type BusinessType =
   | "hvac"
   | "lodging"
   | "plumber"
+  /** Veraltet bei schema.org, siehe VERALTET. Bleibt für Seiten, die ihn ausdrücklich setzen. */
   | "professional-service"
   | "real-estate-agent"
   | "restaurant"
@@ -50,6 +51,9 @@ const TYPE_MAP: Record<BusinessType, string> = {
   "wine-store": "WineStore",
   winery: "WineryOrVinyard",
 };
+
+/** schema.org/ProfessionalService: „deprecated due to confusion with Service“ (gelesen am 28.12.2026). */
+const VERALTET: ReadonlySet<BusinessType> = new Set<BusinessType>(["professional-service"]);
 
 export type Address = {
   streetAddress: string;
@@ -87,7 +91,7 @@ export type LocalBusinessInput = {
   email?: string;
   geo?: Geo;
   openingHours?: OpeningHoursSpec[];
-  /** Mindestens 2 externe Profile (GMB, Facebook, Branchenbuch) für AI-EEAT. */
+  /** Seiten, die den Betrieb eindeutig zeigen (Google-Profil, Branchenbuch, Facebook), mindestens 2. */
   sameAs?: string[];
   /** Optional: Founder/Owner Person-Reference. */
   founder?: {
@@ -214,8 +218,12 @@ export function validateLocalBusiness(input: LocalBusinessInput): {
     warnings.push("businessType nicht gesetzt — Schema fällt auf generic @type 'LocalBusiness' zurück. Spezifischer Subtype empfohlen.");
   }
 
+  if (input.businessType && VERALTET.has(input.businessType)) {
+    warnings.push(`businessType '${input.businessType}': schema.org führt ${TYPE_MAP[input.businessType]} als veraltet. Genaueren Subtype wählen, sonst Feld weglassen (dann 'LocalBusiness').`);
+  }
+
   if (input.sameAs && input.sameAs.length < 2) {
-    warnings.push("sameAs sollte ≥2 externe Profile enthalten (GMB + Branchenbuch + Facebook) für AI-EEAT-Signal.");
+    warnings.push("sameAs sollte ≥2 externe Profile enthalten (z. B. Google-Profil, Branchenbuch, Facebook), damit der Betrieb eindeutig zuzuordnen ist.");
   }
 
   return {

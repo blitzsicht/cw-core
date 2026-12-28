@@ -11,8 +11,11 @@
  *
  * Default DRY-RUN. `--apply` schreibt.
  *
- *   node registry-add-customer.mjs --slug kunde --domain kunde.de --tier starter
- *   node registry-add-customer.mjs --slug kunde --domain kunde.de --tier starter --apply
+ *   node registry-add-customer.mjs --slug kunde --domain kunde.de --business-type plumber --tier starter
+ *   node registry-add-customer.mjs --slug kunde --domain kunde.de --business-type plumber --tier starter --apply
+ *
+ * `--business-type` ist Pflicht. Der frühere stille Standard `professional-service` stand dadurch
+ * bei jedem Betrieb ohne Angabe, obwohl schema.org ProfessionalService als veraltet führt.
  */
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -25,9 +28,15 @@ const EXPECTED_SCHEMA = 7;
 const VALID_TIERS = ['starter', 'business', 'enterprise', 'ehrensache'];
 const VALID_LIFECYCLE = ['live', 'dev', 'preview', 'archived', 'internal'];
 const VALID_SIGNATURE = ['v1', 'v4'];
+// Kennungen mit eigenem schema.org-Typ: TYPE_MAP in src/schema/local-business.ts, ohne den veralteten
+// `professional-service`. Gleichlauf prüft registry-add-customer.test.mjs.
+const BUSINESS_TYPES = [
+  'bakery', 'bed-and-breakfast', 'electrician', 'garden-store', 'general-contractor', 'hair-salon', 'hotel', 'hvac',
+  'lodging', 'plumber', 'real-estate-agent', 'restaurant', 'roofing-contractor', 'store', 'wine-store', 'winery',
+];
 
 function parseArgs(argv) {
-  const args = { apply: false, tier: 'starter', lifecycle: 'dev', signatureVersion: 'v4', businessType: 'professional-service' };
+  const args = { apply: false, tier: 'starter', lifecycle: 'dev', signatureVersion: 'v4' };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--apply') args.apply = true;
@@ -52,7 +61,7 @@ function die(msg) {
 function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
-    console.log('Usage: registry-add-customer.mjs --slug <slug> --domain <domain> [--tier starter|business|enterprise|ehrensache] [--lifecycle dev|live|preview] [--business-type <t>] [--signature-version v1|v4] [--apply]');
+    console.log('Usage: registry-add-customer.mjs --slug <slug> --domain <domain> [--tier starter|business|enterprise|ehrensache] --business-type <t> [--lifecycle dev|live|preview] [--signature-version v1|v4] [--apply]');
     process.exit(0);
   }
   const slug = (args.slug || '').trim().toLowerCase();
@@ -60,6 +69,21 @@ function main() {
   if (!slug) die('--slug <slug> ist Pflicht.');
   if (!domain) die('--domain <domain> ist Pflicht.');
   if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) die(`Ungültiger Slug: "${slug}".`);
+  const businessType = (args.businessType || '').trim();
+  if (!businessType) {
+    die(`--business-type <typ> ist Pflicht: Was macht der Betrieb?
+   Mit eigenem schema.org-Typ: ${BUSINESS_TYPES.join(', ')}
+   Passt keiner: eine kurze Kennung der Branche auf Englisch, z. B. "facility-service".
+   Beispiel: --business-type plumber`);
+  }
+  if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(businessType)) {
+    die(`Ungültiger business-type: "${businessType}". Nur Kleinbuchstaben, Ziffern und Bindestrich, z. B. "real-estate-agent".`);
+  }
+  if (businessType === 'professional-service') {
+    console.log('⚠️  business-type "professional-service": schema.org führt ProfessionalService als veraltet. Genaueren Typ wählen, wenn es einen gibt.');
+  } else if (!BUSINESS_TYPES.includes(businessType)) {
+    console.log(`ℹ️  business-type "${businessType}" hat keinen eigenen schema.org-Typ in cw-core. Tippfehler? Bekannt sind: ${BUSINESS_TYPES.join(', ')}`);
+  }
   if (!VALID_TIERS.includes(args.tier)) die(`Ungültiger tier: ${args.tier} (${VALID_TIERS.join('|')}).`);
   if (!VALID_LIFECYCLE.includes(args.lifecycle)) die(`Ungültiges lifecycle: ${args.lifecycle} (${VALID_LIFECYCLE.join('|')}).`);
   if (!VALID_SIGNATURE.includes(args.signatureVersion)) die(`Ungültige signature_version: ${args.signatureVersion} (${VALID_SIGNATURE.join('|')}).`);
@@ -94,7 +118,7 @@ function main() {
     memory_file: 'MEMORY.md',
     active: true,
     tags: ['astro-sites'],
-    business_type: args.businessType,
+    business_type: businessType,
     lifecycle: args.lifecycle,
     tier: args.tier,
     signature_version: args.signatureVersion,
