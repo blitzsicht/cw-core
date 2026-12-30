@@ -331,6 +331,16 @@ jobs:
             --project=mobile --project=tablet --project=desktop
         working-directory: cw-core/checks
 
+      # Harter Gate. Klickt je Seite Telefon-, Mail-, WhatsApp-, PDF- und Außenlinks an: Jeder Klick muss genau eine
+      # Meldung ergeben, jeder Aufruf genau einen Seitenaufruf, alle an /api/event. Anlass: 30.12.2026, vier von 18
+      # Seiten zählten falsch und sahen dabei gesund aus (blitzsicht-ops#1612). Das Zählskript liegt bei, nichts wird
+      # gesendet. Eine Ansicht genügt, die Zählung hängt nicht an der Breite.
+      - name: Klick-Zählung (blockierend)
+        run: |
+          DIST_DIR='${{ steps.webroot.outputs.dir }}' \
+          pnpm exec playwright test klick-zaehlung.spec.ts --project=mobile
+        working-directory: cw-core/checks
+
       # Harter Gate. Prüft og:image und twitter:image jeder gebauten Seite: Datei
       # vorhanden, Rasterbild (kein SVG), Maße wie og:image:width/height der Seite,
       # höchstens 300 KB. Anlass: gowohnen, 07.10.2026 — og:image war /logo.svg,

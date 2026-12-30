@@ -89,9 +89,8 @@ export const siteData = {
     // hier eintragen (NICHT die plausible.io-URL):
     plausibleScript: '/js/script.js',
     plausibleEndpoint: '/api/event',
-    // trackingMode: 'full' NUR setzen, wenn die Site zusätzlich <PlausibleEvents />
-    // mountet (voller Event-Satz inkl. CTA/Paid Visit). Ohne Mount 'inline' lassen
-    // (= weglassen); 'full' ohne Mount schaltet die Auto-Listener ab → keine Events.
+    // trackingMode: 'full' nur für Ads-Kunden: zählt zusätzlich `Paid Visit`. Sonst weglassen.
+    // <PlausibleEvents /> muss dafür nirgends eingebunden werden, das Layout zählt selbst.
     // trackingMode: 'full',
   },
 

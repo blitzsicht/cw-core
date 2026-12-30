@@ -1,6 +1,6 @@
 # checks/ — die Flotten-Guards
 
-Fünf Prüfungen, die in **jedem** Customer-Repo gegen den frisch gebauten Build laufen:
+Sechs Prüfungen, die in **jedem** Customer-Repo gegen den frisch gebauten Build laufen:
 
 | Spec | Prüft | Bricht ab bei |
 |---|---|---|
@@ -9,6 +9,7 @@ Fünf Prüfungen, die in **jedem** Customer-Repo gegen den frisch gebauten Build
 | `a11y-audit.spec.ts` | axe-core, WCAG 2.0/2.1/2.2 A + AA | `critical`- und `serious`-Verstößen |
 | `layout-regeln.spec.ts` | Gestaltungsregeln: Text schmaler als sein Container, abweichende Abschnitts-H2, nicht gefüllte Kachelreihe, Figur ohne Abstand (390/768/1440 px) | nichts (meldend); mit `.github/layout-regeln-blocking` jedem Befund |
 | `gestaltung-regeln.spec.ts` | Karte, Kartentitel, Knopf, Abschnitt gegen die cw-core-Maße, Überfahren mit echter Maus, Breadcrumb (390/768/1440 px) | nichts (meldend); mit `.github/gestaltung-regeln-blocking` jedem Befund |
+| `klick-zaehlung.spec.ts` | Zählung: genau ein Seitenaufruf, je Klick auf Telefon, Mail, WhatsApp, PDF und fremde Seiten genau eine Meldung, alle an `/api/event` (390 px) | jedem Befund |
 
 ## layout-audit — was man nur sieht
 
@@ -81,6 +82,40 @@ CI-Lauf von 23 Repos zu installieren wäre Verschwendung. Hier sind es vier Pake
 `checks/` steht **nicht** in den `exports` von `cw-core/package.json`. Kundenrepos installieren
 cw-core als `dependency`; deren devDependencies löst pnpm gar nicht erst auf. Der Guard kostet
 eine Kunden-Installation also nichts.
+
+## klick-zaehlung — zählt die Seite richtig?
+
+Anlass 30.12.2026 (blitzsicht-ops#1612): Vier von 18 Kundenseiten zählten falsch, und man sah es ihnen nicht an.
+
+| Fehler | Meldung |
+|---|---|
+| zweiter `plausible.init()` oder fehlendes `plausibleEndpoint` | `Meldungen gehen an … statt an /api/event` |
+| eigener Klick-Zähler neben dem aus cw-core | `Telefon: 2 Meldungen je Klick` |
+| eigenes Layout ohne Klick-Zähler | `E-Mail: 0 Meldungen je Klick` |
+| Zählskript fehlt auf einer Seite | `Das Zählskript startet nicht` |
+| Weiterleitung fehlt in `vercel.json` | `vercel.json leitet nicht weiter: …` |
+
+Die Prüfung klickt die Links im Build wirklich an und liest mit, was das Zählskript daraus senden würde. **Gesendet wird
+nichts.** Das echte Skript liegt in `zaehlskript/` bei (MIT-Lizenz, Änderungen im Dateikopf), weil `/js/script.js` erst auf
+Vercel weitergeleitet wird. Welche der zwei Fassungen gilt, sagt das Ziel in `vercel.json`.
+
+**Ausnahmen:** Teilen-Links (`data-referral-share`) werden nicht geklickt. `CTA Click` und `Nav Click` dürfen zusätzlich
+kommen. Eigene Namen sind erlaubt, solange der Wortstamm passt („Telefon Klick“), Liste in `ARTEN`. Eine Website ganz ohne
+Zählung wird mit einer Warnung übersprungen.
+
+**Welche Seiten:** alle aus der Sitemap, dazu jede gebaute Seite, die das Zählskript lädt (Dankeseite, Impressum). Seiten
+ohne Zählskript außerhalb der Sitemap nennt der Lauf als Hinweis, rot werden sie nicht.
+
+**Grenzen:** Höchstens 10 Links je Art und Seite, eine Kappung steht im Bericht. Ob Plausible die Meldung annimmt, ob das
+Ziel dort angelegt ist und ob die CSP `/api/event` erlaubt, sieht nur eine Messung an der Live-Seite. Formulare,
+Scrolltiefe und Verweildauer prüft sie nicht.
+
+```bash
+pnpm test:klicks-logik                         # Messlogik: jeder belegte Fehler wird gemeldet, heile Seiten nicht
+DIST_DIR=<kundenrepo>/dist pnpm test:klicks    # gegen einen Build
+```
+
+Neue Skriptfassung bei Plausible: Datei von der Live-Seite holen, dieselben Änderungen wie im Dateikopf, Logiktest fahren.
 
 ## gestaltung-regeln — sehen die Bausteine überall gleich aus? (meldend)
 

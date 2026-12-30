@@ -17,6 +17,8 @@
     "test:regeln-logik": "node --test layout-regeln.test.mjs",
     "test:gestaltung": "playwright test gestaltung-regeln.spec.ts --project=mobile --project=tablet --project=desktop",
     "test:gestaltung-logik": "node --test gestaltung-regeln.test.mjs",
+    "test:klicks": "playwright test klick-zaehlung.spec.ts --project=mobile",
+    "test:klicks-logik": "node --test klick-zaehlung.test.mjs",
     "test:screens": "node --test screenshot-gescrollt.test.mjs",
     "check:slop": "node check-slop.mjs",
     "test:slop": "node --test check-slop.test.mjs",

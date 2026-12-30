@@ -153,8 +153,8 @@ interface Props {
    * `<PlausibleEvents />` mounten, trackten Phone/Email/Scroll doppelt mit
    * inkompatiblen Props (Doppelfeuer-Bug, Ticket v0.54.0).
    * - 'inline' (Default): eingebaute Listener aktiv — heutiges Verhalten.
-   * - 'full':   eingebaute Listener AUS — `<PlausibleEvents />` ist alleinige
-   *             Event-Quelle (Repo muss die Komponente mounten!).
+   * - 'full':   wie 'inline', dazu `Paid Visit` für Ads-Kunden. `<PlausibleEvents />` darf zusätzlich auf der
+   *             Seite stehen, gezählt wird trotzdem nur einmal (`__cwAutoEvents` in auto-events.ts).
    * - 'none':   keine Auto-Events (Pageviews via Plausible-Script laufen weiter).
    */
   trackingMode?: 'inline' | 'full' | 'none';
@@ -375,17 +375,20 @@ if (plausibleScript?.startsWith('/') && !plausibleEndpoint) {
   </body>
   <script>
     import { initAutoEvents } from '../utils/analytics/auto-events';
-    // trackingMode-Gate (v0.54.0): bei 'full' ist <PlausibleEvents /> die Quelle
-    // (die ruft dieselbe Implementierung mit Attribution auf), bei 'none' gibt es
-    // keine Auto-Events. Runtime-Gate ueber das html-Attribut, weil gebundelte
-    // Module-Scripts nicht zuverlaessig konditional gerendert werden koennen.
+    // trackingMode-Gate (v0.54.0): bei 'none' gibt es keine Auto-Events. Runtime-Gate
+    // ueber das html-Attribut, weil gebundelte Module-Scripts nicht zuverlaessig
+    // konditional gerendert werden koennen.
+    //
+    // 'full' startete hier bis v0.206.1 nichts und verliess sich auf <PlausibleEvents />
+    // in jeder Seite. Auf Impressum und Datenschutz zweier Kunden fehlte der Baustein,
+    // dort zaehlte kein Klick (gefunden von checks/klick-zaehlung, ops#1612).
     //
     // Seit v0.155.0 steht der Event-Code nicht mehr hier, sondern in
     // utils/analytics/auto-events.ts — vorher existierte derselbe Satz zweimal
     // (hier und in PlausibleEvents.astro) und war ueber Monate auseinandergelaufen.
     const cwTrackingMode = document.documentElement.dataset.cwTracking ?? 'inline';
-    if (cwTrackingMode === 'inline') {
-      initAutoEvents();
+    if (cwTrackingMode !== 'none') {
+      initAutoEvents({ paidVisit: cwTrackingMode === 'full' });
     }
   </script>
 </html>

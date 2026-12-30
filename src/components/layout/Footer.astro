@@ -197,8 +197,8 @@ const badgeAlt = statusBadge?.alt ?? 'Systemstatus';
  * ununterscheidbar unter `utm_medium=footer` (Operator-Fund 2026-08-05).
  *
  * Warum hier serverseitig und nicht (nur) im Client-Script: `PlausibleEvents.astro`
- * ergänzt `utm_source` bereits per JS — aber diese Komponente ist optional und
- * wird nur bei `trackingMode: 'full'` gemountet. Auf Sites ohne Analytics-Mount
+ * ergänzt `utm_source` bereits per JS — aber diese Komponente ist optional.
+ * Auf Sites ohne Analytics-Mount
  * (z.B. vor dem onboard-site-Lauf, wie platzfrei.club) fehlte die Attribution
  * daher komplett, obwohl der Link immer ausgeliefert wird. Der Link trägt seine
  * Herkunft jetzt selbst; das Client-Script bleibt als Fallback für Sites ohne
