@@ -48,6 +48,18 @@ test('keine Antwortfrist: Lieferzusage, Ratgeber ohne Selbstbezug, Notdienst-Slo
   assert.deepEqual(typen('<p>Wir melden uns so bald wie möglich bei Ihnen.</p>'), []);
 });
 
+test('Meldung an den Betrieb ist keine Antwort, eine Zusage im selben Satz schon (#953)', () => {
+  // Echter Fehlalarm auf blitzsicht.com/pakete/starter: eine Wartungszusage.
+  assert.deepEqual(typen('<p>Wir bekommen sofort eine Meldung und reparieren es innerhalb 48h werktags.</p>'), []);
+  assert.deepEqual(typen('<p>Bei Ausfall erhalten wir eine Meldung und beheben ihn innerhalb von 4 Stunden.</p>'), []);
+  assert.deepEqual(typen('<p>Wir erhalten Ihre Meldung und antworten innerhalb von 24 Stunden.</p>'), ['frist_ohne_angabe']);
+  assert.deepEqual(typen('<p>Wir bekommen Ihre Meldung und melden uns innerhalb von 24 Stunden.</p>'), ['frist_ohne_angabe']);
+  assert.deepEqual(typen('<p>Sie bekommen innerhalb von 24 Stunden eine Meldung von uns.</p>'), ['frist_ohne_angabe']);
+  // Ohne Reparatur-Verb darf der Teilsatz nicht wegfallen, sonst ist das Antwort-Verb mit weg.
+  assert.deepEqual(typen('<p>Wir erhalten Ihre Meldung und rufen Sie innerhalb von 24 Stunden an.</p>'), ['frist_ohne_angabe']);
+  assert.deepEqual(typen('<p>Wir erhalten Ihre Meldung und Sie innerhalb von 24 Stunden Bescheid.</p>'), ['frist_ohne_angabe']);
+});
+
 test('JSON-LD und <style> zählen nicht, versteckter Erfolgsblock schon', () => {
   const ld = '<script type="application/ld+json">{"text":"Wir melden uns innerhalb von 24 Stunden."}</script>';
   assert.deepEqual(typen(ld), []);

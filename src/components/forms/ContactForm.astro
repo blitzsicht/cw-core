@@ -27,7 +27,7 @@
  *     fallbackEmail={siteData.contact.email}
  *   />
  */
-import { antwortBestaetigung } from '../../utils/antwortfrist.js';
+import { antwortBestaetigung, antwortZeitraum } from '../../utils/antwortfrist.js';
 
 /**
  * Zusatzfeld im Kontaktformular (`extraFields`, nur `formType="contact"`). Der Server nimmt
@@ -115,11 +115,11 @@ interface Props {
   extraFields?: ContactFormExtraField[];
   /**
    * Antwortfrist, die der Kunde SELBST zugesagt hat — `siteData.antwortfrist`, z. B.
-   * `'24 Stunden'` (die Dauer, wie sie hinter „innerhalb von“ steht). Nur formType
-   * 'contact'. Ohne den Prop nennt die Erfolgsmeldung keine Frist: „Ihre Anfrage ist
-   * angekommen. Wir melden uns so bald wie möglich bei Ihnen.“ Bis v0.171.0 stand hier
-   * fest „innerhalb von 24 Stunden“ — eine Zusage im Namen jedes Kunden, belegt bei
-   * keinem (blitzsicht-ops#950). Text: `utils/antwortfrist.js`, Guard: `checkAntwortfrist`.
+   * `'24 Stunden'` (die Dauer, wie sie hinter „innerhalb von“ steht). Gilt für formType
+   * 'contact', 'audit' und 'bewerbung'. Ohne den Prop nennt die Erfolgsmeldung keine Frist:
+   * „Ihre Anfrage ist angekommen. Wir melden uns so bald wie möglich bei Ihnen.“ Vorher stand
+   * hier fest „innerhalb von 24 Stunden“ bzw. „48 Stunden“: eine Zusage im Namen jedes Kunden,
+   * belegt bei keinem (blitzsicht-ops#950, #953). Text: `utils/antwortfrist.js`, Guard: `checkAntwortfrist`.
    */
   antwortfrist?: string;
   /**
@@ -527,8 +527,8 @@ const ATTRIBUTION_FIELDS = ['gclid', 'gbraid', 'wbraid', 'msclkid', 'fbclid',
     <div class="form-success" hidden role="status" aria-live="polite">
       <div class="success-icon" aria-hidden="true">✓</div>
       <h3>{formType === 'waitlist' || formType === 'updates' ? 'Eingetragen.' : formType === 'empfehlung' ? 'Danke für Ihre Empfehlung!' : 'Vielen Dank!'}</h3>
-      {formType === 'audit' && <p>Wir analysieren Ihre Website und melden uns innerhalb von 48 Stunden.</p>}
-      {formType === 'bewerbung' && <p>Wir haben Ihre Bewerbung erhalten und melden uns innerhalb von 48 Stunden.</p>}
+      {formType === 'audit' && <p>Wir analysieren Ihre Website und melden uns {antwortZeitraum(antwortfrist)}.</p>}
+      {formType === 'bewerbung' && <p>Wir haben Ihre Bewerbung erhalten und melden uns {antwortZeitraum(antwortfrist)}.</p>}
       {formType === 'contact' && <p>{antwortBestaetigung(antwortfrist)}</p>}
       {formType === 'waitlist' && <p>Wir melden uns, sobald es für dein Studio losgehen kann.</p>}
       {formType === 'updates' && <p>Du bekommst eine Nachricht, wenn eine neue Version erscheint. Sonst nichts.</p>}

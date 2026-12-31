@@ -10,9 +10,11 @@
  *     siteName={siteData.name}
  *     formKey={siteData.contact.web3formsKey}
  *     kontaktEmail={siteData.karriere?.kontaktEmail ?? siteData.contact.email}
+ *     antwortfrist={siteData.antwortfrist}
  *   />
  */
 import ContactForm from '../forms/ContactForm.astro';
+import { antwortZeitraum } from '../../utils/antwortfrist.js';
 
 interface Props {
   /** Site/employer name (interpolated into subject + mailto subject). */
@@ -25,8 +27,15 @@ interface Props {
   kontaktEmail?: string;
   /** Optional override for the section heading. */
   heading?: string;
-  /** Optional override for the section subheading. */
+  /** Eigene Unterzeile. Ohne sie: „Wir melden uns so bald wie möglich bei dir.“ */
   subheading?: string;
+  /**
+   * Antwortfrist, die der Kunde SELBST zugesagt hat: immer `siteData.antwortfrist` durchreichen,
+   * keinen eigenen Wert. Der Antwortfrist-Guard kennt je Website genau eine Frist und meldet jede
+   * andere. Steht dann in der Unterzeile und in der Erfolgsmeldung. Bis v0.206.1 stand an beiden
+   * Stellen fest „innerhalb von 48 Stunden“, belegt bei keinem Kunden (blitzsicht-ops#953).
+   */
+  antwortfrist?: string;
 }
 
 const {
@@ -35,7 +44,8 @@ const {
   actionUrl,
   kontaktEmail = '',
   heading = 'Jetzt bewerben',
-  subheading = 'Wir melden uns innerhalb von 48 Stunden bei dir.',
+  antwortfrist,
+  subheading = `Wir melden uns ${antwortZeitraum(antwortfrist)} bei dir.`,
 } = Astro.props;
 
 const hasEndpoint = !!actionUrl || (!!formKey && !formKey.startsWith('TODO'));
@@ -57,6 +67,7 @@ const subject = `Bewerbung bei ${siteName}`;
           formType="bewerbung"
           fallbackEmail={kontaktEmail}
           siteName={siteName}
+          antwortfrist={antwortfrist}
         />
       </div>
     ) : (
