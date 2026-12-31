@@ -22,6 +22,21 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 
 ---
 
+## [Unreleased]
+
+- [kunde:sichtbar] Das Bewerbungsformular nennt nur noch dann eine feste Antwortzeit, wenn der Betrieb sie selbst zugesagt hat.
+
+**Fix:** Keine erfundene Antwortfrist mehr bei Bewerbung und Audit (blitzsicht-ops#953)
+
+- **Bewerbung und Audit**: Die Erfolgsmeldung von `ContactForm` und die Unterzeile von `BewerbungsForm` versprachen fest
+  „innerhalb von 48 Stunden“, belegt bei keinem Kunden. Ohne Angabe steht dort jetzt „so bald wie möglich“.
+- **Mit Zusage**: `antwortfrist` gilt jetzt auch für diese beiden Formulare, `BewerbungsForm` reicht sie durch. Eine eigene
+  `subheading` gewinnt weiter.
+- **Antwortfrist-Guard**: „Wir bekommen sofort eine Meldung und reparieren es innerhalb 48h“ gilt nicht mehr als
+  Antwortfrist. Es ist eine Wartungszusage.
+
+---
+
 ## v0.206.1 (2026-12-23)
 
 **Fix:** Die Rettungskopie an Telegram kommt vollständig an, und eine Anfrage kann den Bot nicht fluten (Review von #333)

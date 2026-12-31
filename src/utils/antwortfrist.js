@@ -105,6 +105,17 @@ const SELBST_RE = new RegExp(
   'iu',
 );
 
+/**
+ * Eine Meldung, die beim Betrieb EINGEHT, ist keine Antwort an den Besucher: „Wir bekommen sofort
+ * eine Meldung und reparieren es innerhalb 48h“ ist eine Wartungszusage (blitzsicht.com/pakete,
+ * blitzsicht-ops#953). Der Teilsatz fällt vor der Suche nach dem Antwort-Verb weg, der Rest zählt:
+ * „Wir erhalten Ihre Meldung und antworten innerhalb von 24 Stunden“ bleibt ein Treffer.
+ */
+const MELDUNG_AN_UNS_RE = new RegExp(
+  `${A}(?:wir\\s+(?:bekommen|erhalten)|(?:bekommen|erhalten)\\s+wir)(?:\\s+\\p{L}+){0,3}\\s+meldung(?:en)?${E}`,
+  'giu',
+);
+
 /** Einheiten auf eine Grundform, damit „24 h“ und „24 Stunden“ gleich gelten. @param {string} e */
 function einheitGrundform(e) {
   const x = e.toLowerCase().replace(/\.$/, '');
@@ -161,7 +172,7 @@ export function findeAntwortfristen(text) {
     FRIST_RE.lastIndex = 0;
     let m;
     while ((m = FRIST_RE.exec(satz))) {
-      if (!ANTWORT_RE.test(satz) || !SELBST_RE.test(satz)) break;
+      if (!ANTWORT_RE.test(satz.replace(MELDUNG_AN_UNS_RE, ' ')) || !SELBST_RE.test(satz)) break;
       treffer.push({
         satz,
         frist: m[0],

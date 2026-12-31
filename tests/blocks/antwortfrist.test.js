@@ -24,6 +24,7 @@ after(schliessen);
 
 const FORM = 'src/components/forms/ContactForm.astro';
 const DANKE = 'src/components/blocks/DankePage.astro';
+const BEWERBUNG = 'src/components/blocks/BewerbungsForm.astro';
 const BASIS = { actionUrl: '/api/contact', turnstileSiteKey: 'test-sitekey', fallbackEmail: 'info@example.org', siteName: 'Testkunde' };
 
 /** @param {Record<string, unknown>} props */
@@ -162,4 +163,45 @@ test('Guard-Gegenprobe: der alte v0.171.0-Satz hart im HTML, ohne Angabe → War
   assert.equal(issues.length, 1);
   assert.equal(issues[0].type, 'frist_ohne_angabe');
   assert.match(issues[0].details, /danke\/index\.html/);
+});
+
+// ---------------------------------------------------------------------------
+// 4. Audit und Bewerbung (blitzsicht-ops#953): bis v0.206.1 fest „innerhalb von 48 Stunden“
+// ---------------------------------------------------------------------------
+
+/** @param {Record<string, unknown>} props */
+async function bewerbung(props) {
+  const r = await renderer();
+  return normalize(await r.render(BEWERBUNG, { actionUrl: '/api/contact', kontaktEmail: 'info@example.org', siteName: 'Testkunde', ...props }));
+}
+/** @param {string} html */
+function unterzeile(html) {
+  const m = /<p class="section-subheading"[^>]*>([^<]*)<\/p>/.exec(html);
+  assert.ok(m, 'keine .section-subheading');
+  return m[1];
+}
+
+for (const [formType, anfang] of [['audit', 'Wir analysieren Ihre Website'], ['bewerbung', 'Wir haben Ihre Bewerbung erhalten']]) {
+  test(`${formType}: ohne Angabe keine Frist, mit Angabe genau diese`, async () => {
+    const ohne = successBlock(await form({ formType }));
+    assert.doesNotMatch(ohne, /\b48\b|Stunden|innerhalb/);
+    assert.ok(ohne.includes(`<p>${anfang} und melden uns so bald wie möglich.</p>`), ohne);
+    const mit = successBlock(await form({ formType, antwortfrist: '3 Werktagen' }));
+    assert.ok(mit.includes(`<p>${anfang} und melden uns innerhalb von 3 Werktagen.</p>`), mit);
+  });
+}
+
+test('BewerbungsForm: Unterzeile und Erfolgsmeldung nennen dieselbe Zeit, Guard bleibt still', async () => {
+  const ohne = await bewerbung({});
+  assert.equal(unterzeile(ohne), 'Wir melden uns so bald wie möglich bei dir.');
+  assert.deepEqual(checkAntwortfrist(ohne, 'karriere/index.html', undefined), []);
+
+  const mit = await bewerbung({ antwortfrist: '3 Werktagen' });
+  assert.equal(unterzeile(mit), 'Wir melden uns innerhalb von 3 Werktagen bei dir.');
+  assert.match(successBlock(mit), /melden uns innerhalb von 3 Werktagen\./);
+  assert.deepEqual(checkAntwortfrist(mit, 'karriere/index.html', '3 Werktagen'), []);
+});
+
+test('BewerbungsForm: eigene Unterzeile gewinnt über die Angabe', async () => {
+  assert.equal(unterzeile(await bewerbung({ subheading: 'Eigener Text.', antwortfrist: '3 Werktagen' })), 'Eigener Text.');
 });
