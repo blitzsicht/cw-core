@@ -10,6 +10,9 @@
  * Dafür läuft der Übergang hier langsam (1 s, gleichmäßig). Mit den echten 0,25 s war der Test in der
  * CI rot, obwohl die Regel stimmte: Frisch gestartet lieferte WebKit die erste neue Höhe nach 126 ms
  * und die nächste nach 345 ms (23.12.2026). Die echte Dauer prüft ein eigener Test.
+ *
+ * Auch 1 s reichte nicht immer: Am 31.12.2026 kamen beim ersten Test in WebKit in 1,5 s nur 3 Bilder an, das sah aus wie
+ * ein Sprung. Gemessen wird deshalb erst, wenn der Browser flüssig Bilder liefert. Der Test stellt den Kaltstart selbst nach.
  */
 import { test, expect, type Page } from '@playwright/test';
 
@@ -17,8 +20,38 @@ const LANGSAM = ':root { --motion-duration-fast: 1s; --motion-ease-press: linear
 
 type Messung = { stufen: number; bilder: number; ende: number; start: number };
 
+/** Stellt den Kaltstart nach: Der Browser hängt dreimal, jedes Mal länger als der Übergang dauert. */
+async function lassStocken(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    let rest = 3;
+    const haenge = () => {
+      const bis = performance.now() + 1100;
+      while (performance.now() < bis);
+      rest -= 1;
+      if (rest > 0) setTimeout(haenge, 20);
+    };
+    setTimeout(haenge, 0);
+  });
+}
+
+/** Wartet auf fünf Bilder in Folge mit weniger als 100 ms Abstand. Nach 10 s misst der Test trotzdem und entscheidet selbst. */
+async function bisBilderFliessen(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const schluss = performance.now() + 10_000;
+    let folge = 0;
+    let vorher = performance.now();
+    while (folge < 5 && performance.now() < schluss) {
+      await new Promise(requestAnimationFrame);
+      const jetzt = performance.now();
+      folge = jetzt - vorher < 100 ? folge + 1 : 0;
+      vorher = jetzt;
+    }
+  });
+}
+
 /** Klickt und zeichnet je Bild die Höhe des Aufklappers auf, bis `ms` vorbei sind. */
 async function hoehenNachKlick(page: Page, details: string, ms = 700): Promise<Messung> {
+  await bisBilderFliessen(page);
   return page.evaluate(async ({ sel, dauer }) => {
     const d = document.querySelector<HTMLDetailsElement>(sel);
     const kopf = d?.querySelector('summary');
@@ -47,6 +80,7 @@ for (const { name, erste, antwort } of AUFKLAPPER) {
   test(`${name}: Antwort klappt weich auf, ganz auf und wieder ganz zu`, async ({ page, browserName }) => {
     await page.goto('/faq/');
     await page.addStyleTag({ content: LANGSAM });
+    await lassStocken(page);
     const auf = await hoehenNachKlick(page, erste, 1500);
     expect(auf.stufen, `Zwischenstufen beim Öffnen, ${auf.bilder} Bilder aufgezeichnet`).toBeGreaterThanOrEqual(3);
     const inhalt = await page.locator(`${erste} ${antwort}`).evaluate((e) => Math.round(e.getBoundingClientRect().height));
