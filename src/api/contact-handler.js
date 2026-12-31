@@ -68,9 +68,9 @@ import { erstelleRateLimit } from './rate-limit.js';
  *                                also ebenfalls in CONTACT_EMAIL_RUECKRUF.
  *
  * Optional (Blitzsicht-Mitschnitt — Handler funktioniert auch ohne):
- *   - LEAD_BCC_EMAIL           — bcc-Kopie jedes Leads (z.B. servus@blitzsicht.com), sinnvoll
- *                                als Shared Env auf Team-Ebene. Adressen, die schon im `to`
- *                                stehen, werden automatisch uebersprungen.
+ *   - LEAD_BCC_EMAIL           — bcc-Kopie jedes Leads, nur für blitzsicht.com selbst. Auf
+ *                                Kundenseiten nicht setzen (docs/standard-datenfluss.md).
+ *                                Adressen, die schon im `to` stehen, werden übersprungen.
  *
  * Optional (Bot-Schutz-Verstärkung — Handler funktioniert auch ohne):
  *   - TURNSTILE_SECRET_KEY     — Cloudflare Turnstile Secret (+ PUBLIC_TURNSTILE_SITE_KEY
@@ -774,7 +774,7 @@ export function createContactHandler(config) {
       return;
     }
 
-    // Optionale Blitzsicht-Kopie: `LEAD_BCC_EMAIL` (Shared Env auf Team-Ebene). Ohne die
+    // Optionale Kopie: `LEAD_BCC_EMAIL`, nur für blitzsicht.com selbst. Ohne die
     // Var verhaelt sich der Handler exakt wie vorher. Adressen, die ohnehin schon im
     // `to` stehen, werden rausgefiltert — sonst bekaeme z.B. customer-blitzsicht
     // (CONTACT_EMAIL == LEAD_BCC_EMAIL) jeden Lead doppelt. Gefiltert wird gegen die

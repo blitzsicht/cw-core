@@ -30,7 +30,7 @@ still; der Mailversand bleibt davon unberührt.
 |---|---|---|---|
 | Postfach `CONTACT_EMAIL` | Komplette Anfrage | Kunde | Sache des Kunden |
 | Postfach `CONTACT_EMAIL_<ART>`* (Rückruf, Empfehlung, Warteliste) | Komplette Anfrage dieser Lead-Art | Kunde | Sache des Kunden |
-| bcc `LEAD_BCC_EMAIL` | Komplette Anfrage | Blitzsicht | Postfach-Aufbewahrung Blitzsicht |
+| bcc `LEAD_BCC_EMAIL`* (nur blitzsicht.com selbst) | Komplette Anfrage | Blitzsicht | Postfach-Aufbewahrung Blitzsicht |
 | Resend | Mail-Metadaten und -Inhalt | Blitzsicht (Konto) | Resend-Log-Aufbewahrung |
 | Telegram | Name, Kontaktdaten, Nachricht | Chat aus `TELEGRAM_CHAT_ID` | Chat-Verlauf |
 | GlitchTip | Zustellfehler, nicht freigeschaltete Formulare — **kein** Anfrageinhalt | Blitzsicht | GlitchTip-Aufbewahrung |
@@ -40,8 +40,12 @@ still; der Mailversand bleibt davon unberührt.
 | Vercel-Logs | IP bei Honeypot-/Spam-Treffern, Fehler — keine Anfrageinhalte | Blitzsicht | Vercel-Log-Aufbewahrung |
 
 **Keine eigene Datenbank:** Anfragen werden nicht dauerhaft auf Blitzsicht-Seite
-gespeichert, außer als Mail-Kopie (bcc) und Telegram-Nachricht. Das Postfach des Kunden
-ist der Ort der Wahrheit.
+gespeichert, außer als Telegram-Nachricht. Das Postfach des Kunden ist der Ort der Wahrheit.
+
+**Keine Blindkopie auf Kundenseiten:** `LEAD_BCC_EMAIL` wird bei Kundenprojekten nicht gesetzt, weder als eigene
+Variable noch über die Shared Env des Teams. Unser AVV-Muster sagt „keine separate Speicherung“ bei Blitzsicht zu. In den
+Kundenprojekten ist sie seit 31.12.2026 entfernt, das wirkt je Seite ab dem nächsten Deploy (blitzsicht-ops#1614,
+Blindkopie jeder Kundenanfrage). Ob ein Formular funktioniert, zeigt der Selbsttest unten.
 
 ## Zustellfehler
 
