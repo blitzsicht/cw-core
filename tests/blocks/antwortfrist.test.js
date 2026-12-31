@@ -200,6 +200,9 @@ test('BewerbungsForm: Unterzeile und Erfolgsmeldung nennen dieselbe Zeit, Guard 
   assert.equal(unterzeile(mit), 'Wir melden uns innerhalb von 3 Werktagen bei dir.');
   assert.match(successBlock(mit), /melden uns innerhalb von 3 Werktagen\./);
   assert.deepEqual(checkAntwortfrist(mit, 'karriere/index.html', '3 Werktagen'), []);
+  // Je Website gilt genau eine Frist: Eine eigene für Bewerbungen meldet der Guard an beiden Stellen.
+  const abweichend = checkAntwortfrist(mit, 'karriere/index.html', '24 Stunden').map((i) => i.type);
+  assert.deepEqual(abweichend, ['frist_weicht_ab', 'frist_weicht_ab']);
 });
 
 test('BewerbungsForm: eigene Unterzeile gewinnt über die Angabe', async () => {

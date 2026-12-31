@@ -106,13 +106,15 @@ const SELBST_RE = new RegExp(
 );
 
 /**
- * Eine Meldung, die beim Betrieb EINGEHT, ist keine Antwort an den Besucher: „Wir bekommen sofort
- * eine Meldung und reparieren es innerhalb 48h“ ist eine Wartungszusage (blitzsicht.com/pakete,
- * blitzsicht-ops#953). Der Teilsatz fällt vor der Suche nach dem Antwort-Verb weg, der Rest zählt:
- * „Wir erhalten Ihre Meldung und antworten innerhalb von 24 Stunden“ bleibt ein Treffer.
+ * Eine Meldung, die beim Betrieb EINGEHT und auf die eine Reparatur folgt, ist keine Antwort an
+ * den Besucher: „Wir bekommen sofort eine Meldung und reparieren es innerhalb 48h“ ist eine
+ * Wartungszusage (blitzsicht.com/pakete, blitzsicht-ops#953). Nur dann fällt der Teilsatz vor der
+ * Suche nach dem Antwort-Verb weg. Ohne Reparatur-Verb bleibt er stehen: „Wir erhalten Ihre
+ * Meldung und rufen Sie innerhalb von 24 Stunden an“ ist eine Antwortfrist und bleibt ein Treffer.
  */
 const MELDUNG_AN_UNS_RE = new RegExp(
-  `${A}(?:wir\\s+(?:bekommen|erhalten)|(?:bekommen|erhalten)\\s+wir)(?:\\s+\\p{L}+){0,3}\\s+meldung(?:en)?${E}`,
+  `${A}(?:wir\\s+(?:bekommen|erhalten)|(?:bekommen|erhalten)\\s+wir)(?:\\s+\\p{L}+){0,3}\\s+meldung(?:en)?` +
+    `(?=\\s+und\\s+(?:reparier|beheb|beseitig)\\p{L}*${E})`,
   'giu',
 );
 

@@ -10,6 +10,7 @@
  *     siteName={siteData.name}
  *     formKey={siteData.contact.web3formsKey}
  *     kontaktEmail={siteData.karriere?.kontaktEmail ?? siteData.contact.email}
+ *     antwortfrist={siteData.antwortfrist}
  *   />
  */
 import ContactForm from '../forms/ContactForm.astro';
@@ -29,8 +30,9 @@ interface Props {
   /** Eigene Unterzeile. Ohne sie: „Wir melden uns so bald wie möglich bei dir.“ */
   subheading?: string;
   /**
-   * Antwortfrist für Bewerbungen, die der Kunde SELBST zugesagt hat, z. B. `'3 Werktagen'`.
-   * Steht dann in der Unterzeile und in der Erfolgsmeldung. Bis v0.206.1 stand an beiden
+   * Antwortfrist, die der Kunde SELBST zugesagt hat: immer `siteData.antwortfrist` durchreichen,
+   * keinen eigenen Wert. Der Antwortfrist-Guard kennt je Website genau eine Frist und meldet jede
+   * andere. Steht dann in der Unterzeile und in der Erfolgsmeldung. Bis v0.206.1 stand an beiden
    * Stellen fest „innerhalb von 48 Stunden“, belegt bei keinem Kunden (blitzsicht-ops#953).
    */
   antwortfrist?: string;
