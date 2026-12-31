@@ -36,6 +36,8 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 - **Fix im Layout**: Bei `trackingMode: 'full'` zählte `BaseLayout` nicht selbst, sondern verließ sich auf
   `<PlausibleEvents />` in jeder Seite. Auf Impressum und Datenschutz zweier Kundenseiten fehlte der Baustein, dort zählte
   kein Klick. Jetzt zählt das Layout in beiden Modi, ein zusätzlich eingebundener Baustein zählt nicht doppelt.
+- **Kein falscher Alarm**: Eine gesperrte Vorschau vor `onboard-site` und eine unbekannte Skriptfassung ergeben eine Warnung.
+  Wer Klicks absichtlich nicht zählt (`trackingMode: 'none'`), legt `.github/klicks-ungezaehlt` im Kundenrepo an.
 - **Wirksam** in einem Kundenrepo erst mit dem nächsten Abgleich der Vorlage `site-checks.yml`. Reihenfolge: erst der
   Versionssprung, dann der Abgleich, sonst sind die zwei Seiten rot.
 

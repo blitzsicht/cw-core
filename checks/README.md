@@ -94,17 +94,28 @@ Anlass 30.12.2026 (blitzsicht-ops#1612): Vier von 18 Kundenseiten zählten falsc
 | eigenes Layout ohne Klick-Zähler | `E-Mail: 0 Meldungen je Klick` |
 | Zählskript fehlt auf einer Seite | `Das Zählskript startet nicht` |
 | Weiterleitung fehlt in `vercel.json` | `vercel.json leitet nicht weiter: …` |
+| Handler hält den Klick mit `stopPropagation()` auf | `fremde Seite: 0 Meldungen je Klick` |
 
 Die Prüfung klickt die Links im Build wirklich an und liest mit, was das Zählskript daraus senden würde. **Gesendet wird
 nichts.** Das echte Skript liegt in `zaehlskript/` bei (MIT-Lizenz, Änderungen im Dateikopf), weil `/js/script.js` erst auf
 Vercel weitergeleitet wird. Welche der zwei Fassungen gilt, sagt das Ziel in `vercel.json`.
 
 **Ausnahmen:** Teilen-Links (`data-referral-share`) werden nicht geklickt. `CTA Click` und `Nav Click` dürfen zusätzlich
-kommen. Eigene Namen sind erlaubt, solange der Wortstamm passt („Telefon Klick“), Liste in `ARTEN`. Eine Website ganz ohne
-Zählung wird mit einer Warnung übersprungen.
+kommen. Eigene Namen sind erlaubt, solange der Wortstamm passt („Telefon Klick“), Liste in `ARTEN`. Ein PDF auf fremder
+Domain darf auch als ausgehender Link zählen. Eine Website ganz ohne Zählung wird mit einer Warnung übersprungen.
+
+**Klicks absichtlich nicht zählen:** `trackingMode: 'none'` allein bleibt rot, denn so steht auch eine Website, die selbst
+zählt (siluri.de), und deren Ausfall soll auffallen. Ist es gewollt, die leere Datei `.github/klicks-ungezaehlt` im
+Kundenrepo anlegen. Sie erlaubt 0 Meldungen je Klick, nie zwei, und wirkt nur auf Seiten mit `'none'`.
+
+**Neues Kundenrepo:** Die Vorlage nennt das Zählskript schon, die Weiterleitungen legt erst `onboard-site` an. Solange die
+Vorschau-Sperre steht (`X-Robots-Tag: noindex` für alle Seiten), ist das eine Warnung. Ohne Sperre ist es rot.
 
 **Welche Seiten:** alle aus der Sitemap, dazu jede gebaute Seite, die das Zählskript lädt (Dankeseite, Impressum). Seiten
 ohne Zählskript außerhalb der Sitemap nennt der Lauf als Hinweis, rot werden sie nicht.
+
+**Skriptfassungen:** Beigelegt sind `pa-….js` und `script.file-downloads.outbound-links.js`. Zeigt die Weiterleitung auf eine
+andere, zählt deren Skript selbst anders. Der Lauf meldet dann `NICHT GEPRÜFT` als Warnung, statt mit der falschen zu messen.
 
 **Grenzen:** Höchstens 10 Links je Art und Seite, eine Kappung steht im Bericht. Ob Plausible die Meldung annimmt, ob das
 Ziel dort angelegt ist und ob die CSP `/api/event` erlaubt, sieht nur eine Messung an der Live-Seite. Formulare,

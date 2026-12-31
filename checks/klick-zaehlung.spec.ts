@@ -5,7 +5,8 @@ import { test, expect } from '@playwright/test';
 import { seitenAusBuild } from './seiten';
 import { seitenAusDist } from './seiten-dist.mjs';
 import {
-  bereiteZaehlung, messeZaehlung, befundZeilen, laedtZaehlskript, ladeVercelJson, verdrahtung, HEIL, KAPUTT,
+  bereiteZaehlung, messeZaehlung, befundZeilen, laedtZaehlskript, ladeVercelJson, verdrahtung,
+  klicksAbgewaehlt, HEIL, KAPUTT,
 } from './klick-zaehlung.mjs';
 
 /**
@@ -14,7 +15,8 @@ import {
  */
 const DIST = process.env.DIST_DIR || 'dist';
 const VERCEL = ladeVercelJson(DIST);
-const { eingerichtet, fassung, fehlt } = verdrahtung(VERCEL);
+const { eingerichtet, gesperrt, fassung, fehlt } = verdrahtung(VERCEL);
+const abgewaehlt = klicksAbgewaehlt(DIST);
 
 const html = (route: string) =>
   [join(DIST, route, 'index.html'), join(DIST, `${route.replace(/\/$/, '')}.html`)].filter((p) => existsSync(p)).map((p) => readFileSync(p, 'utf8'))[0] ?? '';
@@ -44,16 +46,24 @@ test('klick-zaehlung Weiterleitungen', () => {
   if (ZAEHLT && STUMM.length > 0) console.log(`::notice title=klick-zaehlung::Ohne Zählskript und nicht in der Sitemap: ${STUMM.join(', ')}`);
   test.skip(!ZAEHLT, 'Website ohne Zählung');
   test.skip(!VERCEL, 'keine vercel.json neben dem Build gefunden, Weiterleitungen NICHT geprüft');
+  if (abgewaehlt) console.log('::notice title=klick-zaehlung::Klicks sind hier absichtlich ungezählt (.github/klicks-ungezaehlt).');
+  if (!fassung) console.log('::warning title=klick-zaehlung::Diese Skriptfassung liegt dem Guard nicht bei: Seitenaufrufe und Klicks NICHT GEPRÜFT.');
+  // Frisches Kundenrepo: Die Vorlage nennt das Zählskript schon, die Weiterleitungen legt erst onboard-site an. Mit dem Livegang
+  // fällt die Sperre, dann ist dieselbe Lücke rot.
+  const vorOnboarding = !eingerichtet && gesperrt;
+  if (vorOnboarding) console.log('::warning title=klick-zaehlung::Gesperrte Vorschau ohne Weiterleitungen. Vor dem Livegang onboard-site fahren, sonst wird dieser Check rot.');
+  test.skip(vorOnboarding, 'gesperrte Vorschau, Weiterleitungen folgen mit onboard-site');
   expect(fehlt, `vercel.json leitet nicht weiter: ${fehlt.join(', ')}. Ohne diese Einträge kommt live keine Meldung an.`).toEqual([]);
 });
 
 for (const route of PAGES) {
   test(`klick-zaehlung ${route}`, async ({ page }) => {
     test.skip(!ZAEHLT, 'Website ohne Zählung');
-    await bereiteZaehlung(page, { fassung });
+    test.skip(!fassung, 'Skriptfassung liegt nicht bei, NICHT GEPRÜFT');
+    await bereiteZaehlung(page, { fassung: fassung ?? 'pa' });
     const m = await messeZaehlung(page, route);
     for (const g of m.gekappt) test.info().annotations.push({ type: 'klick-zaehlung', description: g });
-    const zeilen = befundZeilen(m);
+    const zeilen = befundZeilen(m, { abgewaehlt });
     expect(zeilen, `${route}: Die Zählung stimmt nicht:\n  ${zeilen.join('\n  ')}`).toEqual([]);
   });
 }
