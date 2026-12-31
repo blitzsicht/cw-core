@@ -63,6 +63,12 @@ interface Props {
   empfaenger?: DatenEmpfaenger[];
   /** Override der Zwecke+Rechtsgrundlagen-Tabelle. Default: B2B-Standardset. */
   zwecke?: GeschaeftsZweck[];
+  /** Text für „6. Übermittlung in Drittländer“, reiner Text. Setzen, wenn außer Vercel noch jemand Daten außerhalb der EU
+   *  verarbeitet: Die Vorgabe sagt, dass sonst nichts übermittelt wird. Der Verweis auf die Datenschutzerklärung bleibt. */
+  drittland?: string;
+  /** Speicherdauer für Angebote und Anfragen ohne Vertrag, ohne Punkt am Ende (z. B. „6 Monate nach dem letzten Kontakt“).
+   *  Muss zur Datenschutzerklärung derselben Seite passen. Vorgabe: „in der Regel 3 Jahre (…)“. */
+  anfragenFrist?: string;
   /** Explizite Mailbox für Datenschutzanfragen. Wenn gesetzt: wird direkt verwendet.
    *  Wenn nicht gesetzt: Fallback auf `email`-Prop (direkter Kontakt statt fiktiver
    *  datenschutz@-Subdomain). Wenn beides leer: kein Mail-Block, Hinweis auf Impressum. */
@@ -160,6 +166,8 @@ const {
   branche = 'generic',
   empfaenger,
   zwecke = ZWECKE_DEFAULTS,
+  drittland,
+  anfragenFrist,
   datenschutzEmail: datenschutzEmailProp,
   beschwerdeStelle = DEFAULT_BESCHWERDESTELLE,
   hatDSB = false,
@@ -279,6 +287,9 @@ const HeadingTag = hideLeadIntro ? 'h3' : 'h2';
   </ul>
 
   <HeadingTag>6. Übermittlung in Drittländer</HeadingTag>
+  {drittland?.trim() ? (
+    <p>{drittland.trim()} Details siehe <a href="/datenschutz/">Datenschutzerklärung</a>.</p>
+  ) : (
   <p>
     Eine Datenübermittlung in Länder außerhalb der EU/EWR findet grundsätzlich nicht statt.
     Ausnahme: Web-Hosting bei <strong>Vercel Inc.</strong> (USA) im Rahmen unserer Website.
@@ -286,6 +297,7 @@ const HeadingTag = hideLeadIntro ? 'h3' : 'h2';
     basiert auf Art. 45 DSGVO (Angemessenheitsbeschluss). Details siehe
     <a href="/datenschutz/">Datenschutzerklärung</a>.
   </p>
+  )}
 
   <HeadingTag>7. Speicherdauer</HeadingTag>
   <p>
@@ -296,7 +308,7 @@ const HeadingTag = hideLeadIntro ? 'h3' : 'h2';
     <li><strong>Während laufender Geschäftsbeziehung:</strong> Daten bleiben für Vertragsabwicklung und Kommunikation gespeichert.</li>
     <li><strong>Handelsbriefe (E-Mails, Schriftverkehr):</strong> 6 Jahre nach § 257 Abs. 4 HGB.</li>
     <li><strong>Buchungsbelege, Rechnungen, Verträge:</strong> 10 Jahre nach § 147 Abs. 3 AO und § 257 Abs. 4 HGB.</li>
-    <li><strong>Angebote / Anfragen ohne Vertragsabschluss:</strong> in der Regel 3 Jahre (Verjährungsfrist nach § 195 BGB).</li>
+    <li><strong>Angebote / Anfragen ohne Vertragsabschluss:</strong> {anfragenFrist?.trim() || 'in der Regel 3 Jahre (Verjährungsfrist nach § 195 BGB)'}.</li>
     <li>Nach Ablauf werden die Daten gelöscht oder anonymisiert, sofern keine gesetzlichen oder vertraglichen Pflichten entgegenstehen.</li>
   </ul>
 

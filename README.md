@@ -124,6 +124,19 @@ Stattdessen gilt folgende Priorität für den Datenschutz-Kontakt:
 />
 ```
 
+**Drittland und Frist für Anfragen:** Die Vorgabe sagt, dass außer Vercel niemand Daten außerhalb der EU verarbeitet, und
+nennt für Anfragen ohne Vertrag „in der Regel 3 Jahre“. Nutzt die Seite weitere Anbieter in den USA (Resend, Cloudflare)
+oder nennt ihre Datenschutzerklärung eine andere Frist, beide Sätze angeben, sonst widerspricht sich die Seite:
+
+```astro
+<InformationspflichtBlock
+  legal={siteData.legal}
+  email={siteData.contact.email}
+  drittland="Einige Empfänger verarbeiten Daten auch in den USA."
+  anfragenFrist="6 Monate nach dem letzten Kontakt"
+/>
+```
+
 ## Motion-System (ab v0.5.0-alpha)
 
 Opt-in Motion-Primitives für „Flashy Landing-Page"-Look. Alle Komponenten

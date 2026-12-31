@@ -22,6 +22,15 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 
 ---
 
+## [Unreleased]
+
+**Feature:** `InformationspflichtBlock` nimmt den Satz zum Drittland und die Frist für Anfragen je Seite an (blitzsicht-ops#1619)
+
+- `drittland` ersetzt den Text in Punkt 6, `anfragenFrist` die Frist für Anfragen ohne Vertrag in Punkt 7. Beides ist
+  reiner Text. Ohne Angabe bleibt die Ausgabe unverändert.
+- Anlass: blitzsicht.com sagte auf derselben Seite „keine Übermittlung außerhalb der EU außer Vercel“ und nannte sieben
+  Empfänger in den USA.
+
 ## v0.206.1 (2026-12-23)
 
 **Fix:** Die Rettungskopie an Telegram kommt vollständig an, und eine Anfrage kann den Bot nicht fluten (Review von #333)
