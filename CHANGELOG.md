@@ -22,6 +22,25 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 
 ---
 
+## [Unreleased]
+
+- [kunde] Klicks auf Telefonnummern und E-Mail-Adressen zählen jetzt auch im Impressum und in der Datenschutzerklärung.
+
+**Feature:** Die Site-Checks werden rot, wenn eine Website falsch zählt (blitzsicht-ops#1612)
+
+- **Neu in `checks/`**: `klick-zaehlung.spec.ts` klickt je Seite Telefon-, Mail-, WhatsApp-, PDF- und Außenlinks an. Jeder
+  Klick muss genau eine Meldung ergeben, jeder Aufruf genau einen Seitenaufruf, alle an `/api/event`. Dazu prüft sie die
+  beiden Weiterleitungen in `vercel.json`.
+- **Anlass**: Vier von 18 Kundenseiten zählten gar nicht, ohne Klicks oder doppelt. Im Quelltext und auf der Seite fiel das
+  nicht auf.
+- **Fix im Layout**: Bei `trackingMode: 'full'` zählte `BaseLayout` nicht selbst, sondern verließ sich auf
+  `<PlausibleEvents />` in jeder Seite. Auf Impressum und Datenschutz zweier Kundenseiten fehlte der Baustein, dort zählte
+  kein Klick. Jetzt zählt das Layout in beiden Modi, ein zusätzlich eingebundener Baustein zählt nicht doppelt.
+- **Kein falscher Alarm**: Eine gesperrte Vorschau vor `onboard-site` und eine unbekannte Skriptfassung ergeben eine Warnung.
+  Wer Klicks absichtlich nicht zählt (`trackingMode: 'none'`), legt `.github/klicks-ungezaehlt` im Kundenrepo an.
+- **Wirksam** in einem Kundenrepo erst mit dem nächsten Abgleich der Vorlage `site-checks.yml`. Reihenfolge: erst der
+  Versionssprung, dann der Abgleich, sonst sind die zwei Seiten rot.
+
 ## v0.206.1 (2026-12-23)
 
 **Fix:** Die Rettungskopie an Telegram kommt vollständig an, und eine Anfrage kann den Bot nicht fluten (Review von #333)

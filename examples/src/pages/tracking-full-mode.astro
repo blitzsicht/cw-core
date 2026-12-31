@@ -9,11 +9,8 @@
  * (kein `Time on Page` im full-Zweig, andere Properties bei Phone/Mail,
  * `querySelectorAll` statt Delegation).
  *
- * Ohne diese Seite deckte `examples/` nur den inline-Pfad ab: Ein Refactoring,
- * das den full-Pfad still abhängt, wäre in allen Tests grün und im Browser tot.
- *
- * Gegenprobe: Entfernt man `<PlausibleEvents />` unten, verschwinden die
- * Tracking-Marker aus dem gebauten JS dieser Seite.
+ * Seit ops#1612 zählt das Layout auch bei `full` selbst. Diese Seite belegt, dass ein
+ * zusätzlich eingebundener Baustein nicht doppelt zählt (e2e/tracking-modus.spec.ts).
  *
  * Geprüft wird am Build:
  *   grep -l "__cwAutoEvents" dist/_astro/*.js   → muss die Datei finden
