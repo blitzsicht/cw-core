@@ -102,6 +102,9 @@ export function normalize(html) {
     // Versions-Bump die Schnappschüsse (v0.162.0: release/cw-core war rot, weil
     // die Fixture 0.160.0 enthielt und der Kopf schon auf 0.161.0 stand).
     .replace(/(cwCoreVersion = )"\d+\.\d+\.\d+[^"]*"/g, '$1"<VERSION>"')
+    // Das Jahr im Footer kommt aus der Uhr. Am 01.01.2027 wurde deshalb jeder Lauf rot, die Fixture stand auf 2026.
+    // Dass dort das laufende Jahr steht, prüft footer-jahr.test.js.
+    .replace(/© 20\d\d(?= )/g, '© <JAHR>')
     // Das Lade-Skript für Turnstile ist kein Markup. Sein Verhalten prüfen e2e/turnstile.spec.ts im
     // Browser und tests/utils/formular-absenden.test.js; in den Schnappschüssen steht derselbe Platzhalter.
     .replace(/<script>(?:(?!<\/script>)[\s\S])*?__cwTsLoad[\s\S]*?<\/script>/g, '<script><TURNSTILE-LADER></script>')
