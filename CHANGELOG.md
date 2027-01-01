@@ -27,7 +27,8 @@ Kunden pinnen via `github:blitzsicht/cw-core#release/cw-core/vX.Y.Z` in `package
 **Feature:** `InformationspflichtBlock` nimmt den Satz zum Drittland und die Frist für Anfragen je Seite an (blitzsicht-ops#1619)
 
 - `drittland` ersetzt den Text in Punkt 6, `anfragenFrist` die Frist für Anfragen ohne Vertrag in Punkt 7. Beides ist
-  reiner Text. Ohne Angabe bleibt die Ausgabe unverändert.
+  reiner Text, den Punkt am Ende setzt der Block. `drittland` ersetzt auch die Rechtsgrundlage der Übermittlung, sie
+  gehört in den eigenen Satz. Ohne Angabe bleibt die Ausgabe unverändert.
 - Anlass: blitzsicht.com sagte auf derselben Seite „keine Übermittlung außerhalb der EU außer Vercel“ und nannte sieben
   Empfänger in den USA.
 

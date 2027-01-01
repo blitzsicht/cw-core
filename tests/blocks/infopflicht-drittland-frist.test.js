@@ -55,6 +55,14 @@ test('anfragenFrist ersetzt nur die Frist für Anfragen ohne Vertrag', async () 
   assert.ok(t.includes(VORGABE_DRITTLAND) && t.includes('6 Jahre nach § 257 Abs. 4 HGB'), 'andere Sätze haben sich mitgeändert');
 });
 
+test('genau ein Punkt am Ende, gleich wie die Angabe aufhört', async () => {
+  for (const [drittland, anfragenFrist] of [['Einige Daten gehen in die USA', '6 Monate'], ['Einige Daten gehen in die USA. ', '6 Monate. ']]) {
+    const t = text(await render({ drittland, anfragenFrist }));
+    assert.ok(t.includes('Einige Daten gehen in die USA. Details siehe'), t.slice(t.indexOf('6. Übermittlung'), t.indexOf('7. Speicherdauer')));
+    assert.ok(t.includes('ohne Vertragsabschluss: 6 Monate. Nach Ablauf'), t.slice(t.indexOf('Angebote / Anfragen'), t.indexOf('Angebote / Anfragen') + 90));
+  }
+});
+
 test('leere Angaben zählen wie keine: nie eine Überschrift ohne Text', async () => {
   const t = text(await render({ drittland: '', anfragenFrist: '  ' }));
   assert.ok(t.includes(VORGABE_DRITTLAND) && t.includes(VORGABE_FRIST));

@@ -126,13 +126,15 @@ Stattdessen gilt folgende Priorität für den Datenschutz-Kontakt:
 
 **Drittland und Frist für Anfragen:** Die Vorgabe sagt, dass außer Vercel niemand Daten außerhalb der EU verarbeitet, und
 nennt für Anfragen ohne Vertrag „in der Regel 3 Jahre“. Nutzt die Seite weitere Anbieter in den USA (Resend, Cloudflare)
-oder nennt ihre Datenschutzerklärung eine andere Frist, beide Sätze angeben, sonst widerspricht sich die Seite:
+oder nennt ihre Datenschutzerklärung eine andere Frist, beide Sätze angeben, sonst widerspricht sich die Seite. `drittland`
+ersetzt auch die Rechtsgrundlage der Übermittlung, sie gehört deshalb in den eigenen Satz. Das Beispiel passt nur, wenn
+jeder Empfänger eine der beiden Grundlagen hat:
 
 ```astro
 <InformationspflichtBlock
   legal={siteData.legal}
   email={siteData.contact.email}
-  drittland="Einige Empfänger verarbeiten Daten auch in den USA."
+  drittland="Einige Empfänger verarbeiten Daten auch in den USA. Grundlage ist der Angemessenheitsbeschluss nach Art. 45 DSGVO, soweit der Empfänger nach dem EU-US Data Privacy Framework zertifiziert ist, sonst Standardvertragsklauseln nach Art. 46 DSGVO."
   anfragenFrist="6 Monate nach dem letzten Kontakt"
 />
 ```
