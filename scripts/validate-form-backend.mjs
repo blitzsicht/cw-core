@@ -206,7 +206,7 @@ function pruefeEmpfaenger({ pflicht, siteHost, optInQuelle }) {
         console.error(`❌ CONTACT_EMAIL zeigt auf Blitzsicht (${foreign.join(', ')}), die Seite ist aber '${siteHost}'.`);
         console.error('   → Der Kunde bekommt seine Leads nie. Genau so lief der Vorfall zink-baeckerei 2026-07-17.');
         console.error(`   Fix: printf '%s' 'info@${siteHost}' | vercel env add CONTACT_EMAIL production`);
-        console.error('   Blitzsicht-Mitschnitt gehört stattdessen in LEAD_BCC_EMAIL (Shared Env).');
+        console.error('   Eine Kopie an Blitzsicht gibt es auf Kundenseiten nicht, auch nicht über LEAD_BCC_EMAIL (docs/standard-datenfluss.md).');
         process.exit(1);
       }
       console.log(`✓ Empfänger-Check: CONTACT_EMAIL ok (${recipients.length} Adresse[n], Domain '${siteHost || 'unbekannt'}').`);
